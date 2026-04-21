@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>클로드 코드 6단계 마스터리</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #aaaaaa;
+  --muted:    #555555;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 320px; gap: 32px;
+  text-align: center; align-items: start; justify-items: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #555555; text-align: center; letter-spacing: 0.02em; font-weight: 400; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); }
+.caption  { font-size: 17px; color: var(--muted); }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 26px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+.icon-row {
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 48px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 18px; color: #aaaaaa; font-weight: 500;
+}
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #aaaaaa; }
+.neon-border  { border: 2px solid var(--accent); }
+.indexed-item {
+  display: flex; align-items: center; gap: 36px;
+  background: #0d0d0d; border-left: 5px solid var(--accent);
+  border-radius: 10px; padding: 20px 32px;
+}
+.indexed-num {
+  font-size: 44px; font-weight: 800; color: var(--accent);
+  min-width: 120px; text-align: center; flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 32px; color: var(--text); font-style: italic; line-height: 1.4;
+}
+.level-badge {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: rgba(255,85,0,0.12); border: 1px solid rgba(255,85,0,0.4);
+  border-radius: 8px; padding: 8px 20px;
+  font-size: 22px; font-weight: 700; color: var(--accent);
+}
+.diag-box {
+  background: #0d0d0d; border: 1px solid #2a2a2a;
+  border-radius: 14px; padding: 24px 32px;
+  display: flex; align-items: flex-start; gap: 18px;
+}
+.diag-icon { flex-shrink: 0; margin-top: 3px; }
+.diag-text { font-size: 24px; color: var(--subtext); line-height: 1.65; text-align: left; }
+
+/* step 애니메이션 */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay: 1060ms; }
+.slide.active .auto-reveal > *:nth-child(8) { animation-delay: 1220ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+</style>
+</head>
+<body>
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ① 첫 슬라이드: glow + starburst -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000; justify-content:center; align-items:center;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+      <svg width="420" height="420" viewBox="0 0 420 420" style="position:absolute;">
+        <g stroke="var(--accent)" stroke-width="1" opacity="0.25">
+          <line x1="210" y1="210" x2="210" y2="30"/>
+          <line x1="210" y1="210" x2="210" y2="390"/>
+          <line x1="210" y1="210" x2="30" y2="210"/>
+          <line x1="210" y1="210" x2="390" y2="210"/>
+          <line x1="210" y1="210" x2="83" y2="83"/>
+          <line x1="210" y1="210" x2="337" y2="337"/>
+          <line x1="210" y1="210" x2="337" y2="83"/>
+          <line x1="210" y1="210" x2="83" y2="337"/>
+          <line x1="210" y1="210" x2="148" y2="44"/>
+          <line x1="210" y1="210" x2="272" y2="376"/>
+          <line x1="210" y1="210" x2="376" y2="148"/>
+          <line x1="210" y1="210" x2="44" y2="272"/>
+          <line x1="210" y1="210" x2="44" y2="148"/>
+          <line x1="210" y1="210" x2="376" y2="272"/>
+          <line x1="210" y1="210" x2="148" y2="376"/>
+          <line x1="210" y1="210" x2="272" y2="44"/>
+        </g>
+      </svg>
+    </section>
+
+    <!-- ② 타이틀 슬라이드 -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+
+        <!-- step 1: 오프닝 훅 질문 -->
+        <div data-step="1" data-anim="drop" style="text-align:center;">
+          <p style="font-size:56px;font-weight:800;color:#ffffff;line-height:1.2;">클로드 코드<br><span style="color:#FF5500;">잘 쓰고 계신가요?</span></p>
+        </div>
+
+        <!-- step 2: 많은 기능 vs 극히 일부 -->
+        <div data-step="2" style="display:flex;align-items:center;gap:20px;width:100%;justify-content:center;">
+          <div style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:18px 28px;text-align:center;flex:1;">
+            <p style="font-size:16px;color:#555;margin-bottom:6px;">제공하는 기능</p>
+            <p style="font-size:30px;font-weight:800;color:#ffffff;">엄청나게 많은 기능</p>
+          </div>
+          <div style="font-size:32px;color:#333;flex-shrink:0;">→</div>
+          <div style="background:#0d0d0d;border:1px solid #FF5500;border-radius:12px;padding:18px 28px;text-align:center;flex:1;">
+            <p style="font-size:16px;color:#555;margin-bottom:6px;">실제 현실</p>
+            <p style="font-size:30px;font-weight:800;color:#FF5500;">극히 일부만 사용</p>
+            <p style="font-size:18px;color:#555;margin-top:4px;">대부분이 현실</p>
+          </div>
+        </div>
+
+        <!-- step 3: 나의 경험 수치 -->
+        <div data-step="3" style="display:flex;gap:24px;justify-content:center;">
+          <div style="text-align:center;padding:12px 20px;border:1px solid #1e1e1e;border-radius:10px;background:#0a0a0a;">
+            <p style="font-size:36px;font-weight:800;color:#FF5500;">1년</p>
+            <p style="font-size:14px;color:#555;margin-top:2px;">사용 기간</p>
+          </div>
+          <div style="text-align:center;padding:12px 20px;border:1px solid #1e1e1e;border-radius:10px;background:#0a0a0a;">
+            <p style="font-size:36px;font-weight:800;color:#FF5500;">30만원+</p>
+            <p style="font-size:14px;color:#555;margin-top:2px;">max 요금제</p>
+          </div>
+          <div style="text-align:center;padding:12px 20px;border:1px solid #1e1e1e;border-radius:10px;background:#0a0a0a;">
+            <p style="font-size:36px;font-weight:800;color:#FF5500;">천 시간+</p>
+            <p style="font-size:14px;color:#555;margin-top:2px;">직접 사용</p>
+          </div>
+        </div>
+
+        <!-- step 4: 핵심 발견 -->
+        <div data-step="4" data-anim="pop" style="text-align:center;">
+          <div class="pill-box" style="font-size:26px;">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <polygon points="14,4 26,24 2,24" stroke="#FF5500" stroke-width="2" stroke-linejoin="round" fill="none"/>
+              <line x1="14" y1="11" x2="14" y2="18" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="14" cy="21" r="1.3" fill="#FF5500"/>
+            </svg>
+            활용 능력에는 분명히 <span style="color:#FF5500;margin-left:6px;">여섯 단계의 스텝</span>이 있다
+          </div>
+        </div>
+
+      </div>
+      <div class="speaker-notes">클로드 코드 잘 쓰고 계신가요? 클로드 코드는 엄청나게 많은 기능을 제공합니다. 하지만 극히 일부 기능만 사용하고 있는 분들이 대부분인게 현실입니다. [step 3 클릭] 저는 지난 1년간 클로드 코드를 30만원이 넘는 max 요금제로 거의 천 시간 넘게 써보면서 느낀 건, [step 4 클릭] 클로드 코드 활용 능력에는 분명히 여섯 단계의 스텝이 있다는 것입니다.</div>
+    </section>
+
+    <!-- ②-B 오늘 영상 예고 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+
+        <!-- step 1: 오늘 영상의 약속 -->
+        <div data-step="1" style="text-align:center;">
+          <p class="context-label">오늘 영상에서는</p>
+          <p style="font-size:48px;font-weight:800;color:#ffffff;margin-top:12px;line-height:1.3;">클로드 코드 <span style="color:#FF5500;">6단계</span>를<br>하나씩 설명드릴 겁니다</p>
+        </div>
+
+        <!-- step 2: 영상을 보면 얻는 것 -->
+        <div data-step="2" style="display:flex;gap:20px;width:100%;justify-content:center;">
+          <div style="flex:1;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:0 10px 10px 0;padding:20px 24px;">
+            <p style="font-size:17px;color:#555;margin-bottom:8px;">알게 되는 것 ①</p>
+            <p style="font-size:26px;font-weight:700;color:#ffffff;line-height:1.4;">지금 내가<br><span style="color:#FF5500;">어느 단계</span>에 있는지</p>
+          </div>
+          <div style="flex:1;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:0 10px 10px 0;padding:20px 24px;">
+            <p style="font-size:17px;color:#555;margin-bottom:8px;">알게 되는 것 ②</p>
+            <p style="font-size:26px;font-weight:700;color:#ffffff;line-height:1.4;"><span style="color:#FF5500;">다음 단계</span>로 가려면<br>어떤 노력을 해야하는지</p>
+          </div>
+        </div>
+
+        <!-- step 3: 결론 -->
+        <div data-step="3" data-anim="pop" style="text-align:center;">
+          <p style="font-size:36px;font-weight:700;color:#aaaaaa;">이 영상을 다 보시면 <span style="color:#ffffff;">바로 이해되실겁니다</span></p>
+        </div>
+
+      </div>
+      <div class="speaker-notes">오늘 영상에서는 그 클로드 코드 6단계를 하나씩 설명드릴 겁니다. [step 2 클릭] 이 영상을 다 보시면 여러분들이 지금 어느 단계에 있는지, 다음 단계로 가려면 어떤 노력을 해야하는지 [step 3 클릭] 바로 이해되실겁니다.</div>
+    </section>
+
+    <!-- ③ 문제 제기 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">많은 분들이 이런 고민을 합니다</p>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:20px;width:100%;">
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:30px;color:#ffffff;line-height:1.6;">"내가 잘 쓰고 있는 건가?"</p>
+          </div>
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:30px;color:#ffffff;line-height:1.6;">"더 잘 활용하려면 어떻게 해야 하지?"</p>
+          </div>
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:30px;color:#ffffff;line-height:1.6;">"어디서 어떻게 시작해야 하는지 막막해"</p>
+          </div>
+        </div>
+        <div data-step="3" data-anim="fast">
+          <div class="pill-box">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="11" stroke="#FF5500" stroke-width="2"/>
+              <line x1="14" y1="9" x2="14" y2="16" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="14" cy="20" r="1.4" fill="#FF5500"/>
+            </svg>
+            공식 로드맵이 없기 때문
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">그 이유는 클로드 코드에서 공식적으로 제공하는 로드맵이 없기 때문입니다. 게다가 클로드 코드는 정말 빠르게 업데이트 되고 있어서, 뭘 먼저 익혀야 하는지 판단하기가 정말 어려워졌죠.</div>
+    </section>
+
+    <!-- ④ 6단계 개요 -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+        <span class="eyebrow">오늘의 로드맵</span>
+        <h2 class="heading">클로드 코드 <span class="accent-text">6단계</span></h2>
+      </div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:12px;width:100%;">
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.1</span>
+          <span class="indexed-content">단순 명령만 내리는 단계</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.2</span>
+          <span class="indexed-content">함께 계획을 세우는 단계</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.3</span>
+          <span class="indexed-content">컨텍스트를 관리하는 단계</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.4</span>
+          <span class="indexed-content">필요한 도구를 연동하는 단계</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.5</span>
+          <span class="indexed-content">워크플로우를 만드는 단계</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">Lv.6</span>
+          <span class="indexed-content">오케스트레이션 단계</span>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 영상으로 한방에 정리해보겠습니다. 바로 시작하겠습니다.</div>
+    </section>
+
+    <!-- ⑤ Section: Level 1 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 01</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">단순 명령만<br>내리는 단계</h2>
+      </div>
+    </section>
+
+    <!-- ⑥ Level 1 - AI스럽다 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <p class="context-label">레벨 1의 가장 큰 특징</p>
+          <p class="impact-text">"AI스럽다"</p>
+        </div>
+        <div data-step="2" style="display:flex;gap:28px;width:100%;">
+          <div style="flex:1;background:#0d0d0d;border-radius:12px;padding:24px;border:1px solid #1e1e1e;text-align:center;">
+            <p style="font-size:18px;color:#444;margin-bottom:10px;">보라색 그라데이션</p>
+            <div style="height:40px;background:linear-gradient(90deg,#7c3aed,#a855f7);border-radius:6px;"></div>
+          </div>
+          <div style="flex:1;background:#0d0d0d;border-radius:12px;padding:24px;border:1px solid #1e1e1e;text-align:center;">
+            <p style="font-size:18px;color:#444;margin-bottom:10px;">비슷한 아이콘</p>
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style="margin:0 auto;display:block;">
+              <rect x="4" y="8" width="32" height="24" rx="4" stroke="#555" stroke-width="2"/>
+              <line x1="4" y1="16" x2="36" y2="16" stroke="#555" stroke-width="2"/>
+              <circle cx="20" cy="34" r="3" stroke="#555" stroke-width="2"/>
+            </svg>
+          </div>
+          <div style="flex:1;background:#0d0d0d;border-radius:12px;padding:24px;border:1px solid #1e1e1e;text-align:center;">
+            <p style="font-size:18px;color:#444;margin-bottom:10px;">무난한 레이아웃</p>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="height:8px;background:#2a2a2a;border-radius:3px;width:80%;margin:0 auto;"></div>
+              <div style="height:8px;background:#2a2a2a;border-radius:3px;width:60%;margin:0 auto;"></div>
+              <div style="height:8px;background:#2a2a2a;border-radius:3px;width:70%;margin:0 auto;"></div>
+            </div>
+          </div>
+        </div>
+        <div data-step="3" data-anim="fast">
+          <p style="font-size:22px;color:#555;text-align:center;">AI는 <span style="color:#aaa;">최대한 많은 사람을 만족시키는</span> 평균적인 답을 제시하기 때문</p>
+        </div>
+      </div>
+      <div class="speaker-notes">이 단계에서는 클로드 코드를 협업 파트너가 아니라 단순한 도구로 대합니다. "회사 소개 사이트 만들어줘" 수준의 명령만 내리죠. AI는 평균적인 답을 주기 때문에 결과물이 AI스럽게 나옵니다.</div>
+    </section>
+
+    <!-- ⑦ Level 1 - 벗어나는 법 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="level-badge">Level 1 → 탈출 방법</div>
+        <h2 class="heading">이렇게 바꾸세요</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;width:100%;">
+        <div class="diag-box" data-step="1">
+          <div class="diag-icon">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="15" stroke="#FF5500" stroke-width="2"/>
+              <text x="20" y="26" text-anchor="middle" fill="#FF5500" font-size="18" font-weight="700">1</text>
+            </svg>
+          </div>
+          <div class="diag-text"><span style="color:#fff;font-weight:600;">목표부터 명확히</span> — "웹사이트 만들어줘"가 아니라 이메일 수집인지, 서비스 소개인지, 브랜드 신뢰도인지 먼저</div>
+        </div>
+        <div class="diag-box" data-step="2">
+          <div class="diag-icon">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="15" stroke="#FF5500" stroke-width="2"/>
+              <text x="20" y="26" text-anchor="middle" fill="#FF5500" font-size="18" font-weight="700">2</text>
+            </svg>
+          </div>
+          <div class="diag-text"><span style="color:#fff;font-weight:600;">결과물 평가 능력</span> — AI 티 나는 결과가 뭔지 알아야 고칠 수 있고, 좋은 결과가 어떤 모습인지 알아야 방향을 잡을 수 있다</div>
+        </div>
+        <div class="diag-box" data-step="3">
+          <div class="diag-icon">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="15" stroke="#FF5500" stroke-width="2"/>
+              <text x="20" y="26" text-anchor="middle" fill="#FF5500" font-size="18" font-weight="700">3</text>
+            </svg>
+          </div>
+          <div class="diag-text"><span style="color:#fff;font-weight:600;">기본 터미널 이해력</span> — 코드를 직접 짤 필요는 없지만, 권한/의존성/명령어가 뭔지 정도는 알아야 한다</div>
+        </div>
+      </div>
+      <div class="speaker-notes">레벨 1에서 벗어나려면 세 가지가 필요합니다: 목표 명확화, 결과물 평가 능력, 기본 터미널 이해력.</div>
+    </section>
+
+    <!-- ⑧ Level 1 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 1 자가진단</p>
+        </div>
+        <div data-step="2" style="text-align:center;">
+          <div class="highlight-box" style="max-width:640px;">
+            <p style="font-size:28px;color:#ffffff;line-height:1.7;">클로드에게 요청했을 때<br>결과가 마음에 안 들어도<br><span class="accent-text">왜 별로인지 설명하기 어렵다면</span><br>아직 레벨 1에 있는 겁니다</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">레벨 1 자가진단: 결과가 왜 별로인지 설명하기 어렵다면 아직 레벨 1입니다. 클로드를 명령 도구가 아닌 협업 파트너로 대하기 시작하는 것이 핵심 변화입니다.</div>
+    </section>
+
+    <!-- ⑨ Section: Level 2 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 02</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">함께 계획을<br>세우는 단계</h2>
+      </div>
+    </section>
+
+    <!-- ⑩ Level 2 - Plan Mode -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">핵심 도구</p>
+        <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <div style="background:#0d0d0d;border:2px solid #FF5500;border-radius:16px;padding:32px 60px;text-align:center;">
+            <p style="font-size:20px;color:#555;margin-bottom:12px;">클로드 코드에서</p>
+            <div style="display:flex;align-items:center;gap:16px;justify-content:center;">
+              <kbd style="background:#1c1c1c;border:1px solid #444;border-radius:6px;padding:8px 16px;font-size:26px;font-family:monospace;color:#fff;">Shift</kbd>
+              <span style="color:#555;font-size:24px;">+</span>
+              <kbd style="background:#1c1c1c;border:1px solid #444;border-radius:6px;padding:8px 16px;font-size:26px;font-family:monospace;color:#fff;">Tab</kbd>
+            </div>
+            <p style="font-size:28px;font-weight:700;color:#FF5500;margin-top:16px;">Plan Mode</p>
+          </div>
+        </div>
+        <div data-step="3" style="text-align:center;">
+          <p style="font-size:24px;color:#aaa;line-height:1.7;">바로 구현하지 않고 <span style="color:#fff;">먼저 계획을 세운다</span><br>내가 뭘 모르는지도 모를 때 특히 중요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">Shift+Tab을 누르면 Plan Mode에 진입할 수 있습니다. 이 모드에서는 클로드가 바로 구현에 들어가지 않고 먼저 계획을 세우자고 제안합니다.</div>
+    </section>
+
+    <!-- ⑪ Level 2 - 협업형 질문 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="level-badge">Level 2 핵심 스킬</div>
+        <h2 class="heading">이렇게 질문하세요</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;width:100%;">
+        <div class="highlight-box" data-step="1" style="text-align:center;">
+          <p style="font-size:28px;color:#ffffff;">"내가 <span class="accent-text">놓치고 있는 게</span> 뭐야?"</p>
+        </div>
+        <div class="highlight-box" data-step="2" style="text-align:center;">
+          <p style="font-size:28px;color:#ffffff;">"<span class="accent-text">예상하지 못한 부작용</span>은 뭐가 있을까?"</p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:28px;color:#ffffff;">"<span class="accent-text">내 계획의 약점</span>을 찾아줘. 반대 입장에서 비판해줘."</p>
+        </div>
+      </div>
+      <div class="speaker-notes">운전석에 앉아 있는 건 여러분입니다. 어떤 방향으로 갈지 묻지 않으면, 그냥 가장 많은 사람들이 가는 무난한 길로 가게 됩니다.</div>
+    </section>
+
+    <!-- ⑫ Level 2 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 2 자가진단</p>
+        </div>
+        <div data-step="2">
+          <div class="highlight-box" style="max-width:640px;text-align:center;">
+            <p style="font-size:26px;color:#ffffff;line-height:1.7;">Plan Mode를 써본 적이 있고<br>클로드의 첫 답변에 <span class="accent-text">반박하거나 추가 질문</span>을<br>던진 경험이 있다면 레벨 2에 발을 들인 겁니다</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑬ Section: Level 3 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 03</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">컨텍스트를<br>관리하는 단계</h2>
+      </div>
+    </section>
+
+    <!-- ⑭ Level 3 - Context Rot -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">반드시 알아야 할 개념</p>
+        <div data-step="2" data-anim="pop">
+          <p style="font-size:72px;font-weight:800;color:#FF5500;line-height:1;">Context Rot</p>
+          <p style="font-size:28px;color:#aaa;text-align:center;margin-top:8px;">맥락 부패</p>
+        </div>
+        <div data-step="3" style="width:100%;">
+          <div style="display:flex;align-items:center;gap:0;width:100%;height:60px;border-radius:10px;overflow:hidden;border:1px solid #1e1e1e;">
+            <div style="flex:1;height:100%;background:linear-gradient(90deg,#1a1a1a,#2a1a10);display:flex;align-items:center;justify-content:center;">
+              <p style="font-size:18px;color:#FF5500;font-weight:600;">날카롭고 정확한 답변</p>
+            </div>
+            <div style="width:3px;height:100%;background:#FF5500;opacity:0.5;"></div>
+            <div style="flex:1;height:100%;background:linear-gradient(90deg,#2a1a10,#3a1005);display:flex;align-items:center;justify-content:center;">
+              <p style="font-size:18px;color:#666;font-weight:600;">흐려지고 → 둔해지고 →</p>
+            </div>
+            <div style="width:3px;height:100%;background:#555;opacity:0.3;"></div>
+            <div style="flex:1;height:100%;background:linear-gradient(90deg,#3a1005,#1a0500);display:flex;align-items:center;justify-content:center;">
+              <p style="font-size:18px;color:#333;font-weight:600;">이상한 출력</p>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:0 8px;margin-top:6px;">
+            <p style="font-size:14px;color:#444;">대화 시작</p>
+            <p style="font-size:14px;color:#444;">대화 증가 →</p>
+            <p style="font-size:14px;color:#333;">컨텍스트 풀</p>
+          </div>
+        </div>
+        <div data-step="4" data-anim="fast">
+          <p style="font-size:22px;color:#aaa;text-align:center;">컨텍스트 윈도우가 커도 <span style="color:#fff;">끝까지 같은 품질은 아니다</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">대화와 정보가 쌓일수록 모델의 성능이 점점 떨어지는 현상, 이게 컨텍스트 로트입니다. 처음엔 날카롭고 정확한데, 대화가 길어질수록 이상해집니다.</div>
+    </section>
+
+    <!-- ⑮ Level 3 - 대처법 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="level-badge">Context Rot 대처법</div>
+        <h2 class="heading">컨텍스트 관리 도구</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:20px;width:100%;">
+        <div class="diag-box" data-step="1">
+          <div class="diag-icon">
+            <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+              <rect x="6" y="8" width="32" height="28" rx="4" stroke="#FF5500" stroke-width="2"/>
+              <line x1="6" y1="16" x2="38" y2="16" stroke="#FF5500" stroke-width="2"/>
+              <path d="M14 24 L20 30 L30 20" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="diag-text"><code style="color:#FF5500;font-family:monospace;font-size:22px;">/context</code> — 현재 맥락이 얼마나 찼는지 확인<br><code style="color:#FF5500;font-family:monospace;font-size:22px;">/clear</code> — 세션 초기화, 새로 시작</div>
+        </div>
+        <div class="diag-box" data-step="2">
+          <div class="diag-icon">
+            <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+              <path d="M8 12 L22 6 L36 12 L36 26 C36 33 22 40 22 40 C22 40 8 33 8 26 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M16 22 L20 26 L28 18" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="diag-text"><code style="color:#FF5500;font-family:monospace;font-size:22px;">CLAUDE.md</code> — 프로젝트 폴더에 두면 매 세션 자동으로 읽는 가이드 파일<br><span style="font-size:20px;color:#555;">단, 너무 길면 독이 된다 — 성공률↓ 비용↑</span></div>
+        </div>
+        <div class="diag-box" data-step="3">
+          <div class="diag-icon">
+            <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+              <circle cx="22" cy="22" r="14" stroke="#FF5500" stroke-width="2"/>
+              <path d="M22 12 L22 22 L30 27" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="diag-text"><span style="color:#fff;font-weight:600;">/compact보다 직접 요약</span> — 클로드가 스스로 선택한 요약은 항상 최선이 아님. 중요한 맥락은 직접 붙여넣기</div>
+        </div>
+      </div>
+      <div class="speaker-notes">적절한 시점에 세션을 정리하고 새로 시작하는 것이 중요합니다. /compact는 추천하지 않고, 직접 원하는 방식으로 요약하게 한 뒤 붙여넣는 편이 더 안정적입니다.</div>
+    </section>
+
+    <!-- ⑯ Level 3 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 3 자가진단</p>
+        </div>
+        <div data-step="2">
+          <div class="highlight-box" style="max-width:640px;text-align:center;">
+            <p style="font-size:26px;color:#ffffff;line-height:1.7;">대화가 길어질수록 답변이 이상해진다고<br>느낀 적이 있고,<br><span class="accent-text">/clear나 CLAUDE.md를 한 번이라도</span><br>써본 적 있다면 레벨 3 구간입니다</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑰ Section: Level 4 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 04</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">필요한 도구를<br>연동하는 단계</h2>
+      </div>
+    </section>
+
+    <!-- ⑱ Level 4 - MCP -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">이 단계의 핵심 개념</p>
+        <div data-step="2" data-anim="pop" style="text-align:center;">
+          <p style="font-size:72px;font-weight:800;color:#FF5500;">MCP</p>
+          <p style="font-size:24px;color:#aaa;margin-top:8px;">Model Context Protocol</p>
+          <p style="font-size:22px;color:#666;margin-top:12px;">클로드가 외부 서비스와 연결되는 플러그인 규격</p>
+        </div>
+        <div data-step="3" style="display:flex;gap:20px;width:100%;justify-content:center;">
+          <div style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:10px;padding:16px 24px;text-align:center;">
+            <p style="font-size:18px;color:#aaa;">파일 읽기</p>
+          </div>
+          <div style="color:#555;font-size:24px;display:flex;align-items:center;">+</div>
+          <div style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:10px;padding:16px 24px;text-align:center;">
+            <p style="font-size:18px;color:#aaa;">웹 검색</p>
+          </div>
+          <div style="color:#555;font-size:24px;display:flex;align-items:center;">+</div>
+          <div style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:10px;padding:16px 24px;text-align:center;">
+            <p style="font-size:18px;color:#aaa;">Notion 쓰기</p>
+          </div>
+          <div style="color:#555;font-size:24px;display:flex;align-items:center;">+ ...</div>
+        </div>
+      </div>
+      <div class="speaker-notes">MCP는 클로드 코드가 외부 서비스와 연결될 수 있게 해주는 플러그인 규격입니다. 클로드가 직접 내 컴퓨터 파일을 읽거나, 웹을 검색하거나, Notion에 글을 쓸 수 있게 연결해주는 거죠.</div>
+    </section>
+
+    <!-- ⑲ Level 4 - 함정 경고 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div data-step="1" style="text-align:center;">
+          <p style="font-size:32px;color:#aaa;line-height:1.6;">"플러그인 하나만 더 있으면 해결될 것 같은데?"</p>
+        </div>
+        <div data-step="2" data-anim="fast" style="text-align:center;">
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none" style="margin:0 auto 16px;">
+            <path d="M30 6 L57 54 H3 Z" stroke="#FF5500" stroke-width="3" stroke-linejoin="round"/>
+            <line x1="30" y1="23" x2="30" y2="39" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="30" cy="46" r="2.5" fill="#FF5500"/>
+          </svg>
+          <p style="font-size:44px;font-weight:800;color:#FF5500;line-height:1.2;">기능 ≠ 성능</p>
+          <p style="font-size:26px;color:#aaa;margin-top:12px;">기능이 많아지는 것과 성능이 좋아지는 것은 다릅니다</p>
+        </div>
+        <div data-step="3" data-anim="fast">
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:24px;color:#fff;line-height:1.7;">정답은 <span class="accent-text">다 붙이기</span>가 아니라<br>지금 작업에 <span class="accent-text">필요한 것만 정확히 고르는</span> 것</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">문제는 여기서 많은 분들이 함정에 빠진다는 겁니다. 기능이 많아지는 것과 성능이 좋아지는 것은 다릅니다. 지금 작업에 필요한 것만 정확하게 고르는 게 핵심입니다.</div>
+    </section>
+
+    <!-- ⑳ Level 4 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 4 자가진단</p>
+        </div>
+        <div data-step="2">
+          <div class="highlight-box" style="max-width:640px;text-align:center;">
+            <p style="font-size:26px;color:#ffffff;line-height:1.7;">MCP를 붙여본 적이 있고<br><span class="accent-text">왜 그 도구가 필요했는지<br>지금 설명할 수 있다면</span> 레벨 4입니다<br><span style="font-size:20px;color:#555;font-style:italic;">붙여봤는데 왜인지 모르겠다면? → 레벨 3과 4 사이</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ㉑ Section: Level 5 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 05</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">워크플로우를<br>만드는 단계</h2>
+      </div>
+    </section>
+
+    <!-- ㉒ Level 5 - 스킬 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div data-step="1" style="text-align:center;">
+          <p style="font-size:30px;color:#aaa;line-height:1.6;">"나 매번 비슷한 작업을<br>처음부터 다시 설명하고 있네?"</p>
+        </div>
+        <div data-step="2" data-anim="pop" style="text-align:center;">
+          <p style="font-size:72px;font-weight:800;color:#FF5500;line-height:1;">Skills</p>
+          <p style="font-size:26px;color:#aaa;margin-top:8px;">반복 작업을 <span style="color:#fff;">텍스트 파일 하나</span>로 패턴화</p>
+        </div>
+        <div data-step="3" style="width:100%;">
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:22px;color:#aaa;line-height:1.7;font-style:italic;">"랜딩페이지를 만들 때는 항상 목표 사용자와<br>핵심 전환 지점을 먼저 정의하고,<br>모바일 우선으로 설계하고,<br>내 브랜드 컬러 딥 그린으로 써."</p>
+            <p style="font-size:20px;color:#FF5500;margin-top:16px;">→ 한번 써두면 매번 설명 불필요</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">레벨 5에서는 단순히 프로젝트가 뭔지 알려주는 게 아니라, "이럴 때는 이런 방식으로 작업해"라는 작업 규칙 자체를 만드는 겁니다. 이걸 스킬이라고 부릅니다.</div>
+    </section>
+
+    <!-- ㉓ Level 5 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 5 자가진단</p>
+        </div>
+        <div data-step="2">
+          <div class="highlight-box" style="max-width:640px;text-align:center;">
+            <p style="font-size:26px;color:#ffffff;line-height:1.7;">"나 왜 또 이거 설명하고 있지?"<br>싶은 반복 작업이 있다면<br>그게 바로 <span class="accent-text">스킬로 만들어야 할 것</span>입니다<br><span style="font-size:20px;color:#555;font-style:italic;">파일로 저장해서 재사용하면 레벨 5</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ㉔ Section: Level 6 -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p style="font-size:22px;color:#555;letter-spacing:0.1em;">LEVEL 06</p>
+        <h2 style="font-size:72px;font-weight:800;color:#ffffff;line-height:1.1;">오케스트레이션<br>단계</h2>
+      </div>
+    </section>
+
+    <!-- ㉕ Level 6 - 오케스트라 비유 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">비유하자면</p>
+        <div data-step="2" data-anim="pop" style="text-align:center;">
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" style="margin:0 auto 16px;display:block;">
+            <!-- 지휘봉 -->
+            <line x1="50" y1="20" x2="80" y2="50" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <!-- 악기들 (원형으로) -->
+            <circle cx="20" cy="30" r="10" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="50" cy="15" r="10" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="80" cy="30" r="10" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="80" cy="65" r="10" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="50" cy="82" r="10" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="20" cy="65" r="10" stroke="#FF5500" stroke-width="2"/>
+            <!-- 중앙 지휘자 -->
+            <circle cx="50" cy="50" r="12" fill="#FF5500" fill-opacity="0.15" stroke="#FF5500" stroke-width="2"/>
+            <text x="50" y="55" text-anchor="middle" fill="#FF5500" font-size="14" font-weight="700">YOU</text>
+          </svg>
+          <p style="font-size:52px;font-weight:800;color:#ffffff;line-height:1.1;">여러 에이전트를<br>동시에 조율</p>
+        </div>
+        <div data-step="3" data-anim="fast">
+          <p style="font-size:24px;color:#aaa;text-align:center;">한 세션 → 여러 인스턴스를 운영하는 <span style="color:#fff;">시스템</span>으로</p>
+        </div>
+      </div>
+      <div class="speaker-notes">오케스트라처럼, 여러 독립된 에이전트가 동시에 동작하면서 협업하여 하나의 결과물을 만드는 것이 오케스트레이션입니다.</div>
+    </section>
+
+    <!-- ㉖ Level 6 - 실전 예시 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div class="level-badge">Level 6 실전 예시</div>
+        <h2 class="heading">쇼핑몰 앱을 만든다면</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;width:100%;">
+        <div data-step="1" style="display:flex;gap:16px;">
+          <div style="flex:1;background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:20px;text-align:center;">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style="margin:0 auto 8px;display:block;">
+              <rect x="4" y="8" width="32" height="24" rx="4" stroke="#FF5500" stroke-width="2"/>
+              <line x1="4" y1="16" x2="36" y2="16" stroke="#FF5500" stroke-width="2"/>
+            </svg>
+            <p style="font-size:20px;color:#fff;font-weight:600;">세션 A</p>
+            <p style="font-size:17px;color:#555;margin-top:6px;">프론트엔드만</p>
+          </div>
+          <div style="flex:1;background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:20px;text-align:center;">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style="margin:0 auto 8px;display:block;">
+              <rect x="8" y="4" width="24" height="32" rx="4" stroke="#FF5500" stroke-width="2"/>
+              <line x1="14" y1="14" x2="26" y2="14" stroke="#FF5500" stroke-width="1.5"/>
+              <line x1="14" y1="20" x2="26" y2="20" stroke="#FF5500" stroke-width="1.5"/>
+              <line x1="14" y1="26" x2="22" y2="26" stroke="#FF5500" stroke-width="1.5"/>
+            </svg>
+            <p style="font-size:20px;color:#fff;font-weight:600;">세션 B</p>
+            <p style="font-size:17px;color:#555;margin-top:6px;">백엔드만</p>
+          </div>
+          <div style="flex:1;background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:20px;text-align:center;">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style="margin:0 auto 8px;display:block;">
+              <path d="M20 4 L38 36 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+              <line x1="20" y1="15" x2="20" y2="27" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="20" cy="31" r="1.8" fill="#FF5500"/>
+            </svg>
+            <p style="font-size:20px;color:#fff;font-weight:600;">세션 C</p>
+            <p style="font-size:17px;color:#555;margin-top:6px;">테스트만</p>
+          </div>
+        </div>
+        <div data-step="2" style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:12px;padding:20px;text-align:center;">
+          <p style="font-size:22px;color:#aaa;">더 나아가면 → <span style="color:#fff;font-weight:600;">Git worktree</span></p>
+          <p style="font-size:18px;color:#555;margin-top:6px;">각자 독립된 작업 공간 → 완성된 것만 합치기</p>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;">
+          <p style="font-size:22px;color:#fff;line-height:1.6;">더 나아가면 → <span class="accent-text">에이전트 팀</span><br><span style="font-size:18px;color:#aaa;">인증 담당 + 결제 담당 + UI 담당 에이전트가 서로 소통<br>상위 매니저 에이전트가 전체를 관리</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">레벨 6에서는 세션 하나에서 모든 걸 처리하려 하지 않습니다. 프론트엔드, 백엔드, 테스트를 각각 별도 세션으로 나누고, Git worktree로 충돌을 방지합니다.</div>
+    </section>
+
+    <!-- ㉗ Level 6 자가진단 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="40" y1="22" x2="40" y2="46" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="40" cy="56" r="3" fill="#FF5500"/>
+          </svg>
+          <p class="eyebrow">레벨 6 자가진단</p>
+        </div>
+        <div data-step="2">
+          <div class="highlight-box" style="max-width:640px;text-align:center;">
+            <p style="font-size:26px;color:#ffffff;line-height:1.7;">"클로드 하나로 이걸 다 하기엔<br>너무 복잡한데"라는 생각이<br><span class="accent-text">자연스럽게 드는 프로젝트</span>를<br>진행 중이라면 레벨 6을 고려할 때</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ㉘ 최종 정리 슬라이드 -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+        <span class="eyebrow">최종 정리</span>
+        <h2 class="heading">클로드 코드 <span class="accent-text">6단계</span> 요약</h2>
+      </div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.1</span>
+          <span style="font-size:22px;color:#aaa;">클로드에게 <span style="color:#fff;">명령만</span> 하는 단계</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.2</span>
+          <span style="font-size:22px;color:#aaa;">함께 <span style="color:#fff;">계획을 세우는</span> 단계</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.3</span>
+          <span style="font-size:22px;color:#aaa;"><span style="color:#fff;">맥락을 설계하고</span> 관리하는 단계</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.4</span>
+          <span style="font-size:22px;color:#aaa;">필요한 도구를 <span style="color:#fff;">이해하고 선별</span>하는 단계</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.5</span>
+          <span style="font-size:22px;color:#aaa;">반복 작업을 <span style="color:#fff;">패턴으로</span> 만드는 단계</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;background:#0d0d0d;border-left:4px solid #FF5500;border-radius:8px;padding:14px 24px;">
+          <span style="font-size:28px;font-weight:800;color:#FF5500;min-width:80px;text-align:center;">Lv.6</span>
+          <span style="font-size:22px;color:#aaa;">여러 에이전트를 <span style="color:#fff;">조율</span>하는 단계</span>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 말씀드린 여섯 단계입니다. 중요한 건 한 번에 여러 단계를 건너뛰려고 하지 않는 겁니다. 지금 내가 어느 단계에 있는지 점검하고, 다음 단계로 가기 위한 노력을 연마하면 빠르게 성장하실 겁니다.</div>
+    </section>
+
+    <!-- ㉙ 마무리 슬라이드 -->
+    <section class="slide" data-layout="title" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <!-- 계단형 성장 아이콘 -->
+          <rect x="8" y="56" width="16" height="16" stroke="#FF5500" stroke-width="2.5" rx="2"/>
+          <rect x="28" y="40" width="16" height="32" stroke="#FF5500" stroke-width="2.5" rx="2"/>
+          <rect x="48" y="24" width="16" height="48" stroke="#FF5500" stroke-width="2.5" rx="2"/>
+          <!-- 화살표 위로 -->
+          <path d="M68 20 L68 8 L56 8" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="68" y1="8" x2="56" y2="20" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <h2 style="font-size:52px;font-weight:800;color:#ffffff;line-height:1.3;text-align:center;">단계를 알면<br><span class="accent-text">방향이 보입니다</span></h2>
+        <div class="accent-line" style="margin:0 auto;"></div>
+        <p style="font-size:26px;color:#aaa;line-height:1.7;text-align:center;">반드시 막히는 구간이 있을겁니다<br>하지만 내가 단계를 알고 있기 때문에<br><span style="color:#fff;">시간만 쓴다면 눈부시게 성장하실겁니다</span></p>
+      </div>
+      <div class="speaker-notes">중요한 건 한 번에 단계를 여러개 건너뛰려고 하지 않는 겁니다. 지금 내가 어느 단계에 있는지 점검하고, 다음 단계로 넘어가기 위한 방법을 적극적으로 연마하면 정말 빠르게 성장하실겁니다.</div>
+    </section>
+
+  </div>
+</div>
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible  = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+  cur.style.opacity   = '0';
+  cur.style.transform = '';
+  cur.style.zIndex    = '';
+  nxt.style.zIndex    = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step    = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove',  e => { if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend',   e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => { goTo(e.state?.i ?? 0, false); });
+
+(function init() {
+  const m     = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+</body>
+</html>

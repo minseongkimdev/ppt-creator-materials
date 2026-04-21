@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 전환 vs AI 도입</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #aaaaaa; --muted: #555555;
+  --accent: #FF5500; --red: #FF2D55;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 100px; gap:20px; }
+.slide[data-layout="narrative"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 100px; gap:0; }
+.slide[data-layout="section"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 100px; gap:16px; }
+.slide[data-layout="title-content"] { display:grid; grid-template-rows:auto 1fr; padding:52px 72px; gap:32px; }
+
+.context-label { font-size:20px; color:#555555; letter-spacing:0.02em; font-weight:400; }
+.impact-text { font-size:96px; font-weight:800; color:var(--accent); line-height:1.05; text-align:center; }
+.heading { font-size:46px; font-weight:600; line-height:1.2; color:var(--text); }
+.body-text { font-size:26px; line-height:1.75; color:var(--subtext); }
+.accent-text { color:var(--accent); }
+.sub-impact { font-size:40px; font-weight:700; color:#ffffff; display:flex; align-items:center; gap:16px; justify-content:center; }
+.sub-impact::before { content:'|'; color:var(--accent); }
+
+.bullet-list { list-style:none; display:flex; flex-direction:column; gap:16px; }
+.bullet-list li { display:flex; align-items:flex-start; gap:14px; font-size:26px; line-height:1.6; color:var(--subtext); }
+.bullet-list li::before { content:'▸'; color:var(--accent); flex-shrink:0; margin-top:2px; }
+
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:28px 36px; }
+.pill-box { display:inline-flex; align-items:center; gap:14px; border:2px solid var(--accent); border-radius:50px; padding:16px 36px; font-size:28px; font-weight:700; color:#ffffff; }
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:8px auto; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease,transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease,transform 0.22s ease; }
+[data-step][data-anim="drop"].visible { animation:_stepDrop 0.45s ease forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+@keyframes _stepDrop { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+/* circle progress */
+.circle-progress { position:relative; display:inline-flex; align-items:center; justify-content:center; width:240px; height:240px; }
+.circle-progress svg { position:absolute; top:0; left:0; }
+.circle-fill { transition:stroke-dashoffset 0s; }
+[data-step].visible .circle-fill { transition:stroke-dashoffset 1.6s cubic-bezier(0.22,1,0.36,1) 0.1s; }
+.circle-label { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.circle-num { font-size:60px; font-weight:900; color:var(--accent); line-height:1; }
+.circle-sub { font-size:20px; color:var(--muted); margin-top:6px; text-align:center; }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal>* { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal>* { animation:_fadeUp 0.4s ease both; }
+.slide.active .auto-reveal>*:nth-child(1) { animation-delay:50ms; }
+.slide.active .auto-reveal>*:nth-child(2) { animation-delay:130ms; }
+.slide.active .auto-reveal>*:nth-child(3) { animation-delay:210ms; }
+.slide.active .auto-reveal>*:nth-child(4) { animation-delay:290ms; }
+.slide.active .auto-reveal>*:nth-child(5) { animation-delay:370ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar { position:fixed; bottom:0; left:0; height:3px; background:var(--accent); transition:width 320ms ease; z-index:9999; pointer-events:none; }
+#slide-counter { position:fixed; bottom:12px; right:18px; color:var(--muted); font-size:13px; z-index:9999; font-family:monospace; user-select:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes { display:block; position:fixed; bottom:0; left:0; right:0; background:rgba(0,0,0,0.88); color:var(--text); padding:14px 40px; font-size:16px; line-height:1.7; border-top:2px solid var(--accent); z-index:9998; backdrop-filter:blur(8px); max-height:26vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper">
+<div id="deck">
+
+<!-- ══ 슬라이드 1 — 커버 ══ -->
+<section class="slide active" data-layout="title" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%,rgba(255,85,0,0.15) 0%,transparent 70%);pointer-events:none;"></div>
+  <svg width="440" height="440" viewBox="0 0 440 440" style="filter:drop-shadow(0 0 24px rgba(255,85,0,0.7))">
+    <g stroke="#FF5500" stroke-width="1" opacity="0.28">
+      <line x1="220" y1="220" x2="220" y2="20"/><line x1="220" y1="220" x2="220" y2="420"/>
+      <line x1="220" y1="220" x2="20" y2="220"/><line x1="220" y1="220" x2="420" y2="220"/>
+      <line x1="220" y1="220" x2="78" y2="78"/><line x1="220" y1="220" x2="362" y2="362"/>
+      <line x1="220" y1="220" x2="362" y2="78"/><line x1="220" y1="220" x2="78" y2="362"/>
+      <line x1="220" y1="220" x2="148" y2="30"/><line x1="220" y1="220" x2="292" y2="410"/>
+      <line x1="220" y1="220" x2="410" y2="148"/><line x1="220" y1="220" x2="30" y2="292"/>
+      <line x1="220" y1="220" x2="30" y2="148"/><line x1="220" y1="220" x2="410" y2="292"/>
+      <line x1="220" y1="220" x2="148" y2="410"/><line x1="220" y1="220" x2="292" y2="30"/>
+    </g>
+    <!-- 건물 → AI 변환 아이콘 -->
+    <g transform="translate(100,120)" stroke="#FF5500" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 왼쪽 건물 -->
+      <rect x="0" y="42" width="72" height="108" rx="4"/>
+      <rect x="10" y="56" width="18" height="20" rx="2"/>
+      <rect x="44" y="56" width="18" height="20" rx="2"/>
+      <rect x="10" y="90" width="18" height="20" rx="2"/>
+      <rect x="44" y="90" width="18" height="20" rx="2"/>
+      <rect x="24" y="120" width="24" height="30" rx="2"/>
+      <!-- 화살표 -->
+      <line x1="84" y1="100" x2="136" y2="100"/>
+      <polyline points="124,88 136,100 124,112"/>
+      <!-- AI 뇌/네트워크 -->
+      <circle cx="185" cy="80" r="30"/>
+      <circle cx="185" cy="80" r="14"/>
+      <line x1="185" y1="50" x2="185" y2="36"/>
+      <line x1="215" y1="80" x2="229" y2="80"/>
+      <line x1="206" y1="59" x2="216" y2="49"/>
+      <line x1="164" y1="59" x2="154" y2="49"/>
+      <line x1="155" y1="80" x2="141" y2="80"/>
+      <path d="M152 116 Q185 138 218 116"/>
+      <polyline points="210,108 218,116 210,120"/>
+    </g>
+  </svg>
+  <div class="speaker-notes">기업 88%가 AI를 쓰고 있어요. 근데 실제로 돈을 벌고 있는 곳은 6%밖에 안 됩니다.</div>
+</section>
+
+<!-- ══ 슬라이드 2 — 88% vs 6% 임팩트 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:40px;">
+    <p class="context-label" data-step="1">지금 전 세계 기업들은</p>
+    <div style="display:flex;gap:80px;align-items:center;">
+      <div class="circle-progress" data-step="1" data-percent="88">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle cx="120" cy="120" r="95" fill="none" stroke="#1e1e1e" stroke-width="14"/>
+          <circle class="circle-fill" cx="120" cy="120" r="95" fill="none" stroke="#FF5500" stroke-width="14" stroke-linecap="round" transform="rotate(-90 120 120)" stroke-dasharray="597" stroke-dashoffset="597"/>
+        </svg>
+        <div class="circle-label">
+          <span class="circle-num">0%</span>
+          <span class="circle-sub">AI를 쓰는 기업</span>
+        </div>
+      </div>
+      <div class="circle-progress" data-step="2" data-percent="6">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle cx="120" cy="120" r="95" fill="none" stroke="#1e1e1e" stroke-width="14"/>
+          <circle class="circle-fill" cx="120" cy="120" r="95" fill="none" stroke="#FF2D55" stroke-width="14" stroke-linecap="round" transform="rotate(-90 120 120)" stroke-dasharray="597" stroke-dashoffset="597"/>
+        </svg>
+        <div class="circle-label">
+          <span class="circle-num" style="color:#FF2D55;">0%</span>
+          <span class="circle-sub">실제로 돈 버는 곳</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">기업 88%가 AI를 쓰고 있어요. 근데 실제로 돈을 벌고 있는 곳은 6%밖에 안 됩니다.</div>
+</section>
+
+<!-- ══ 슬라이드 3 — 오늘 영상 약속 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;max-width:860px;">
+    <p class="context-label" data-step="1">오늘 영상 끝까지 보시면요</p>
+    <div data-step="2" style="display:flex;flex-direction:column;gap:16px;width:100%;">
+      <div style="display:flex;align-items:center;gap:24px;background:#111;border-left:4px solid #FF5500;border-radius:8px;padding:20px 28px;">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="17" cy="17" r="13"/>
+          <path d="M10 17 L15 22 L24 12"/>
+        </svg>
+        <span style="font-size:26px;color:#fff;">왜 대부분이 <span class="accent-text">실패</span>하는지</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:24px;background:#111;border-left:4px solid #FF5500;border-radius:8px;padding:20px 28px;">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round">
+          <polygon points="17,3 20.5,12 30,12 22.5,18 25,28 17,22 9,28 11.5,18 4,12 13.5,12"/>
+        </svg>
+        <span style="font-size:26px;color:#fff;">어떻게 해야 <span class="accent-text">성공</span>하는지</span>
+      </div>
+    </div>
+    <p data-step="3" style="font-size:22px;color:#555;">완전히 이해하실 수 있을 거예요</p>
+  </div>
+  <div class="speaker-notes">오늘 영상 끝까지 보시면요. 왜 대부분이 실패하는지, 어떻게 해야 성공하는지 완전히 이해하실 수 있을 거예요.</div>
+</section>
+
+<!-- ══ 슬라이드 4 — 화두 전환: AI 전환이 뭔지 모르겠죠? ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+    <div data-step="1" style="display:flex;align-items:center;gap:14px;">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round">
+        <rect x="3" y="6" width="34" height="22" rx="3"/>
+        <line x1="3" y1="32" x2="37" y2="32"/>
+        <line x1="20" y1="28" x2="20" y2="32"/>
+        <line x1="10" y1="36" x2="30" y2="36"/>
+      </svg>
+      <span style="font-size:22px;color:#555;">요즘 뉴스에서 계속 나오잖아요</span>
+    </div>
+    <p class="impact-text" data-step="2" style="font-size:80px;">AI 전환</p>
+    <p data-step="3" style="font-size:32px;color:#aaa;line-height:1.65;">솔직히 뭔 말인지<br><span style="color:#fff;font-weight:600;">모르겠는 분들 많으시죠?</span></p>
+  </div>
+  <div class="speaker-notes">요즘 뉴스에서 AI 전환, AI 전환 나오잖아요. 근데 솔직히 뭔 말인지 모르겠는 분들 많으시죠?</div>
+</section>
+
+<!-- ══ 슬라이드 5 — 쉽게 설명 + 비유 예고 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+    <p class="context-label" data-step="1">걱정 마세요</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <svg width="88" height="88" viewBox="0 0 88 88" fill="none" stroke="#FF5500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="44" cy="32" r="20"/>
+        <path d="M35 52 Q35 62 44 62 Q53 62 53 52"/>
+        <line x1="38" y1="62" x2="50" y2="62"/>
+        <line x1="40" y1="67" x2="48" y2="67"/>
+        <line x1="44" y1="10" x2="44" y2="5"/>
+        <line x1="68" y1="32" x2="73" y2="32"/>
+        <line x1="20" y1="32" x2="15" y2="32"/>
+        <line x1="62" y1="14" x2="66" y2="10"/>
+        <line x1="22" y1="50" x2="18" y2="54"/>
+      </svg>
+      <p style="font-size:42px;font-weight:700;color:#fff;">쉽게 설명해 드릴게요</p>
+      <p style="font-size:26px;color:#aaa;">비유를 하나 들어 볼게요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">쉽게 설명해 드릴게요. 비유를 하나 들어 볼게요.</div>
+</section>
+
+<!-- ══ 슬라이드 6 — 식당 비유 도입 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:36px;">
+    <p class="context-label" data-step="1">비유를 들어볼게요</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:22px;">
+      <svg width="120" height="110" viewBox="0 0 120 110" fill="none" stroke="#FF5500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="12" y="50" width="96" height="54" rx="4"/>
+        <path d="M8 54 L60 14 L112 54"/>
+        <rect x="44" y="72" width="32" height="32" rx="3"/>
+        <rect x="18" y="58" width="22" height="18" rx="2"/>
+        <rect x="80" y="58" width="22" height="18" rx="2"/>
+        <!-- 포크 나이프 지붕 위 -->
+        <line x1="52" y1="4" x2="52" y2="14"/>
+        <line x1="60" y1="4" x2="60" y2="14"/>
+        <line x1="68" y1="4" x2="68" y2="14"/>
+        <line x1="52" y1="10" x2="68" y2="10"/>
+      </svg>
+      <p style="font-size:44px;font-weight:700;color:#fff;">식당을 운영한다고<br>생각해 보세요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">식당을 운영한다고 생각해 보세요.</div>
+</section>
+
+<!-- ══ 슬라이드 7 — AI 도입: 주방에 기계 하나 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;max-width:860px;width:100%;">
+    <p class="context-label" data-step="1">보통 AI 도입이라고 하면요</p>
+    <div data-step="2" style="display:flex;align-items:center;gap:40px;justify-content:center;">
+      <svg width="92" height="92" viewBox="0 0 92 92" fill="none" stroke="#555" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="10" y="36" width="72" height="46" rx="4"/>
+        <rect x="18" y="44" width="26" height="20" rx="3"/>
+        <circle cx="58" cy="54" r="10"/>
+        <circle cx="58" cy="54" r="4"/>
+        <line x1="10" y1="36" x2="82" y2="36"/>
+        <rect x="26" y="16" width="40" height="20" rx="2"/>
+        <line x1="36" y1="16" x2="36" y2="36"/>
+        <line x1="56" y1="16" x2="56" y2="36"/>
+      </svg>
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round">
+        <line x1="6" y1="20" x2="34" y2="20"/>
+        <polyline points="24,10 34,20 24,30"/>
+      </svg>
+      <svg width="92" height="92" viewBox="0 0 92 92" fill="none" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="14" y="20" width="64" height="52" rx="6"/>
+        <rect x="24" y="30" width="44" height="24" rx="3"/>
+        <circle cx="30" cy="62" r="5"/>
+        <circle cx="46" cy="62" r="5"/>
+        <circle cx="62" cy="62" r="5"/>
+        <line x1="34" y1="10" x2="34" y2="20"/>
+        <line x1="58" y1="10" x2="58" y2="20"/>
+        <line x1="46" y1="5" x2="46" y2="10"/>
+        <circle cx="46" cy="4" r="3"/>
+      </svg>
+    </div>
+    <p data-step="3" style="font-size:28px;color:#aaa;line-height:1.65;">주방에 <span style="color:#fff;font-weight:600;">AI 추천 기계</span> 하나 갖다 놓는 거예요</p>
+  </div>
+  <div class="speaker-notes">보통 AI 도입이라고 하면요. 주방에 AI 추천 기계 하나 갖다 놓는 거예요.</div>
+</section>
+
+<!-- ══ 슬라이드 8 — 오늘 칼국수 잘 나갈 거예요 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+    <p class="context-label" data-step="1">그 기계가 하는 일은</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div class="highlight-box" style="max-width:720px;text-align:center;">
+        <p style="font-size:40px;font-weight:700;color:#FF5500;margin-bottom:10px;">"오늘 칼국수 잘 나갈 거예요"</p>
+        <p style="font-size:22px;color:#aaa;">이런 걸 알려 주는 거죠</p>
+      </div>
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round">
+        <polyline points="8,46 8,12"/>
+        <polyline points="8,46 48,46"/>
+        <polyline points="14,34 22,22 32,28 46,12"/>
+        <circle cx="46" cy="12" r="3" fill="#FF5500" stroke="none"/>
+      </svg>
+    </div>
+  </div>
+  <div class="speaker-notes">오늘 칼국수 잘 나갈 거예요. 이런 걸 알려 주는 거죠.</div>
+</section>
+
+<!-- ══ 슬라이드 9 — 나머지는 다 그대로 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="4">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;max-width:860px;width:100%;">
+    <p class="context-label" data-step="1">근데 요리사는?</p>
+    <p data-step="2" style="font-size:32px;color:#fff;font-weight:600;">여전히 <span class="accent-text">똑같은 방식</span>으로 요리해요</p>
+    <div data-step="3" style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:10px;background:#111;border-radius:8px;padding:14px 22px;">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#555" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="14" cy="9" r="5"/><path d="M5 24 Q5 17 14 17 Q23 17 23 24"/>
+        </svg>
+        <span style="color:#aaa;font-size:20px;">서빙 그대로</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;background:#111;border-radius:8px;padding:14px 22px;">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#555" stroke-width="1.8" stroke-linecap="round">
+          <rect x="4" y="5" width="20" height="18" rx="2"/><line x1="8" y1="11" x2="20" y2="11"/><line x1="8" y1="15" x2="16" y2="15"/>
+        </svg>
+        <span style="color:#aaa;font-size:20px;">재고 관리 그대로</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;background:#111;border-radius:8px;padding:14px 22px;">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#555" stroke-width="1.8" stroke-linecap="round">
+          <rect x="4" y="4" width="20" height="20" rx="3"/><line x1="8" y1="10" x2="20" y2="10"/><line x1="8" y1="14" x2="20" y2="14"/><line x1="8" y1="18" x2="14" y2="18"/>
+        </svg>
+        <span style="color:#aaa;font-size:20px;">메뉴 구성 그대로</span>
+      </div>
+    </div>
+    <p data-step="4" style="font-size:26px;color:#555;font-style:italic;">다 그대로예요</p>
+  </div>
+  <div class="speaker-notes">근데 요리사는 여전히 똑같은 방식으로 요리하고요. 서빙도, 재고 관리도, 메뉴 구성도 다 그대로예요.</div>
+</section>
+
+<!-- ══ 슬라이드 10 — 이건 AI 도입이지 AI 전환이 아니에요 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+    <p data-step="1" style="font-size:32px;color:#aaa;">이건</p>
+    <div data-step="2" style="display:flex;align-items:center;gap:28px;">
+      <span style="font-size:44px;font-weight:700;color:#fff;">AI 도입</span>
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round">
+        <line x1="6" y1="6" x2="30" y2="30"/><line x1="30" y1="6" x2="6" y2="30"/>
+      </svg>
+      <span style="font-size:44px;font-weight:700;color:#FF5500;">AI 전환</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="max-width:680px;">
+      <p style="font-size:26px;color:#aaa;text-align:center;">이지 <span style="color:#FF5500;font-weight:700;">AI 전환이 아니에요</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">이건 AI 도입이지 AI 전환이 아니에요.</div>
+</section>
+
+<!-- ══ 슬라이드 11 — AI 전환이란? ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+    <p class="context-label" data-step="1">그렇다면</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <p class="impact-text" style="font-size:64px;">AI 전환은요</p>
+      <div style="display:flex;align-items:center;gap:20px;">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#FF5500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 24 Q8 8 24 8 Q34 8 40 16"/>
+          <polyline points="34,8 40,16 32,19"/>
+          <path d="M40 24 Q40 40 24 40 Q14 40 8 32"/>
+          <polyline points="14,40 8,32 16,29"/>
+        </svg>
+        <p style="font-size:32px;color:#fff;font-weight:600;text-align:left;">식당이 돌아가는 방식<br><span class="accent-text">자체</span>가 바뀌는 거예요</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">AI 전환은요. 식당이 돌아가는 방식 자체가 바뀌는 거예요.</div>
+</section>
+
+<!-- ══ 슬라이드 12 — 뭐가 바뀌나요? ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="4">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:18px;max-width:860px;width:100%;">
+    <p class="context-label" data-step="1">구체적으로 뭐가 바뀌냐면요</p>
+    <div data-step="2" style="display:flex;align-items:center;gap:20px;background:#111;border-left:4px solid #FF5500;border-radius:8px;padding:18px 28px;width:100%;">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#FF5500" stroke-width="2" stroke-linecap="round">
+        <rect x="4" y="4" width="24" height="24" rx="3"/>
+        <line x1="9" y1="10" x2="23" y2="10"/>
+        <line x1="9" y1="16" x2="23" y2="16"/>
+        <line x1="9" y1="22" x2="16" y2="22"/>
+      </svg>
+      <span style="font-size:26px;color:#fff;">메뉴를 정하는 방식이 <span class="accent-text">바뀌고요</span></span>
+    </div>
+    <div data-step="3" style="display:flex;align-items:center;gap:20px;background:#111;border-left:4px solid #FF5500;border-radius:8px;padding:18px 28px;width:100%;">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#FF5500" stroke-width="2" stroke-linecap="round">
+        <rect x="6" y="14" width="20" height="14" rx="2"/>
+        <path d="M10 14 V10 Q10 4 16 4 Q22 4 22 10 V14"/>
+      </svg>
+      <span style="font-size:26px;color:#fff;">재료를 준비하는 순서가 <span class="accent-text">바뀌고요</span></span>
+    </div>
+    <div data-step="4" style="display:flex;align-items:center;gap:20px;background:#111;border-left:4px solid #FF5500;border-radius:8px;padding:18px 28px;width:100%;">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#FF5500" stroke-width="2" stroke-linecap="round">
+        <circle cx="16" cy="10" r="5"/><path d="M6 28 Q6 20 16 20 Q26 20 26 28"/>
+      </svg>
+      <span style="font-size:26px;color:#fff;">직원들의 역할이 <span class="accent-text">바뀌어요</span></span>
+    </div>
+  </div>
+  <div class="speaker-notes">메뉴를 정하는 방식이 바뀌고요. 재료를 준비하는 순서가 바뀌고요. 직원들의 역할이 바뀌어요.</div>
+</section>
+
+<!-- ══ 슬라이드 13 — 단순 반복 → AI가 처리 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;max-width:860px;width:100%;">
+    <p class="context-label" data-step="1">요리사가 매일 하던</p>
+    <div data-step="2" style="display:flex;align-items:center;gap:44px;justify-content:center;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none" stroke="#555" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="40" cy="22" r="12"/>
+          <path d="M16 68 Q16 46 40 46 Q64 46 64 68"/>
+          <path d="M54 32 Q64 32 64 42 Q64 52 54 52" stroke="#555"/>
+          <polyline points="54,48 54,52 58,52" stroke="#555"/>
+        </svg>
+        <p style="font-size:16px;color:#555;">단순 반복 작업</p>
+      </div>
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round">
+        <line x1="6" y1="22" x2="38" y2="22"/>
+        <polyline points="28,12 38,22 28,32"/>
+      </svg>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none" stroke="#FF5500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="14" y="18" width="52" height="44" rx="6"/>
+          <rect x="24" y="28" width="32" height="18" rx="3"/>
+          <circle cx="28" cy="54" r="4"/>
+          <circle cx="40" cy="54" r="4"/>
+          <circle cx="52" cy="54" r="4"/>
+          <line x1="28" y1="10" x2="28" y2="18"/>
+          <line x1="52" y1="10" x2="52" y2="18"/>
+          <line x1="40" y1="6" x2="40" y2="10"/>
+        </svg>
+        <p style="font-size:16px;color:#FF5500;font-weight:600;">AI가 처리</p>
+      </div>
+    </div>
+    <p data-step="3" style="font-size:26px;color:#aaa;">요리사의 <span style="color:#fff;">단순 반복 작업</span>은 <span class="accent-text">AI가 처리</span>하고요</p>
+  </div>
+  <div class="speaker-notes">요리사가 매일 하던 단순 반복 작업은 AI가 처리하고요.</div>
+</section>
+
+<!-- ══ 슬라이드 14 — 요리사는 새 메뉴 개발 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+    <p class="context-label" data-step="1">요리사는 그 시간에</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <svg width="100" height="100" viewBox="0 0 100 100" fill="none" stroke="#FF5500" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <!-- 요리사 모자 -->
+        <rect x="28" y="42" width="44" height="30" rx="3"/>
+        <path d="M28 42 Q28 18 50 16 Q72 18 72 42"/>
+        <!-- 별(창의성) -->
+        <polygon points="50,3 52,9 59,9 53,13 55,20 50,16 45,20 47,13 41,9 48,9" fill="#FF5500" stroke="none" opacity="0.7"/>
+        <!-- 접시 -->
+        <ellipse cx="50" cy="82" rx="24" ry="9"/>
+        <path d="M34 82 Q34 70 50 70 Q66 70 66 82"/>
+      </svg>
+      <p style="font-size:38px;font-weight:700;color:#fff;">새로운 메뉴를 <span class="accent-text">개발</span>하는 거예요</p>
+    </div>
+    <p data-step="3" style="font-size:22px;color:#555;font-style:italic;">AI가 만들어준 여유 — 창의적 일에 집중</p>
+  </div>
+  <div class="speaker-notes">요리사는 그 시간에 새로운 메뉴를 개발하는 거예요.</div>
+</section>
+
+<!-- ══ 슬라이드 15 — 식당 전체 AI 중심 재설계 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;max-width:860px;width:100%;">
+    <p class="context-label" data-step="1">결국</p>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:18px;">
+      <svg width="110" height="90" viewBox="0 0 110 90" fill="none" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="36" width="100" height="48" rx="4"/>
+        <path d="M2 40 L55 6 L108 40"/>
+        <rect x="40" y="50" width="30" height="34" rx="2"/>
+        <circle cx="55" cy="52" r="10"/>
+        <circle cx="55" cy="52" r="4" fill="#FF5500" stroke="none"/>
+        <line x1="55" y1="42" x2="55" y2="36"/>
+        <line x1="65" y1="52" x2="71" y2="52"/>
+        <line x1="45" y1="52" x2="39" y2="52"/>
+        <line x1="62" y1="45" x2="66" y2="41"/>
+        <line x1="48" y1="45" x2="44" y2="41"/>
+      </svg>
+      <p style="font-size:34px;font-weight:700;color:#fff;text-align:center;">식당 전체가 일하는 방식이<br><span class="accent-text">AI 중심</span>으로 재설계돼요</p>
+    </div>
+    <p data-step="3" style="font-size:24px;color:#555;font-style:italic;">도구를 하나 사는 게 아니라요</p>
+  </div>
+  <div class="speaker-notes">식당 전체에 일하는 방식이 AI 중심으로 재설계되는 거예요. 도구를 하나 사는게 아니라요.</div>
+</section>
+
+<!-- ══ 슬라이드 16 — 핵심 정리 ══ -->
+<section class="slide" data-layout="narrative" data-total-steps="0">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;max-width:940px;width:100%;">
+    <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+      <p class="context-label">핵심 정리</p>
+      <div style="display:flex;gap:28px;width:100%;">
+        <div style="flex:1;background:#0d0d0d;border-radius:12px;padding:28px;border:1px solid #222;text-align:center;">
+          <p style="font-size:18px;color:#555;margin-bottom:14px;">❌ AI 도입</p>
+          <p style="font-size:28px;font-weight:700;color:#aaa;margin-bottom:16px;">도구 하나 추가</p>
+          <p style="font-size:18px;color:#555;line-height:1.8;">나머지는 그대로<br>일하는 방식 동일<br>효과 제한적</p>
+        </div>
+        <div style="flex:1;background:rgba(255,85,0,0.06);border-radius:12px;padding:28px;border:1px solid rgba(255,85,0,0.3);text-align:center;">
+          <p style="font-size:18px;color:#FF5500;margin-bottom:14px;">✅ AI 전환</p>
+          <p style="font-size:28px;font-weight:700;color:#fff;margin-bottom:16px;">방식 자체를 재설계</p>
+          <p style="font-size:18px;color:#aaa;line-height:1.8;">AI 중심으로 프로세스 재편<br>직원 역할 재정의<br>실제 수익 창출</p>
+        </div>
+      </div>
+      <p style="font-size:20px;color:#555;">88%가 쓰는데 6%만 성공하는 이유 — 바로 이 차이입니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">핵심 정리: AI 도입은 도구 하나 추가, AI 전환은 일하는 방식 자체를 AI 중심으로 재설계하는 것입니다. 88%가 쓰는데 6%만 성공하는 이유가 바로 이 차이입니다.</div>
+</section>
+
+</div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT='fade',DURATION=530;
+const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides=[...document.querySelectorAll('.slide')];
+const state={current:0,step:0,busy:false};
+const deck=document.getElementById('deck');
+
+function scaleDeck(){
+  const s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+  deck.style.transform=`scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize',scaleDeck);
+
+function getStepEls(slide){
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b)=>+a.dataset.step-+b.dataset.step);
+}
+
+function onVisible(el){
+  const targets=el.matches('.circle-progress[data-percent]')?[el]:[...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp=>{
+    const pct=+(cp.dataset.percent||0);
+    const fillEl=cp.querySelector('.circle-fill');
+    const numEl=cp.querySelector('.circle-num');
+    if(fillEl){
+      const r=+fillEl.getAttribute('r');
+      const circ=2*Math.PI*r;
+      fillEl.style.strokeDasharray=circ;
+      fillEl.style.strokeDashoffset=circ;
+      requestAnimationFrame(()=>{fillEl.style.strokeDashoffset=circ*(1-pct/100);});
+    }
+    if(numEl){
+      const dur=1600;const t0=performance.now();
+      (function tick(now){
+        const p=Math.min((now-t0)/dur,1);
+        const eased=1-Math.pow(1-p,3);
+        numEl.textContent=Math.round(eased*pct)+'%';
+        if(p<1)requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide,n){
+  getStepEls(slide).forEach(el=>{
+    const wasVisible=el.classList.contains('visible');
+    const willVisible=+el.dataset.step<=n;
+    el.classList.toggle('visible',willVisible);
+    if(!wasVisible&&willVisible)onVisible(el);
+  });
+}
+
+function initSteps(slide){
+  const total=+(slide.dataset.totalSteps||0);
+  revealStep(slide,total===0?Infinity:0);
+}
+
+async function runTransition(cur,nxt,dir){
+  nxt.style.zIndex='2';cur.style.zIndex='1';
+  const t={duration:DURATION,easing:'cubic-bezier(0.25,0.46,0.45,0.94)',fill:'forwards'};
+  let anims=[];
+  if(!REDUCED.matches&&EFFECT!=='none'){
+    anims=[
+      nxt.animate([{opacity:0},{opacity:1}],t),
+      cur.animate([{opacity:1},{opacity:0}],t),
+    ];
+    await Promise.all(anims.map(a=>a.finished));
+    anims.forEach(a=>a.cancel());
+  }
+  cur.style.opacity='0';cur.style.zIndex='';
+  nxt.style.zIndex='';cur.classList.remove('active');nxt.classList.add('active');
+}
+
+async function goTo(index,push=true){
+  if(state.busy||index<0||index>=slides.length||index===state.current)return;
+  state.busy=true;
+  const dir=index>state.current?'forward':'backward';
+  await runTransition(slides[state.current],slides[index],dir);
+  state.current=index;state.step=0;
+  initSteps(slides[index]);updateUI();
+  if(push)history.pushState({i:index},'',`#slide-${index+1}`);
+  else history.replaceState({i:index},'',`#slide-${index+1}`);
+  state.busy=false;
+}
+
+function next(){
+  const slide=slides[state.current];
+  const total=+(slide.dataset.totalSteps||0);
+  if(state.step<total){state.step++;revealStep(slide,state.step);}
+  else goTo(state.current+1);
+}
+function prev(){
+  if(state.step>0){state.step--;revealStep(slides[state.current],state.step);}
+  else goTo(state.current-1);
+}
+
+function updateUI(){
+  const pct=slides.length>1?(state.current/(slides.length-1))*100:100;
+  document.getElementById('progress-bar').style.width=pct+'%';
+  document.getElementById('slide-counter').textContent=`${state.current+1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown',e=>{
+  if(state.busy)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev();}
+  if(e.key==='Home')goTo(0);
+  if(e.key==='End')goTo(slides.length-1);
+  if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});}
+  if(e.key==='n'||e.key==='N')document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0,ty=0,tt=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].pageX;ty=e.touches[0].pageY;tt=Date.now();},{passive:true});
+document.addEventListener('touchmove',e=>{if(Math.abs(e.touches[0].pageX-tx)>Math.abs(e.touches[0].pageY-ty))e.preventDefault();},{passive:false});
+document.addEventListener('touchend',e=>{
+  if(state.busy)return;
+  const dx=e.changedTouches[0].pageX-tx,dy=e.changedTouches[0].pageY-ty;
+  if(Date.now()-tt<500&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){dx<0?next():prev();}
+},{passive:true});
+
+window.addEventListener('popstate',e=>goTo(e.state?.i??0,false));
+
+(function init(){
+  const m=location.hash.match(/^#slide-(\d+)$/);
+  const start=m?Math.min(+m[1]-1,slides.length-1):0;
+  state.current=start;
+  slides.forEach((s,i)=>{s.style.opacity=i===start?'1':'0';});
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({i:start},'',`#slide-${start+1}`);
+  updateUI();
+})();
+</script>
+</body>
+</html>

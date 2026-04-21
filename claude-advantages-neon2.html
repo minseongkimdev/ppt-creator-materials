@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 장점</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --accent: #FF5500;
+  --bg:     #07070f;
+  --text:   #e8e8ff;
+  --muted:  #444466;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #030308;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide-label {
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 32px;
+  letter-spacing: 0.04em;
+}
+
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: var(--muted); font-size: 13px;
+  z-index: 9999; font-family: monospace;
+  user-select: none;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ① 타이틀: 터미널 아이콘만 (텍스트 없음) -->
+    <section class="slide active" style="background:#000;">
+      <div style="position:absolute;inset:0;
+        background:radial-gradient(ellipse 55% 55% at 50% 50%,
+          rgba(255,85,0,0.17) 0%, transparent 70%);
+        pointer-events:none;"></div>
+
+      <svg width="440" height="440" viewBox="0 0 440 440">
+        <!-- starburst 16방향 -->
+        <g stroke="#FF5500" stroke-width="1" opacity="0.28">
+          <line x1="220" y1="220" x2="220" y2="10"/>
+          <line x1="220" y1="220" x2="303" y2="22"/>
+          <line x1="220" y1="220" x2="372" y2="68"/>
+          <line x1="220" y1="220" x2="418" y2="137"/>
+          <line x1="220" y1="220" x2="430" y2="220"/>
+          <line x1="220" y1="220" x2="418" y2="303"/>
+          <line x1="220" y1="220" x2="372" y2="372"/>
+          <line x1="220" y1="220" x2="303" y2="418"/>
+          <line x1="220" y1="220" x2="220" y2="430"/>
+          <line x1="220" y1="220" x2="137" y2="418"/>
+          <line x1="220" y1="220" x2="68"  y2="372"/>
+          <line x1="220" y1="220" x2="22"  y2="303"/>
+          <line x1="220" y1="220" x2="10"  y2="220"/>
+          <line x1="220" y1="220" x2="22"  y2="137"/>
+          <line x1="220" y1="220" x2="68"  y2="68"/>
+          <line x1="220" y1="220" x2="137" y2="22"/>
+        </g>
+
+        <!-- 터미널 창 -->
+        <g stroke="#FF5500" stroke-width="2.5" fill="none"
+           stroke-linecap="round" stroke-linejoin="round">
+          <!-- 창 테두리 -->
+          <rect x="90" y="115" width="260" height="210" rx="16"
+                fill="rgba(255,85,0,0.06)"/>
+          <!-- 타이틀 바 구분선 -->
+          <line x1="90" y1="155" x2="350" y2="155"/>
+          <!-- 버튼 3개 -->
+          <circle cx="120" cy="135" r="9" fill="rgba(255,85,0,0.35)" stroke-width="1.5"/>
+          <circle cx="148" cy="135" r="9" fill="rgba(255,85,0,0.2)"  stroke-width="1.5"/>
+          <circle cx="176" cy="135" r="9" fill="rgba(255,85,0,0.1)"  stroke-width="1.5"/>
+          <!-- > 프롬프트 -->
+          <polyline points="115,208 140,225 115,242" stroke-width="3.5"/>
+          <!-- _ 커서 -->
+          <line x1="154" y1="243" x2="184" y2="243" stroke-width="3.5"/>
+        </g>
+      </svg>
+    </section>
+
+
+    <!-- ② 코드를 직접 읽는다 -->
+    <section class="slide" style="background:#07070f;">
+      <div style="position:absolute;inset:0;
+        background:radial-gradient(ellipse 50% 50% at 50% 44%,
+          rgba(255,85,0,0.09) 0%, transparent 65%);
+        pointer-events:none;"></div>
+
+      <svg width="310" height="295" viewBox="0 0 310 295">
+        <!-- 문서 (코드) -->
+        <g stroke="#FF5500" stroke-width="2" fill="none"
+           stroke-linecap="round" opacity="0.5">
+          <rect x="18" y="10" width="145" height="190" rx="10"/>
+          <line x1="42" y1="50"  x2="132" y2="50"/>
+          <line x1="42" y1="74"  x2="144" y2="74"/>
+          <line x1="42" y1="98"  x2="108" y2="98"/>
+          <line x1="42" y1="122" x2="138" y2="122"/>
+          <line x1="42" y1="146" x2="96"  y2="146"/>
+          <line x1="42" y1="170" x2="126" y2="170"/>
+        </g>
+
+        <!-- 돋보기 -->
+        <g stroke="#FF5500" stroke-width="3.5" fill="none"
+           stroke-linecap="round">
+          <circle cx="200" cy="172" r="70" fill="rgba(255,85,0,0.05)"/>
+          <line x1="254" y1="226" x2="295" y2="272"/>
+        </g>
+
+        <!-- 렌즈 안 눈 -->
+        <path d="M150 172 Q200 130 250 172 Q200 214 150 172Z"
+              fill="rgba(255,85,0,0.1)" stroke="#FF5500" stroke-width="2"/>
+        <circle cx="200" cy="172" r="22"
+                fill="rgba(255,85,0,0.14)" stroke="#FF5500" stroke-width="2"/>
+        <circle cx="200" cy="172" r="9" fill="#FF5500" opacity="0.9"/>
+      </svg>
+
+      <div class="slide-label">코드를 직접 읽는다</div>
+    </section>
+
+
+    <!-- ③ 자연어 → 즉시 실행 -->
+    <section class="slide" style="background:#07070f;">
+      <div style="position:absolute;inset:0;
+        background:radial-gradient(ellipse 50% 50% at 50% 44%,
+          rgba(255,85,0,0.09) 0%, transparent 65%);
+        pointer-events:none;"></div>
+
+      <svg width="330" height="295" viewBox="0 0 330 295">
+        <!-- 말풍선 -->
+        <g stroke="#FF5500" stroke-width="2.5" fill="none"
+           stroke-linecap="round" stroke-linejoin="round">
+          <rect x="10" y="28" width="158" height="108" rx="18"
+                fill="rgba(255,85,0,0.07)"/>
+          <line x1="36" y1="64"  x2="144" y2="64"/>
+          <line x1="36" y1="90"  x2="124" y2="90"/>
+          <line x1="36" y1="114" x2="104" y2="114"/>
+          <!-- 꼬리 -->
+          <path d="M48 136 L32 168 L86 136Z"
+                fill="rgba(255,85,0,0.07)" stroke="#FF5500" stroke-width="2"/>
+        </g>
+
+        <!-- 화살표 -->
+        <g stroke="#FF5500" stroke-width="3.5" stroke-linecap="round"
+           stroke-linejoin="round">
+          <line x1="184" y1="96" x2="224" y2="96"/>
+          <polyline points="214,83 226,96 214,109"/>
+        </g>
+
+        <!-- 번개 -->
+        <polygon
+          points="264,28 236,132 260,132 230,262 292,120 264,120 292,28"
+          fill="rgba(255,85,0,0.13)"
+          stroke="#FF5500"
+          stroke-width="2.5"
+          stroke-linejoin="round"/>
+      </svg>
+
+      <div class="slide-label">자연어 → 즉시 실행</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  deck.style.transform = `scale(${Math.min(innerWidth / 1280, innerHeight / 720)})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2';
+  cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'ease', fill: 'forwards' };
+    const a = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(a.map(x => x.finished));
+    a.forEach(x => x.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(i, push = true) {
+  if (state.busy || i < 0 || i >= slides.length || i === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[i]);
+  state.current = i;
+  updateUI();
+  push ? history.pushState({ i }, '', `#slide-${i + 1}`)
+       : history.replaceState({ i }, '', `#slide-${i + 1}`);
+  state.busy = false;
+}
+
+const next = () => goTo(state.current + 1);
+const prev = () => goTo(state.current - 1);
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key))           { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F')
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty))
+    e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy))
+    dx < 0 ? next() : prev();
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const s = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = s;
+  slides.forEach((el, i) => { el.style.opacity = i === s ? '1' : '0'; });
+  slides[s].classList.add('active');
+  history.replaceState({ i: s }, '', `#slide-${s + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

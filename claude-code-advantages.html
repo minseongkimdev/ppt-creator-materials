@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 장점</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #1e1e2e;
+  --surface:  #313244;
+  --surface2: #45475a;
+  --text:     #cdd6f4;
+  --subtext:  #a6adc8;
+  --muted:    #585b70;
+  --accent:   #CC6045;
+  --accent2:  #e89a7d;
+  --green:    #a6e3a1;
+  --yellow:   #f9e2af;
+  --red:      #f38ba8;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #0d0d1a;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 100px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column;
+  padding: 80px 140px; text-align: center;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.quote-text { font-size: 38px; font-style: italic; line-height: 1.6; color: var(--text); }
+.quote-cite { font-size: 20px; color: var(--muted); margin-top: 32px; }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 16px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+.bullet-list li strong { color: var(--text); font-weight: 600; }
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 0.4s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 50ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 130ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 210ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 290ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 370ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+
+/* ── 진행 표시 ── */
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px; background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: var(--muted); font-size: 13px;
+  z-index: 9999; font-family: monospace;
+  user-select: none;
+}
+
+/* ── 타이틀 슬라이드 배경 장식 ── */
+.slide[data-layout="title"]::before {
+  content: '';
+  position: absolute;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(204,96,69,0.12) 0%, transparent 70%);
+  top: -200px; right: -200px;
+  pointer-events: none;
+}
+.slide[data-layout="title"]::after {
+  content: '';
+  position: absolute;
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232,154,125,0.08) 0%, transparent 70%);
+  bottom: -100px; left: -100px;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- 슬라이드 1: 타이틀 -->
+    <section class="slide active" data-layout="title" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+        <div class="eyebrow">Anthropic</div>
+        <h1 class="title">Claude Code</h1>
+        <div class="accent-line" style="margin:0 auto;"></div>
+        <p class="subtitle">개발자를 위한 AI 네이티브 CLI 환경</p>
+      </div>
+    </section>
+
+    <!-- 슬라이드 2: 핵심 장점 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div>
+        <h2 class="heading">왜 Claude Code인가?</h2>
+        <div class="accent-line"></div>
+      </div>
+      <ul class="bullet-list">
+        <li data-step="1"><strong>코드베이스 전체 이해</strong> — 파일을 직접 읽고 구조를 파악한 뒤 답변</li>
+        <li data-step="2"><strong>터미널 네이티브</strong> — IDE 전환 없이 개발 흐름 그대로 유지</li>
+        <li data-step="3"><strong>자율 실행</strong> — 파일 수정·테스트·커밋까지 직접 수행</li>
+        <li data-step="4"><strong>자연어 리팩터링</strong> — 복잡한 변경도 한 문장으로 지시</li>
+      </ul>
+    </section>
+
+    <!-- 슬라이드 3: 마무리 quote -->
+    <section class="slide" data-layout="quote" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;">
+        <div style="font-size:56px;color:var(--accent);margin-bottom:24px;opacity:0.6;">"</div>
+        <p class="quote-text">코드를 설명하지 않아도 된다.<br>Claude Code가 먼저 읽는다.</p>
+        <div class="accent-line" style="margin:28px auto 0;"></div>
+        <p class="quote-cite">— 컨텍스트를 이해하는 AI 개발 파트너</p>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 420;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el =>
+    el.classList.toggle('visible', +el.dataset.step <= n)
+  );
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

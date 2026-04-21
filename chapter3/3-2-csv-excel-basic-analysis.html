@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-2강 — CSV·엑셀 파일 읽고 기초 분석하기</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #000000;
+  --surface: #111111;
+  --surface2:#1c1c1c;
+  --text:    #ffffff;
+  --subtext: #cccccc;
+  --muted:   #888888;
+  --accent:  #FF5500;
+  --green:   #00FF87;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg); color: var(--text);
+  overflow: hidden; opacity: 0; pointer-events: none;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* ── 레이아웃 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 48px 320px; gap: 22px; text-align: center;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 24px;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow      { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label{ font-size: 20px; color: #888; letter-spacing: 0.02em; word-break: keep-all; }
+.title        { font-size: 60px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; }
+.subtitle     { font-size: 26px; color: var(--subtext); line-height: 1.5; word-break: keep-all; }
+.heading      { font-size: 42px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; }
+.body-text    { font-size: 24px; line-height: 1.75; color: var(--subtext); word-break: keep-all; }
+.caption      { font-size: 16px; color: var(--muted); word-break: keep-all; }
+.accent-text  { color: var(--accent); }
+
+/* ── 장식 ── */
+.accent-line {
+  width: 60px; height: 4px; background: var(--accent);
+  border-radius: 2px; margin: 4px 0;
+}
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px; padding: 20px 28px;
+}
+.pill-box {
+  display: inline-flex; align-items: center; gap: 12px;
+  border: 2px solid var(--accent); border-radius: 50px;
+  padding: 12px 28px; font-size: 22px; font-weight: 700; color: #fff;
+}
+
+/* ── 프롬프트 블록 ── */
+.prompt-block {
+  background: #080808;
+  border-radius: 10px;
+  padding: 16px 20px;
+  border: 1px solid #252525;
+  font-family: 'Fira Code', 'D2Coding', 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 2;
+  text-align: left;
+  width: 100%;
+}
+.prompt-block .mention { color: #FF5500; font-weight: 600; }
+.prompt-block .cmd     { color: #e8e8e8; }
+.prompt-block .bullet  { color: #4a4a4a; }
+.prompt-block .fmt     { color: var(--accent); font-size: 13px; }
+
+/* ── 패턴 카드 ── */
+.pattern-card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 20px; background: #111;
+  border-radius: 12px; border: 1px solid #1c1c1c;
+  text-align: left; width: 100%;
+}
+.pattern-step  { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.08em; }
+.pattern-name  { font-size: 18px; font-weight: 600; color: #fff; }
+.pattern-code  {
+  font-family: 'Fira Code', monospace; font-size: 13px; color: #666;
+  background: #080808; padding: 8px 12px; border-radius: 6px;
+  border: 1px solid #1a1a1a;
+}
+.pattern-code .m { color: #FF5500; }
+.pattern-code .v { color: #888; }
+
+/* ── 인덱스 아이템 ── */
+.indexed-item { display: flex; align-items: baseline; gap: 16px; }
+.indexed-num  { font-size: 26px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+.indexed-content { font-size: 24px; color: var(--text); line-height: 1.5; word-break: keep-all; }
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.88); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block; position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.9); color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7; border-top: 2px solid var(--accent);
+  z-index: 9998; max-height: 26vh; overflow-y: auto;
+}
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ════════ SLIDE 1: 타이틀 ════════ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+        <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-2</p>
+        <p style="font-size:72px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">CSV · 엑셀 파일<br>읽고 기초 분석하기</p>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+        <p style="font-size:24px;color:#999;word-break:keep-all;">구조 파악 · 기초 통계 · 조건별 분석</p>
+      </div>
+    </section>
+
+    <!-- ════════ SLIDE 3: 오늘 목표 ════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;position:relative;">
+        <p class="context-label">강의가 끝나면</p>
+        <div data-step="1" style="display:flex;align-items:center;gap:16px;width:100%;justify-content:center;">
+          <span style="font-size:36px;">📂</span>
+          <p style="font-size:26px;color:#fff;font-weight:600;word-break:keep-all;">@파일명으로 데이터 파일 불러오기</p>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:16px;width:100%;justify-content:center;">
+          <span style="font-size:36px;">🔍</span>
+          <p style="font-size:26px;color:#fff;font-weight:600;word-break:keep-all;">구조 파악 + 기초 통계 추출</p>
+        </div>
+        <div data-step="3" data-anim="pop" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:20px;color:#ccc;word-break:keep-all;">조건을 걸어서 <span style="color:var(--accent);font-weight:700;">원하는 항목만</span> 골라 분석까지</p>
+        </div>
+      </div>
+      <div class="speaker-notes">강의 목표: CSV·엑셀 파일을 @파일명으로 불러와서 구조 파악 → 기초 통계 추출 → 조건별 분석까지 수행할 수 있게 된다.</div>
+    </section>
+
+    <!-- ════════ SLIDE 4: 실습 준비 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="2">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 파일 준비 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;">
+          <span style="font-size:48px;line-height:1;">📁</span>
+          <p class="eyebrow">실습 준비</p>
+          <h2 class="heading" style="font-size:36px;">파일을 claude-practice 폴더로</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+          <!-- 파일 트리 목업 -->
+          <div style="background:#080808;border-radius:10px;padding:16px 24px;border:1px solid #222;font-family:monospace;font-size:15px;text-align:left;width:100%;margin-top:6px;">
+            <div style="color:#555;margin-bottom:8px;">📁 claude-practice/</div>
+            <div style="padding-left:20px;display:flex;flex-direction:column;gap:6px;">
+              <div><span style="color:var(--accent);">📄</span> <span style="color:#ccc;">sales-data</span><span style="color:#888;">.csv</span> &nbsp;<span style="font-size:12px;color:#444;">월별 제품 매출 데이터</span></div>
+              <div><span style="color:var(--accent);">📄</span> <span style="color:#ccc;">sales-data</span><span style="color:#888;">.xlsx</span> <span style="font-size:12px;color:#444;">동일 데이터 엑셀 버전</span></div>
+            </div>
+          </div>
+        </div>
+        <!-- Step 2: VSCode 확인 -->
+        <div data-step="2" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;">VSCode에서 폴더를 열고<br>파일 목록에 두 파일이 보이는지 확인</p>
+        </div>
+      </div>
+      <div class="speaker-notes">교안에서 파일 다운로드 → claude-practice 폴더 이동 → VSCode에서 열기. 본인 업무 데이터 있으면 사용 가능. 단, 개인정보 포함 파일은 주의.</div>
+    </section>
+
+    <!-- ════════ SLIDE 5: CSV vs 엑셀 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <p class="eyebrow">파일 형식 차이</p>
+          <h2 class="heading" style="font-size:36px;">CSV vs 엑셀</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- 두 카드 -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;">
+          <!-- CSV -->
+          <div data-step="1" style="padding:20px 22px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:left;">
+            <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.08em;margin-bottom:8px;">CSV</p>
+            <p style="font-size:22px;font-weight:700;color:#fff;margin-bottom:10px;">.csv</p>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <p style="font-size:15px;color:#ccc;word-break:keep-all;">✓ 쉼표로 구분된 텍스트 파일</p>
+              <p style="font-size:15px;color:#ccc;word-break:keep-all;">✓ 빠르고 정확하게 읽힘</p>
+              <p style="font-size:15px;color:var(--accent);font-weight:600;word-break:keep-all;">✓ 데이터 분석에 최적</p>
+            </div>
+          </div>
+          <!-- 엑셀 -->
+          <div data-step="2" style="padding:20px 22px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:left;">
+            <p style="font-size:13px;font-weight:700;color:#888;letter-spacing:0.08em;margin-bottom:8px;">엑셀</p>
+            <p style="font-size:22px;font-weight:700;color:#fff;margin-bottom:10px;">.xlsx</p>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <p style="font-size:15px;color:#ccc;word-break:keep-all;">✓ 여러 시트 · 색상 · 수식 포함</p>
+              <p style="font-size:15px;color:#ccc;word-break:keep-all;">✓ 실무에서 가장 많이 사용</p>
+              <p style="font-size:15px;color:#666;word-break:keep-all;">→ 서식 무시, 데이터만 읽음</p>
+            </div>
+          </div>
+        </div>
+        <!-- 결론 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;">둘 다 <span style="color:var(--accent);font-weight:700;">@파일명</span>으로 동일하게 불러올 수 있어요<br><span style="font-size:15px;color:#555;">가능하면 CSV 형식으로 변환해서 작업하는 것이 더 안정적</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">CSV: 단순 텍스트, 빠르고 정확. 엑셀: 실무 표준이지만 서식은 무시됨. 핵심: 둘 다 @파일명으로 동일한 방법. 가능하면 CSV로 변환 권장.</div>
+    </section>
+
+    <!-- ════════ SLIDE 6: 실습 1 — 구조 파악 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <span style="font-size:44px;line-height:1;">🔍</span>
+          <p class="eyebrow">실습 1</p>
+          <h2 class="heading" style="font-size:36px;">데이터 구조 파악하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 프롬프트 -->
+        <div data-step="2" class="prompt-block" style="width:100%;">
+          <span class="mention">@sales-data.csv</span>
+          <span class="cmd"> 이 데이터의 구조를 파악해줘</span><br>
+          <span class="bullet">- 전체 행 수와 열 수</span><br>
+          <span class="bullet">- 각 열의 이름과 데이터 유형</span><br>
+          <span class="bullet">- 처음 5개 행 내용</span><br>
+          <span class="bullet">- 데이터에 빠진 값이 있는지 여부</span>
+        </div>
+        <!-- Step 3: 핵심 포인트 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;">데이터 파일을 처음 받았을 때<br><span style="color:var(--accent);font-weight:700;">이 프롬프트를 먼저</span> 실행하는 것을 습관으로</p>
+        </div>
+      </div>
+      <div class="speaker-notes">Enter를 누르면 파일을 읽고 데이터 구조를 정리해서 출력. 열이 몇 개, 어떤 데이터, 빠진 값 없는지 한 번에 파악. 이후 분석 방향 잡는 데 큰 도움.</div>
+    </section>
+
+    <!-- ════════ SLIDE 7: 실습 2 — 기초 통계 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <span style="font-size:44px;line-height:1;">📊</span>
+          <p class="eyebrow">실습 2</p>
+          <h2 class="heading" style="font-size:36px;">기초 통계 추출하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 프롬프트 -->
+        <div data-step="2" class="prompt-block" style="width:100%;">
+          <span class="mention">@sales-data.csv</span>
+          <span class="cmd"> 이 데이터의 기초 통계를 추출해줘</span><br>
+          <span class="bullet">- 수치 데이터 열별 평균, 최대값, 최솟값</span><br>
+          <span class="bullet">- 전체 매출 합계</span><br>
+          <span class="bullet">- 매출이 가장 높은 항목과 가장 낮은 항목</span><br>
+          <span class="fmt">형식: 표로 정리</span>
+        </div>
+        <!-- Step 3: 핵심 포인트 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;">엑셀 함수 없이도<br><span style="color:var(--accent);font-weight:700;">한 마디로 표 형식 통계</span>가 나옵니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">열별 평균·최대·최솟값이 표로 출력됨. 엑셀에서 직접 함수 입력하거나 피벗 테이블 만들지 않아도 됨. 데이터 규모가 클수록 훨씬 효율적.</div>
+    </section>
+
+    <!-- ════════ SLIDE 8: 실습 3 — 조건별 분석 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <span style="font-size:44px;line-height:1;">🎯</span>
+          <p class="eyebrow">실습 3</p>
+          <h2 class="heading" style="font-size:36px;">조건별 분석하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 프롬프트 -->
+        <div data-step="2" class="prompt-block" style="width:100%;">
+          <span class="mention">@sales-data.csv</span>
+          <span class="cmd"> 다음 조건으로 데이터를 분석해줘</span><br>
+          <span class="bullet">- 매출이 평균 이상인 항목만 추출</span><br>
+          <span class="bullet">- 추출된 항목 수와 전체 매출 비율</span><br>
+          <span class="bullet">- 매출 상위 3개 항목</span><br>
+          <span class="fmt">형식: 표로 정리 + 마지막에 한 줄 요약</span>
+        </div>
+        <!-- Step 3: 핵심 포인트 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">조건을 바꿔가며</span> 여러 각도로<br>데이터를 살펴보는 것이 좋습니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">"이 조건에 해당하는 것만 골라서 분석해줘" 패턴. 조건을 바꿔가며 여러 각도로. 형식 지정(표 + 한 줄 요약)을 프롬프트에 포함하면 결과물 품질이 올라감.</div>
+    </section>
+
+    <!-- ════════ SLIDE 9: 3단계 프롬프트 패턴 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <span style="font-size:40px;line-height:1;">📌</span>
+          <h2 class="heading" style="font-size:34px;">데이터 분석 프롬프트 패턴</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- 1단계 -->
+        <div data-step="1" class="pattern-card">
+          <p class="pattern-step">1단계 — 구조 파악</p>
+          <p class="pattern-name">이 데이터가 어떻게 생겼는지</p>
+          <div class="pattern-code">
+            <span class="m">@파일명</span>
+            <span class="v"> 이 데이터의 구조를 파악해줘<br>
+            &nbsp;&nbsp;- 행/열 수 &nbsp;·&nbsp; 열 이름/유형 &nbsp;·&nbsp; 빠진 값 여부</span>
+          </div>
+        </div>
+        <!-- 2단계 -->
+        <div data-step="2" class="pattern-card">
+          <p class="pattern-step">2단계 — 기초 통계</p>
+          <p class="pattern-name">평균·최대·최솟값을 표로</p>
+          <div class="pattern-code">
+            <span class="m">@파일명</span>
+            <span class="v"> 기초 통계를 추출해줘 &nbsp;→&nbsp; 형식: 표로 정리</span>
+          </div>
+        </div>
+        <!-- 3단계 -->
+        <div data-step="3" class="pattern-card">
+          <p class="pattern-step">3단계 — 조건별 분석</p>
+          <p class="pattern-name">원하는 항목만 골라서</p>
+          <div class="pattern-code">
+            <span class="m">@파일명</span>
+            <span class="v"> [조건]에 해당하는 항목만 골라서<br>
+            &nbsp;&nbsp;[분석 내용] &nbsp;→&nbsp; 표 + 한 줄 요약</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">이 3단계 패턴을 prompt-templates.md에 추가해 두세요. 챕터 3 전반에 걸쳐 계속 활용하게 됩니다.</div>
+    </section>
+
+    <!-- ════════ SLIDE 10: 오늘 정리 ════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+        <!-- 제목 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+          <span style="font-size:44px;line-height:1;">✅</span>
+          <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- 정리 항목 -->
+        <div class="indexed-item" style="width:100%;text-align:left;">
+          <span class="indexed-num" style="font-size:22px;">①</span>
+          <span class="indexed-content" style="font-size:20px;"><span style="color:var(--accent);">@파일명</span>으로 CSV · 엑셀 파일 불러오기</span>
+        </div>
+        <div class="indexed-item" style="width:100%;text-align:left;">
+          <span class="indexed-num" style="font-size:22px;">②</span>
+          <span class="indexed-content" style="font-size:20px;">구조 파악 — 행/열 · 데이터 유형 · 결측값</span>
+        </div>
+        <div class="indexed-item" style="width:100%;text-align:left;">
+          <span class="indexed-num" style="font-size:22px;">③</span>
+          <span class="indexed-content" style="font-size:20px;">기초 통계 — 평균 · 최대 · 최솟값 → 표 출력</span>
+        </div>
+        <div class="indexed-item" style="width:100%;text-align:left;">
+          <span class="indexed-num" style="font-size:22px;">④</span>
+          <span class="indexed-content" style="font-size:20px;">조건별 분석 — 원하는 항목만 골라서</span>
+        </div>
+        <!-- 다음 강의 -->
+        <div style="width:100%;padding:14px 20px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.25);display:flex;align-items:center;gap:12px;">
+          <span style="font-size:20px;">▶</span>
+          <p style="font-size:17px;color:#888;word-break:keep-all;">다음 강의 — <span style="color:var(--accent);">3-3강:</span> 결측값 · 중복값 · 형식 제각각 데이터 자동 정제</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    el.classList.toggle('visible', +el.dataset.step <= n);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+
+  cur.style.opacity = '0';
+  cur.style.zIndex  = '';
+  nxt.style.zIndex  = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

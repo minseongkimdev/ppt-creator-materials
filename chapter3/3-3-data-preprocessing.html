@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-3강 — 데이터 전처리 및 정제 자동화하기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text:    #ffffff; --subtext: #cccccc; --muted:   #888888;
+  --accent:  #FF5500; --green:   #00FF87;
+}
+
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]        { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"]{ display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:20px; text-align:center; }
+.slide[data-layout="narrative"]    { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:24px; }
+
+.eyebrow       { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888; letter-spacing:0.02em; word-break:keep-all; }
+.heading       { font-size:42px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.body-text     { font-size:24px; line-height:1.75; color:var(--subtext); word-break:keep-all; }
+.accent-text   { color:var(--accent); }
+
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:4px 0; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:20px 28px; }
+
+/* 프롬프트 블록 */
+.prompt-block {
+  background:#080808; border-radius:10px; padding:14px 18px;
+  border:1px solid #252525;
+  font-family:'Fira Code','D2Coding','Courier New',monospace;
+  font-size:13px; line-height:1.95; text-align:left; width:100%;
+}
+.prompt-block .mention { color:#FF5500; font-weight:600; }
+.prompt-block .cmd     { color:#e8e8e8; }
+.prompt-block .bullet  { color:#444; }
+.prompt-block .fmt     { color:var(--accent); font-size:12px; }
+
+/* 패턴 카드 */
+.pattern-card {
+  display:flex; flex-direction:column; gap:6px;
+  padding:13px 18px; background:#111; border-radius:12px;
+  border:1px solid #1c1c1c; text-align:left; width:100%;
+}
+.pattern-step { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:0.08em; }
+.pattern-name { font-size:16px; font-weight:600; color:#fff; }
+.pattern-code {
+  font-family:'Fira Code',monospace; font-size:12px; color:#555;
+  background:#080808; padding:7px 10px; border-radius:6px; border:1px solid #1a1a1a;
+  line-height:1.7;
+}
+.pattern-code .m { color:#FF5500; }
+.pattern-code .v { color:#555; }
+
+/* 인덱스 아이템 */
+.indexed-item { display:flex; align-items:baseline; gap:16px; }
+.indexed-num  { font-size:24px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay:0ms; }
+[data-step].visible:nth-child(2) { transition-delay:60ms; }
+[data-step].visible:nth-child(3) { transition-delay:120ms; }
+[data-step].visible:nth-child(4) { transition-delay:180ms; }
+[data-step].visible:nth-child(5) { transition-delay:240ms; }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.88)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+#progress-bar, #slide-counter { display:none; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ════════ SLIDE 1: 타이틀 ════════ -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-3</p>
+    <p style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">데이터 전처리 및<br>정제 자동화하기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">진단 · 결측값 · 중복 · 형식 통일</p>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 2: 왜 전처리가 필요한가? ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+    <p class="context-label">데이터 오염이 일으키는 문제</p>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <!-- 문제 1 -->
+      <div data-step="1" style="display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:16px;padding:16px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;">
+        <span style="font-size:22px;">🕳️</span>
+        <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;">결측값이 있으면</p>
+        <p style="font-size:17px;color:var(--accent);font-weight:600;white-space:nowrap;">평균 계산이 틀려짐</p>
+      </div>
+      <!-- 문제 2 -->
+      <div data-step="2" style="display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:16px;padding:16px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;">
+        <span style="font-size:22px;">♻️</span>
+        <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;">중복 데이터가 있으면</p>
+        <p style="font-size:17px;color:var(--accent);font-weight:600;white-space:nowrap;">합계가 부풀려짐</p>
+      </div>
+      <!-- 문제 3 -->
+      <div data-step="3" style="display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:16px;padding:16px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;">
+        <span style="font-size:22px;">📅</span>
+        <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;">날짜 형식이 제각각이면</p>
+        <p style="font-size:17px;color:var(--accent);font-weight:600;white-space:nowrap;">월별 정렬이 깨짐</p>
+      </div>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:18px;color:#ccc;word-break:keep-all;">아무리 좋은 분석 도구도 <span style="color:var(--accent);font-weight:700;">오염된 데이터</span>로는 신뢰할 수 없어요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">결측값 → 평균 오류, 중복 → 합계 부풀림, 형식 불일치 → 정렬 오류. 입력 데이터가 오염되면 결과를 신뢰할 수 없습니다.</div>
+</section>
+
+<!-- ════════ SLIDE 3: 오늘 실습 흐름 ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;position:relative;">
+    <p class="context-label">오늘 실습 순서</p>
+    <div style="display:flex;align-items:center;gap:10px;width:100%;justify-content:center;">
+      <!-- 결측값 -->
+      <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 22px;background:#111;border:1px solid rgba(255,85,0,0.4);border-radius:14px;flex:1;max-width:178px;">
+        <span style="font-size:36px;line-height:1;">🕳️</span>
+        <p style="font-size:18px;font-weight:700;color:#fff;">결측값 처리</p>
+        <p style="font-size:12px;color:#555;white-space:nowrap;">삭제 · 대체 · 계산</p>
+      </div>
+      <div data-step="2" style="color:var(--accent);font-size:22px;font-weight:700;flex-shrink:0;">→</div>
+      <!-- 중복값 -->
+      <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 22px;background:#111;border:1px solid rgba(255,85,0,0.4);border-radius:14px;flex:1;max-width:178px;">
+        <span style="font-size:36px;line-height:1;">♻️</span>
+        <p style="font-size:18px;font-weight:700;color:#fff;">중복값 제거</p>
+        <p style="font-size:12px;color:#555;white-space:nowrap;">완전중복 · 의심중복</p>
+      </div>
+      <div data-step="3" style="color:var(--accent);font-size:22px;font-weight:700;flex-shrink:0;">→</div>
+      <!-- 형식 통일 -->
+      <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 22px;background:rgba(255,85,0,0.10);border:2px solid var(--accent);border-radius:14px;flex:1;max-width:178px;">
+        <span style="font-size:36px;line-height:1;">📐</span>
+        <p style="font-size:18px;font-weight:700;color:var(--accent);">형식 통일</p>
+        <p style="font-size:12px;color:#555;white-space:nowrap;">날짜 · 수치 · 소수점</p>
+      </div>
+    </div>
+    <p style="font-size:16px;color:#444;" data-step="3">결과 → <span style="color:var(--accent);">sales-data-clean.csv</span></p>
+  </div>
+  <div class="speaker-notes">세 단계 순서대로 진행합니다. 그 전에 전체 품질 진단으로 문제를 먼저 파악합니다.</div>
+</section>
+
+<!-- ════════ SLIDE 4: 실습 1 — 전체 품질 진단 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🔍</span>
+      <p class="eyebrow">실습 1</p>
+      <h2 class="heading" style="font-size:34px;">데이터 품질 전체 진단하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data.csv</span>
+      <span class="cmd"> 이 데이터의 품질을 진단해줘</span><br>
+      <span class="bullet">- 결측값: 열별 개수와 비율</span><br>
+      <span class="bullet">- 중복값: 완전히 동일한 중복 행 개수</span><br>
+      <span class="bullet">- 날짜 형식: 주문일 열의 형식 통일 여부</span><br>
+      <span class="bullet">- 이상값: 수치 열에서 음수나 0 여부</span><br>
+      <span class="fmt">형식: 항목별 표 + 마지막에 전처리 우선순위 추천</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:18px;color:#ccc;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">무엇을 고쳐야 하는지</span> 먼저 파악해야<br>순서대로 처리할 수 있습니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">전처리 시작 전, 먼저 /clear로 대화를 초기화합니다. 품질 진단 결과를 보면 8월 태블릿 결측, 날짜 형식 불일치, 중복 행 등이 확인됩니다.</div>
+</section>
+
+<!-- ════════ SLIDE 5: 실습 2 — 결측값 처리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🕳️</span>
+      <p class="eyebrow">실습 2</p>
+      <h2 class="heading" style="font-size:34px;">결측값 탐지 및 처리하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data.csv</span>
+      <span class="cmd"> 결측값을 다음 기준으로 처리해줘</span><br>
+      <span class="bullet">- 판매수량·매출액·영업이익이 모두 빈 행: 삭제</span><br>
+      <span class="bullet">- 담당자가 빈 행: '미확인'으로 채우기</span><br>
+      <span class="bullet">- 이익률(%)이 빈 행: 영업이익÷매출액×100으로 계산</span><br>
+      <span class="fmt">처리 전후 행 수 비교 → sales-data-step1.csv로 저장</span>
+    </div>
+    <div data-step="3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;width:100%;">
+      <div style="padding:14px;background:#111;border-radius:10px;border:1px solid #1c1c1c;text-align:center;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:4px;">핵심 수치 결측</p>
+        <p style="font-size:15px;color:#ccc;">행 삭제</p>
+      </div>
+      <div style="padding:14px;background:#111;border-radius:10px;border:1px solid #1c1c1c;text-align:center;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:4px;">부가 정보 결측</p>
+        <p style="font-size:15px;color:#ccc;">대체값 채우기</p>
+      </div>
+      <div style="padding:14px;background:#111;border-radius:10px;border:1px solid #1c1c1c;text-align:center;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:4px;">계산 가능 열</p>
+        <p style="font-size:15px;color:#ccc;">수식으로 채우기</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">결측값 처리 방법은 삭제와 대체 두 가지. 핵심 수치가 빠진 행은 삭제, 부가 정보는 대체값으로 채움. 처리 전후 행 수를 비교하여 확인.</div>
+</section>
+
+<!-- ════════ SLIDE 6: 실습 3 — 중복값 제거 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">♻️</span>
+      <p class="eyebrow">실습 3</p>
+      <h2 class="heading" style="font-size:34px;">중복값 탐지 및 제거하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-step1.csv</span>
+      <span class="cmd"> 중복 데이터를 처리해줘</span><br>
+      <span class="bullet">- 주문번호가 완전히 동일한 행: 첫 번째만 남기고 삭제</span><br>
+      <span class="bullet">- 주문번호는 다르지만 주문일·지역·제품·수량·매출액이</span><br>
+      <span class="bullet">&nbsp;&nbsp;모두 동일한 행: 삭제하지 않고 목록만 출력</span><br>
+      <span class="fmt">처리 결과 요약 → sales-data-step2.csv로 저장</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">의심 중복은 <span style="color:var(--accent);font-weight:700;">자동 삭제하지 않고</span> 목록만 출력<br><span style="font-size:14px;color:#555;">사람이 직접 판단할 수 있도록</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">중복 발생 원인: 시스템 오류, 수동 입력 실수, 파일 병합. 명백한 중복(주문번호 동일)은 자동 삭제. 내용이 같은데 번호만 다른 의심 중복은 목록 출력으로 사람이 판단.</div>
+</section>
+
+<!-- ════════ SLIDE 7: 실습 4 — 형식 통일 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">📐</span>
+      <p class="eyebrow">실습 4</p>
+      <h2 class="heading" style="font-size:34px;">데이터 형식 통일하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-step2.csv</span>
+      <span class="cmd"> 데이터 형식을 통일해줘</span><br>
+      <span class="bullet">- 주문일: 모든 값을 YYYY-MM 형식으로 통일</span><br>
+      <span class="bullet">&nbsp;&nbsp;(2024/04 → 2024-04, 2024.04 → 2024-04)</span><br>
+      <span class="bullet">- 단가·매출액·영업이익: 소수점 제거, 정수로 통일</span><br>
+      <span class="bullet">- 이익률·목표달성률(%): 소수점 첫째 자리까지 유지</span><br>
+      <span class="fmt">변경 전후 샘플 5행 비교 → sales-data-step3.csv로 저장</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">변경 전후 샘플 5행을 비교해서<br><span style="color:var(--accent);font-weight:700;">형식이 올바르게 바뀌었는지</span> 꼭 확인하세요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">날짜 형식 불일치는 월별 정렬·필터링 오류의 주요 원인. 수치 소수점 통일로 표 정렬 깔끔하게. 변경 전후 샘플 비교로 검증 필수.</div>
+</section>
+
+<!-- ════════ SLIDE 8: 실습 5 — 전처리 전후 비교 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <p class="eyebrow">실습 5</p>
+      <h2 class="heading" style="font-size:34px;">정제 전후 최종 비교하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data.csv</span>
+      <span class="cmd"> 와 </span>
+      <span class="mention">@sales-data-step3.csv</span>
+      <span class="cmd"> 를 비교해서 전처리 결과를 요약해줘</span><br>
+      <span class="bullet">- 전체 행 수 변화</span><br>
+      <span class="bullet">- 열별 결측값 변화 (전후 비교)</span><br>
+      <span class="bullet">- 제거된 중복 행 수 / 형식 통일 항목</span><br>
+      <span class="fmt">형식: 표로 정리 → sales-data-clean.csv로 저장</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:18px;color:#ccc;word-break:keep-all;">오늘 강의의 최종 결과물 —<br><span style="color:var(--accent);font-weight:700;">sales-data-clean.csv</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">원본 vs 정제본을 두 파일 동시에 @로 불러와서 비교. 좌측 파일 목록에서 sales-data-clean.csv를 클릭해서 원본과 비교 확인.</div>
+</section>
+
+<!-- ════════ SLIDE 9: 4단계 프롬프트 패턴 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="4">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:36px;line-height:1;">📌</span>
+      <h2 class="heading" style="font-size:32px;">데이터 전처리 프롬프트 패턴</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="1" class="pattern-card">
+      <p class="pattern-step">1단계 — 전체 진단</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> 품질을 진단해줘 · 결측값/중복/날짜/이상값 → 표 + 우선순위</span>
+      </div>
+    </div>
+    <div data-step="2" class="pattern-card">
+      <p class="pattern-step">2단계 — 결측값 처리</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> 결측값 처리: [핵심 열]→삭제 / [부가 열]→대체 / [계산 가능]→수식<br>
+        &nbsp;&nbsp;처리 전후 행 수 비교 → [결과파일]로 저장</span>
+      </div>
+    </div>
+    <div data-step="3" class="pattern-card">
+      <p class="pattern-step">3단계 — 중복 제거</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> [기준 열] 동일한 중복 행 → 첫 번째만 유지<br>
+        &nbsp;&nbsp;의심 중복은 목록 출력 → [결과파일]로 저장</span>
+      </div>
+    </div>
+    <div data-step="4" class="pattern-card">
+      <p class="pattern-step">4단계 — 형식 통일</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> [날짜 열]→YYYY-MM / [수치 열]→소수점 처리<br>
+        &nbsp;&nbsp;변경 전후 샘플 비교 → [결과파일]로 저장</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">이 4단계 패턴을 prompt-templates.md에 추가하세요. 새로운 데이터를 받을 때마다 이 흐름대로 적용하면 됩니다.</div>
+</section>
+
+<!-- ════════ SLIDE 10: 오늘 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">①</span>
+      <span class="indexed-content" style="font-size:19px;">품질 진단으로 문제 먼저 파악</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">②</span>
+      <span class="indexed-content" style="font-size:19px;">결측값 — 삭제 · 대체 · 수식 계산</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">③</span>
+      <span class="indexed-content" style="font-size:19px;">중복 제거 — 완전중복 삭제, 의심중복 목록 출력</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">④</span>
+      <span class="indexed-content" style="font-size:19px;">형식 통일 — 날짜 YYYY-MM, 수치 소수점 처리</span>
+    </div>
+    <div style="width:100%;padding:14px 20px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.25);display:flex;align-items:center;gap:12px;">
+      <span style="font-size:18px;">▶</span>
+      <p style="font-size:16px;color:#888;word-break:keep-all;">다음 강의 — <span style="color:var(--accent);">3-4강:</span> 정제된 데이터로 프롬프트 한 줄로 차트 만들기</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{opacity:0},{opacity:1}], t),
+      cur.animate([{opacity:1},{opacity:0}], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({i:index}, '', `#slide-${index+1}`);
+    else      history.replaceState({i:index}, '', `#slide-${index+1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0, ty=0, tt=0;
+document.addEventListener('touchstart', e => { tx=e.touches[0].pageX; ty=e.touches[0].pageY; tt=Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX-tx) > Math.abs(e.touches[0].pageY-ty)) e.preventDefault();
+}, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now()-tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1]-1, slides.length-1) : 0;
+  state.current = start;
+  slides.forEach((s,i) => { s.classList.remove('active'); s.style.opacity = i===start?'1':'0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({i:start}, '', `#slide-${start+1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

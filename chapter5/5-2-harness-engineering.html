@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5-2강. 하네스 엔지니어링이란?</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --green:    #00FF87;
+  --red:      #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 28px;
+  text-align: center;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; }
+.body-text { font-size: 24px; line-height: 1.65; color: var(--subtext); word-break: keep-all; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 88px; font-weight: 800; color: var(--accent); line-height: 1.1; word-break: keep-all; }
+.sub-impact {
+  font-size: 40px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+  word-break: keep-all;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--surface2);
+  text-align: left;
+}
+.card-title { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 8px; word-break: keep-all; }
+.card-body  { font-size: 18px; color: var(--subtext); line-height: 1.55; word-break: keep-all; }
+
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 24px 32px;
+}
+
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 32px;
+  font-size: 26px; font-weight: 700; color: #ffffff;
+}
+
+.bad-item, .good-item {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 16px;
+  align-items: center;
+  padding: 14px 20px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+}
+.bad-item .mark { font-size: 24px; font-weight: 800; color: #555; text-align: center; }
+.good-item .mark { font-size: 22px; font-weight: 800; color: var(--green); text-align: center; }
+.bad-item .label, .good-item .label {
+  font-size: 20px; color: var(--text); word-break: keep-all; text-align: left;
+  line-height: 1.4;
+}
+
+.mapping-row {
+  display: grid;
+  grid-template-columns: 180px 24px 1fr;
+  column-gap: 20px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #1c1c1c;
+}
+.mapping-row:last-child { border-bottom: none; }
+.mapping-tag {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 20px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+  font-family: 'Fira Code','D2Coding',monospace;
+}
+.mapping-arrow {
+  color: var(--muted);
+  font-size: 20px;
+  text-align: center;
+}
+.mapping-desc {
+  font-size: 20px;
+  color: var(--text);
+  text-align: left;
+  word-break: keep-all;
+  line-height: 1.45;
+}
+
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.2s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+.accent-text { color: var(--accent); }
+.white-text  { color: #ffffff; }
+
+.era-track {
+  display: grid;
+  grid-template-columns: 1fr 40px 1fr;
+  column-gap: 20px;
+  align-items: center;
+  width: 100%;
+}
+.era-col {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 10px;
+  padding: 24px 18px;
+  border: 1px solid var(--surface2);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.era-col.future {
+  border-color: var(--accent);
+  background: rgba(255,85,0,0.06);
+}
+.era-col .era-when { font-size: 15px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+.era-col .era-what { font-size: 26px; font-weight: 800; color: var(--text); text-align: center; word-break: keep-all; line-height: 1.2; }
+.era-col.future .era-what { color: var(--accent); }
+.era-col .era-desc { font-size: 16px; color: var(--subtext); text-align: center; word-break: keep-all; line-height: 1.4; }
+.era-arrow { font-size: 32px; color: var(--accent); text-align: center; }
+
+.carriage-scene {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.carriage-emoji {
+  font-size: 120px; line-height: 1;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- 슬라이드 1: 후킹 — 하네스 엔지니어링 -->
+    <section class="slide active" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;">
+        <p class="context-label" data-step="1">요즘 가장 핫한 AI 키워드</p>
+        <p class="impact-text" data-step="2" data-anim="pop">하네스 엔지니어링</p>
+        <p class="sub-impact" data-step="3">15분, 개념 하나 제대로 이해하기</p>
+      </div>
+      <div class="speaker-notes">
+        안녕하세요, 김민성입니다. 이번 강의도 개념 강의입니다. 실습 없이 15분 동안 하네스 엔지니어링이라는 개념 하나를 제대로 이해합니다. 이 개념을 이해하고 나면 챕터 1부터 지금까지 배운 CLAUDE.md, Skill, 서브에이전트, 그리고 앞으로 배울 MCP가 왜 필요했는지 전부 하나의 그림으로 연결됩니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 2: 하네스 = 마구(馬具) -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <span style="font-size:56px;">🐎</span>
+          <p class="eyebrow">Harness</p>
+          <h2 class="heading">하네스 = <span class="accent-text">마구(馬具)</span></h2>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">
+          말에 채우는 장비 전체
+        </p>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p class="body-text white-text">
+            고삐 · 안장 · 줄
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        하네스는 영어 단어인데, 사전적 의미는 마구(馬具)입니다. 말에 채우는 장비 전체를 뜻해요. 고삐, 안장, 줄 같은 것들이요.
+      </div>
+    </section>
+
+    <!-- 슬라이드 3: 마차 비유 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;max-width:720px;">
+        <div class="carriage-scene" data-step="1">
+          <span class="carriage-emoji">🏇</span>
+          <p class="body-text white-text" style="text-align:center;font-size:22px;">
+            말은 엄청난 힘을 가지고 있다
+          </p>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">
+          그런데 <span class="accent-text">마구 없이</span> 올라타면<br>
+          말이 원하는 방향으로 달려버림
+        </p>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p class="body-text white-text">
+            마구를 채워야<br>
+            <span class="accent-text">내가 원하는 방향</span>으로 이끌 수 있다
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        마차를 생각해보세요. 말은 엄청난 힘을 가지고 있습니다. 그런데 아무런 장비 없이 말 위에 올라타면 말이 원하는 방향으로 달려버립니다. 마구를 채워야 비로소 내가 원하는 방향으로 말을 이끌 수 있어요. 말의 힘은 그대로인데, 마구 덕분에 그 힘을 내가 원하는 곳에 쓸 수 있게 되는 겁니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 4: AI 하네스 정의 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+        <p class="context-label" data-step="1">AI에서 하네스는</p>
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <p class="impact-text" data-anim="pop" style="font-size:72px;">
+            강력한 말 = AI
+          </p>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;max-width:640px;">
+          <p class="body-text white-text" style="font-size:26px;">
+            AI를 <span class="accent-text">내가 원하는 방향</span>으로<br>
+            <span class="accent-text">묶고 제어하는</span> 모든 장치
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI에서 하네스는 정확히 이 역할을 합니다. AI라는 강력한 말을 내가 원하는 방향으로 묶고 제어하는 모든 장치가 하네스입니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 5: 하네스 없이 AI를 쓰면 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;max-width:640px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:48px;">😵</span>
+          <h2 class="heading"><span style="color:#888;">하네스 없이</span> AI를 쓰면</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+          <div class="bad-item" data-step="2">
+            <span class="mark">✗</span>
+            <span class="label">매번 처음부터 설명해야 함</span>
+          </div>
+          <div class="bad-item" data-step="3">
+            <span class="mark">✗</span>
+            <span class="label">같은 요청인데 매번 다른 결과</span>
+          </div>
+          <div class="bad-item" data-step="4">
+            <span class="mark">✗</span>
+            <span class="label">대화 창 밖으로 못 나감 (파일·외부 도구 X)</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        하네스 없이 AI를 쓰는 건 이런 상황입니다. 매번 처음부터 설명해야 합니다. "저는 마케터고요, 결과물은 한국어로, 500자 이내로, 전문 용어 없이 써주세요"를 매번 반복해서 입력해야 해요. 작업 방식도 매번 다르게 나옵니다. 같은 요청을 해도 어떤 날은 표로 나오고 어떤 날은 서술형으로 나와요. 그리고 AI가 내 파일에 접근하거나 외부 도구와 연동되지 않습니다. 대화 창 안에서만 작동해요.
+      </div>
+    </section>
+
+    <!-- 슬라이드 6: 하네스를 갖추면 -->
+    <section class="slide" data-layout="title-content" data-total-steps="5">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;max-width:640px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:48px;">🚀</span>
+          <h2 class="heading"><span class="accent-text">하네스</span>를 갖추면</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;width:100%;">
+          <div class="good-item" data-step="2">
+            <span class="mark">✓</span>
+            <span class="label"><span class="accent-text">CLAUDE.md</span> — 한 번 설정, 매번 설명 불필요</span>
+          </div>
+          <div class="good-item" data-step="3">
+            <span class="mark">✓</span>
+            <span class="label"><span class="accent-text">Skill</span> — 반복 작업을 명령 한 줄로</span>
+          </div>
+          <div class="good-item" data-step="4">
+            <span class="mark">✓</span>
+            <span class="label"><span class="accent-text">MCP</span> — Notion · 슬랙 · 캘린더 연동</span>
+          </div>
+          <div class="good-item" data-step="5">
+            <span class="mark">✓</span>
+            <span class="label"><span class="accent-text">서브에이전트</span> — 여러 작업 동시 처리</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        하네스를 갖추고 AI를 쓰면 달라집니다. CLAUDE.md에 한 번 설정해 두면 매번 설명할 필요가 없어요. Skill을 만들어두면 반복 작업을 명령 한 줄로 실행할 수 있습니다. MCP를 연결하면 Notion, 슬랙, 캘린더 같은 외부 도구와 바로 연동됩니다. 서브에이전트를 활용하면 여러 작업을 동시에 처리할 수 있어요. AI의 능력은 똑같습니다. 하네스를 갖추고 있느냐 아니냐에 따라 활용도가 완전히 달라지는 거예요.
+      </div>
+    </section>
+
+    <!-- 슬라이드 7: 하네스 엔지니어링 정의 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;max-width:680px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:48px;">⚙️</span>
+          <h2 class="heading">하네스 엔지니어링이란?</h2>
+        </div>
+        <div class="highlight-box" data-step="2" style="text-align:center;">
+          <p class="body-text white-text" style="font-size:24px;">
+            AI를 효과적으로 제어하고 활용하기 위한<br>
+            <span class="accent-text">구조와 설정을 설계하는 기술</span>
+          </p>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 40px 1fr;column-gap:20px;align-items:center;width:100%;">
+          <div class="bad-item" data-step="3" style="justify-content:center;">
+            <span class="mark" style="color:#555;">✗</span>
+            <span class="label" style="color:#888;">코딩 실력</span>
+          </div>
+          <span data-step="4" style="color:var(--accent);font-size:24px;text-align:center;font-weight:800;">→</span>
+          <div class="good-item" data-step="4" style="justify-content:center;border-color:rgba(255,85,0,0.35);">
+            <span class="mark" style="color:var(--accent);">✓</span>
+            <span class="label"><span class="accent-text">설계 능력</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        하네스 엔지니어링은 AI를 효과적으로 제어하고 활용하기 위한 구조와 설정을 설계하는 기술입니다. 코딩 실력이 아닙니다. AI에게 어떤 규칙을 설정하고, 어떤 도구를 연결하고, 어떤 작업을 자동화할지를 설계하는 능력이에요. 마차 비유로 돌아가면, 하네스 엔지니어링은 마구를 어떻게 채울지 설계하는 일입니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 8: 지금까지 배운 것 = 하네스 -->
+    <section class="slide" data-layout="title-content" data-total-steps="6">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;max-width:720px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:42px;">🔗</span>
+          <h2 class="heading">지금까지 배운 것 = <span class="accent-text">하네스</span></h2>
+        </div>
+        <div style="width:100%;">
+          <div class="mapping-row" data-step="2">
+            <span class="mapping-tag">CLAUDE.md</span>
+            <span class="mapping-arrow">→</span>
+            <span class="mapping-desc">기본 방향을 잡는 <span class="accent-text">고삐</span></span>
+          </div>
+          <div class="mapping-row" data-step="3">
+            <span class="mapping-tag">Skill</span>
+            <span class="mapping-arrow">→</span>
+            <span class="mapping-desc">특정 경로를 자동으로 달리게 만드는 장치</span>
+          </div>
+          <div class="mapping-row" data-step="4">
+            <span class="mapping-tag">서브에이전트</span>
+            <span class="mapping-arrow">→</span>
+            <span class="mapping-desc">말 여러 마리를 묶어 큰 짐을 끌게 하는 구조</span>
+          </div>
+          <div class="mapping-row" data-step="5">
+            <span class="mapping-tag">MCP</span>
+            <span class="mapping-arrow">→</span>
+            <span class="mapping-desc">달릴 수 있는 <span class="accent-text">길을 외부로 확장</span></span>
+          </div>
+          <div class="mapping-row" data-step="6">
+            <span class="mapping-tag">Hooks</span>
+            <span class="mapping-arrow">→</span>
+            <span class="mapping-desc">특정 지점에서 자동 실행되는 트리거</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        여기서 중요한 연결이 하나 있습니다. CLAUDE.md는 AI에게 항상 적용할 규칙을 설정하는 파일입니다. 이게 하네스예요. 말에게 기본 방향을 잡아주는 고삐와 같아요. Skill은 반복 작업 절차를 저장해서 명령 한 줄로 실행하는 기능입니다. 이것도 하네스예요. 특정 경로를 자동으로 달리게 만드는 장치와 같습니다. 서브에이전트는 작업을 여러 개로 나눠서 동시에 실행하는 기능입니다. 이것도 하네스예요. 말 여러 마리를 함께 묶어서 더 큰 짐을 끌게 만드는 구조와 같죠. MCP는 Claude Code를 외부 도구와 연결하는 프로토콜입니다. 이것도 하네스예요. 말이 달릴 수 있는 길을 외부로 확장해주는 역할이에요. Hooks는 특정 조건에서 자동으로 실행되는 트리거입니다. 이것도 하네스의 일부예요. 챕터 1부터 지금까지 배운 모든 것이 사실 하네스 엔지니어링의 구성 요소였습니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 9: 왜 지금 주목받는가 — 시대 전환 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;max-width:720px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:44px;">📈</span>
+          <h2 class="heading">왜 <span class="accent-text">지금</span> 주목받는가?</h2>
+        </div>
+        <div class="era-track">
+          <div class="era-col" data-step="2">
+            <span class="era-when">2년 전</span>
+            <span class="era-what" style="color:#888;">프롬프트<br>엔지니어링</span>
+            <span class="era-desc">어떻게 <span class="accent-text">묻느냐</span></span>
+          </div>
+          <span class="era-arrow" data-step="3">→</span>
+          <div class="era-col future" data-step="4">
+            <span class="era-when">지금</span>
+            <span class="era-what">하네스<br>엔지니어링</span>
+            <span class="era-desc">어떻게 <span class="accent-text">구조화하느냐</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        2년 전만 해도 AI를 잘 쓰는 것은 좋은 프롬프트를 작성하는 능력을 의미했습니다. 프롬프트 엔지니어링이라는 말이 유행했어요. 지금은 다릅니다. AI 모델 자체의 성능이 워낙 좋아졌기 때문에, 어떻게 묻느냐보다 어떻게 구조화하느냐가 더 중요해졌어요. AI를 얼마나 잘 설계하고 제어하느냐가 생산성의 차이를 만드는 시대가 된 겁니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 10: 챕터 5에서 완성할 것 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;max-width:680px;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:44px;">🏗️</span>
+          <h2 class="heading">챕터 5에서 <span class="accent-text">완성할</span> 것</h2>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">
+          지금까지 배운 하네스를 전부 연결
+        </p>
+        <div data-step="3" style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;">
+          <span class="mapping-tag">MCP</span>
+          <span style="color:#888;">+</span>
+          <span class="mapping-tag">Skill × 3</span>
+          <span style="color:#888;">+</span>
+          <span class="mapping-tag">commands</span>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;">
+          <p class="body-text white-text" style="font-size:22px;">
+            사장인 여러분이 <span class="accent-text">명령 한 번</span><br>
+            → 직원 3명이 순서대로 움직이는 <span class="accent-text">나만의 AI 회사</span>
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        챕터 5에서는 지금까지 배운 하네스들을 전부 연결해서 하나의 완성된 구조를 만듭니다. MCP로 외부 도구를 연결하고, AI 직원 3명을 Skill로 설계하고, commands로 전체 파이프라인을 실행하는 구조예요. 사장인 여러분이 명령 한 번 내리면 직원 3명이 순서대로 움직이는 나만의 AI 회사가 완성됩니다.
+      </div>
+    </section>
+
+    <!-- 슬라이드 11: 마무리 — 다음 강의에서 MCP -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;">
+        <p class="context-label" data-step="1">다음 강의는</p>
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+          <p class="impact-text" data-anim="pop" style="font-size:80px;">MCP + Notion</p>
+          <div class="pill-box">
+            <span>5-3강에서 만나요 👋</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        이제 본격적으로 시작할 준비가 됐습니다. 다음 강의에서는 MCP가 무엇인지 이해하고 Notion과 Claude Code를 연동하는 실습을 진행합니다. 그럼 다음 강의에서 만나요!
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+
+</body>
+</html>

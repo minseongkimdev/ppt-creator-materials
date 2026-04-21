@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-7강 — 반복 분석·시각화를 Skill로 만들기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:#000000; --surface:#111111; --surface2:#1c1c1c;
+  --text:#ffffff; --subtext:#cccccc; --muted:#888888;
+  --accent:#FF5500; --green:#00FF87;
+}
+
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]        { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"]{ display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:18px; text-align:center; }
+.slide[data-layout="narrative"]    { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:24px; }
+
+.eyebrow       { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888; letter-spacing:0.02em; word-break:keep-all; }
+.heading       { font-size:42px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.impact-text   { font-size:88px; font-weight:800; color:var(--accent); line-height:1.05; word-break:keep-all; }
+
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:4px 0; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:18px 24px; }
+
+.prompt-block {
+  background:#080808; border-radius:10px; padding:13px 17px;
+  border:1px solid #252525;
+  font-family:'Fira Code','D2Coding','Courier New',monospace;
+  font-size:13px; line-height:1.9; text-align:left; width:100%;
+}
+.prompt-block .mention { color:#FF5500; font-weight:600; }
+.prompt-block .cmd     { color:#e8e8e8; }
+.prompt-block .bullet  { color:#444; }
+.prompt-block .sub     { color:#333; }
+.prompt-block .fmt     { color:var(--accent); font-size:12px; }
+.prompt-block .ok      { color:var(--green); }
+
+.indexed-item { display:flex; align-items:baseline; gap:16px; }
+.indexed-num  { font-size:24px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+/* 비교 테이블 */
+.cmp-table { width:100%; border-collapse:collapse; }
+.cmp-table th { padding:10px 14px; font-size:14px; font-weight:700; border-bottom:2px solid #222; text-align:left; }
+.cmp-table td { padding:9px 14px; font-size:14px; border-bottom:1px solid #1a1a1a; vertical-align:middle; text-align:left; }
+.cmp-table tr:last-child td { border-bottom:none; }
+.cmp-label { color:#666; width:30%; }
+.cmp-c  { color:#ccc; width:35%; }
+.cmp-s  { color:var(--accent); width:35%; font-weight:500; }
+
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay:0ms; }
+[data-step].visible:nth-child(2) { transition-delay:60ms; }
+[data-step].visible:nth-child(3) { transition-delay:120ms; }
+[data-step].visible:nth-child(4) { transition-delay:180ms; }
+[data-step].visible:nth-child(5) { transition-delay:240ms; }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+#progress-bar, #slide-counter { display:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ════════ SLIDE 1: 타이틀 ════════ -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-7 &nbsp;·&nbsp; 마지막 강의</p>
+    <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">반복 분석·시각화를<br>Skill로 만들기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">써보고 나서 만드는 이유</p>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 2: 불편함 체감 ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+    <p class="context-label">새로운 데이터가 생겼다면…</p>
+    <!-- 반복 사이클 -->
+    <div style="display:flex;align-items:center;gap:10px;width:100%;justify-content:center;">
+      <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 18px;background:#111;border-radius:10px;border:1px solid #1c1c1c;opacity:0.7;">
+        <span style="font-size:20px;">🧹</span>
+        <p style="font-size:13px;color:#666;">3-3강 프롬프트<br>다시 입력</p>
+      </div>
+      <div data-step="2" style="color:#333;font-size:18px;font-weight:700;">→</div>
+      <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 18px;background:#111;border-radius:10px;border:1px solid #1c1c1c;opacity:0.7;">
+        <span style="font-size:20px;">📊</span>
+        <p style="font-size:13px;color:#666;">3-4강 프롬프트<br>다시 입력</p>
+      </div>
+      <div data-step="2" style="color:#333;font-size:18px;font-weight:700;">→</div>
+      <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 18px;background:#111;border-radius:10px;border:1px solid #1c1c1c;opacity:0.7;">
+        <span style="font-size:20px;">📄</span>
+        <p style="font-size:13px;color:#666;">3-6강 프롬프트<br>다시 입력</p>
+      </div>
+      <div data-step="3" style="color:var(--accent);font-size:18px;font-weight:700;">→</div>
+      <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 18px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.3);">
+        <span style="font-size:20px;">🔄</span>
+        <p style="font-size:13px;color:var(--accent);font-weight:600;">다음 달에도<br>똑같이</p>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:18px;color:#ccc;word-break:keep-all;">데이터만 바뀌고 과정은 동일한데<br><span style="color:var(--accent);font-weight:700;">매번 처음부터</span> 입력해야 한다는 게 핵심 문제</p>
+    </div>
+  </div>
+  <div class="speaker-notes">Skill이 왜 필요한지 설명보다 직접 느끼는 게 빠름. 이번 달 → 다음 달 → 그 다음 달 모두 동일한 반복. 이 불편함을 해결하는 게 Skill.</div>
+</section>
+
+<!-- ════════ SLIDE 3: Skill이란? ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;position:relative;">
+    <p class="context-label" data-step="1">Skill을 만들고 나면</p>
+    <!-- 임팩트: 한 줄 명령 -->
+    <div data-step="2" data-anim="pop" style="background:#080808;border-radius:14px;padding:20px 32px;border:2px solid var(--accent);font-family:'Fira Code',monospace;font-size:28px;font-weight:700;">
+      <span style="color:var(--accent);">/analyze-sales</span>
+      <span style="color:#fff;"> @new-data.csv</span>
+    </div>
+    <!-- 결과 설명 -->
+    <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div style="display:flex;align-items:center;gap:16px;justify-content:center;">
+        <span style="font-size:22px;">🧹</span>
+        <span style="font-size:18px;color:#888;">정제</span>
+        <span style="color:#333;font-size:18px;">→</span>
+        <span style="font-size:22px;">📊</span>
+        <span style="font-size:18px;color:#888;">차트 3종</span>
+        <span style="color:#333;font-size:18px;">→</span>
+        <span style="font-size:22px;">📄</span>
+        <span style="font-size:18px;color:#888;">보고서</span>
+        <span style="color:var(--accent);font-size:18px;font-weight:700;margin-left:8px;">자동 실행</span>
+      </div>
+      <p style="font-size:16px;color:#444;text-align:center;">이 한 줄이 챕터 3 전체 과정을 순서대로 실행합니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">Skill은 반복되는 작업 절차를 파일로 저장해두고, 명령어 하나로 실행하는 기능. CLAUDE.md가 항상 적용할 규칙이면, Skill은 특정 작업 수행 절차.</div>
+</section>
+
+<!-- ════════ SLIDE 4: SKILL.md 구조 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="2">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">📝</span>
+      <h2 class="heading" style="font-size:34px;">SKILL.md 구조</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 파일 구조 시각화 -->
+    <div data-step="2" style="width:100%;background:#080808;border-radius:10px;padding:16px 20px;border:1px solid #222;font-family:monospace;font-size:13px;text-align:left;line-height:2;">
+      <!-- 프론트매터 -->
+      <div style="color:#555;">---</div>
+      <div style="color:var(--accent);">name<span style="color:#666;">: analyze-sales</span></div>
+      <div><span style="color:var(--accent);">description</span><span style="color:#666;">: 매출 데이터를 정제·차트·보고서로 자동 생성</span></div>
+      <div style="color:#555;">---</div>
+      <br>
+      <!-- 본문 -->
+      <div style="color:#888;"># 매출 데이터 분석 자동화 Skill</div>
+      <div style="color:#666;">## 1단계: 데이터 품질 진단</div>
+      <div style="color:#666;">## 2단계: 데이터 정제</div>
+      <div style="color:#666;">## 3단계: 차트 3종 생성</div>
+      <div style="color:#666;">## 4단계: 보고서 저장</div>
+      <div style="color:#666;">## 5단계: 완료 보고</div>
+    </div>
+    <!-- 설명 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;" data-step="2">
+      <div style="padding:12px 16px;background:#111;border-radius:10px;border:1px solid #1c1c1c;text-align:left;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:4px;">프론트매터 (--- 사이)</p>
+        <p style="font-size:13px;color:#666;word-break:keep-all;line-height:1.5;">name → <span style="color:#888;">/명령어</span><br>description → 호출 판단 기준</p>
+      </div>
+      <div style="padding:12px 16px;background:#111;border-radius:10px;border:1px solid #1c1c1c;text-align:left;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:4px;">본문 (실행 절차)</p>
+        <p style="font-size:13px;color:#666;word-break:keep-all;line-height:1.5;">Claude Code가 따라야 할<br>단계별 마크다운 지침서</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">.claude/skills/analyze-sales/SKILL.md 경로에 저장. name: analyze-sales → /analyze-sales로 호출. description이 명확해야 Claude가 언제 쓸지 판단 가능.</div>
+</section>
+
+<!-- ════════ SLIDE 5: 실습 1+2 — Skill 만들기 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🏗️</span>
+      <p class="eyebrow">실습 1 · 2</p>
+      <h2 class="heading" style="font-size:34px;">폴더 생성 + SKILL.md 작성</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 폴더 만들기 -->
+    <div data-step="2" class="prompt-block">
+      <span class="cmd">.claude/skills/analyze-sales/ 폴더를 만들고<br>그 안에 빈 SKILL.md 파일을 생성해줘</span>
+    </div>
+    <!-- SKILL.md 작성 -->
+    <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div class="prompt-block">
+        <span class="mention">.claude/skills/analyze-sales/SKILL.md</span>
+        <span class="cmd"> 파일을 다음 내용으로 작성해줘</span><br>
+        <span class="bullet">--- name: analyze-sales / description: ... ---</span><br>
+        <span class="bullet">## 1단계: 진단 → 2단계: 정제 → 3단계: 차트</span><br>
+        <span class="bullet">→ 4단계: 보고서 → 5단계: 완료 보고</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">먼저 /clear로 초기화. 폴더 구조: .claude/skills/analyze-sales/SKILL.md. 왼쪽 파일 목록에서 생성 확인. SKILL.md에 5단계 절차를 상세히 작성.</div>
+</section>
+
+<!-- ════════ SLIDE 6: 실습 3 — Skill 호출 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">⚡</span>
+      <p class="eyebrow">실습 3</p>
+      <h2 class="heading" style="font-size:34px;">Skill 호출하고 결과 검증</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 호출 명령 -->
+    <div data-step="2" style="background:#080808;border-radius:10px;padding:16px 22px;border:2px solid var(--accent);font-family:'Fira Code',monospace;font-size:20px;font-weight:700;width:100%;text-align:center;">
+      <span style="color:var(--accent);">/analyze-sales</span>
+      <span style="color:#fff;"> @sales-data.csv</span>
+    </div>
+    <!-- 완료 출력 결과 -->
+    <div data-step="3" style="width:100%;background:#080808;border-radius:10px;padding:14px 18px;border:1px solid #1e2e1e;font-family:'Fira Code',monospace;font-size:14px;line-height:2.1;text-align:left;">
+      <div><span style="color:var(--green);">✅</span> <span style="color:#ccc;">정제 완료: <span style="color:#fff;font-weight:600;">96행 → 93행</span></span></div>
+      <div><span style="color:var(--green);">✅</span> <span style="color:#ccc;">차트 생성: chart-bar.png / chart-line.png / chart-pie.png</span></div>
+      <div><span style="color:var(--green);">✅</span> <span style="color:#ccc;">보고서 저장: <span style="color:#fff;font-weight:600;">report.md</span></span></div>
+      <div style="margin-top:6px;color:#333;font-size:12px;">5개 파일이 claude-practice 폴더에 저장됨</div>
+    </div>
+  </div>
+  <div class="speaker-notes">/clear 후 /analyze-sales @sales-data.csv 입력. SKILL.md를 읽고 5단계를 순서대로 실행. 각 단계 완료마다 진행 상황 출력. 왼쪽 파일 목록에서 결과물 5개 확인.</div>
+</section>
+
+<!-- ════════ SLIDE 7: 실습 4 — 재사용 ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;position:relative;">
+    <p class="context-label" data-step="1">Skill의 진짜 가치</p>
+    <!-- 임팩트 비교 -->
+    <div data-step="2" style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div style="padding:16px 22px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:center;opacity:0.6;">
+        <p style="font-size:16px;color:#666;margin-bottom:6px;">이번 달</p>
+        <p style="font-family:monospace;font-size:18px;color:#888;"><span style="color:var(--accent);">/analyze-sales</span> @january-data.csv</p>
+      </div>
+      <div style="padding:16px 22px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:center;opacity:0.6;">
+        <p style="font-size:16px;color:#666;margin-bottom:6px;">다음 달</p>
+        <p style="font-family:monospace;font-size:18px;color:#888;"><span style="color:var(--accent);">/analyze-sales</span> @february-data.csv</p>
+      </div>
+      <div style="padding:16px 22px;background:rgba(255,85,0,0.10);border-radius:12px;border:2px solid var(--accent);text-align:center;">
+        <p style="font-size:16px;color:#888;margin-bottom:6px;">그 다음 달도…</p>
+        <p style="font-family:monospace;font-size:18px;color:#fff;font-weight:700;"><span style="color:var(--accent);">/analyze-sales</span> @any-data.csv</p>
+      </div>
+    </div>
+    <div data-step="3" data-anim="pop" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:22px;font-weight:700;color:#fff;word-break:keep-all;"><span style="color:var(--accent);">파일명만 바꾸면</span> 됩니다<br><span style="font-size:16px;color:#666;font-weight:400;">이게 Skill을 만드는 이유입니다</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">재사용이 Skill의 핵심 가치. 매달 새 데이터가 들어올 때마다 이 한 줄만 입력하면 됨. 프롬프트를 다시 쓸 필요가 없음.</div>
+</section>
+
+<!-- ════════ SLIDE 8: CLAUDE.md vs SKILL.md ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <h2 class="heading" style="font-size:34px;">CLAUDE.md vs SKILL.md</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div style="width:100%;background:#080808;border-radius:12px;overflow:hidden;border:1px solid #1e1e1e;">
+      <table class="cmp-table">
+        <thead>
+          <tr style="background:#111;">
+            <th class="cmp-label" style="color:#444;font-size:13px;"></th>
+            <th class="cmp-c" style="color:#ccc;">CLAUDE.md</th>
+            <th class="cmp-s" style="color:var(--accent);">SKILL.md</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="cmp-label">역할</td>
+            <td class="cmp-c">항상 적용할 규칙</td>
+            <td class="cmp-s">특정 작업 수행 절차</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">적용 시점</td>
+            <td class="cmp-c">세션 시작 시 자동 로드</td>
+            <td class="cmp-s">호출할 때만 로드</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">호출 방법</td>
+            <td class="cmp-c">별도 호출 불필요</td>
+            <td class="cmp-s">/skill-name 으로 호출</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">적합한 내용</td>
+            <td class="cmp-c">언어 설정, 출력 형식</td>
+            <td class="cmp-s">반복되는 다단계 작업</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">비유</td>
+            <td class="cmp-c">항상 펼쳐진 사규</td>
+            <td class="cmp-s">필요할 때 꺼내는 매뉴얼</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="speaker-notes">CLAUDE.md와 SKILL.md는 서로 보완 관계. CLAUDE.md: 항상 적용할 규칙 (언어, 출력 형식). SKILL.md: 특정 작업의 절차서 (반복 분석, 시각화 등).</div>
+</section>
+
+<!-- ════════ SLIDE 9: 오늘 배운 것 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">①</span>
+      <span class="indexed-content" style="font-size:19px;">반복 작업의 불편함을 직접 체감</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">②</span>
+      <span class="indexed-content" style="font-size:19px;">SKILL.md 구조 — 프론트매터 + 실행 절차</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">③</span>
+      <span class="indexed-content" style="font-size:19px;">정제 → 차트 → 보고서 전 과정을 하나의 Skill로</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">④</span>
+      <span class="indexed-content" style="font-size:19px;"><span style="color:var(--accent);font-family:monospace;">/analyze-sales @파일명</span> — 명령 한 줄로 실행</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">⑤</span>
+      <span class="indexed-content" style="font-size:19px;">파일명만 바꿔서 다른 데이터에 재사용</span>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 10: 챕터 3 완료 ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;width:100%;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 완료</p>
+    <p style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;text-align:center;margin-bottom:24px;">수고 많으셨어요</p>
+    <!-- 챕터 3 강의 목록 -->
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:28px;">
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-2 CSV·엑셀 분석</span>
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-3 데이터 전처리</span>
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-4 차트 만들기</span>
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-5 대시보드 HTML</span>
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-6 분석 보고서</span>
+      <span style="padding:6px 14px;background:rgba(0,255,135,0.1);border:1px solid rgba(0,255,135,0.3);border-radius:20px;font-size:14px;color:var(--green);">✓ 3-7 Skill 자동화</span>
+    </div>
+    <!-- 다음 챕터 예고 -->
+    <div style="padding:16px 28px;background:#111;border-radius:12px;border:1px solid rgba(255,85,0,0.25);text-align:center;">
+      <p style="font-size:16px;color:#666;margin-bottom:4px;">다음 챕터</p>
+      <p style="font-size:20px;font-weight:700;color:#fff;">챕터 4 — 서브에이전트로 여러 작업 병렬 실행하기</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{opacity:0},{opacity:1}], t),
+      cur.animate([{opacity:1},{opacity:0}], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({i:index}, '', `#slide-${index+1}`);
+    else      history.replaceState({i:index}, '', `#slide-${index+1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0, ty=0, tt=0;
+document.addEventListener('touchstart', e => { tx=e.touches[0].pageX; ty=e.touches[0].pageY; tt=Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX-tx) > Math.abs(e.touches[0].pageY-ty)) e.preventDefault();
+}, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now()-tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1]-1, slides.length-1) : 0;
+  state.current = start;
+  slides.forEach((s,i) => { s.classList.remove('active'); s.style.opacity = i===start?'1':'0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({i:start}, '', `#slide-${start+1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

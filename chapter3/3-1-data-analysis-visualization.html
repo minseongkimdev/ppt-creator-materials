@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>챕터 3 — 데이터 분석과 시각화</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 28px; text-align: center;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow     { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title       { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; }
+.subtitle    { font-size: 28px; color: var(--subtext); line-height: 1.5; word-break: keep-all; }
+.heading     { font-size: 44px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; }
+.body-text   { font-size: 24px; line-height: 1.75; color: var(--subtext); word-break: keep-all; }
+.caption     { font-size: 16px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 88px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; }
+.accent-text { color: var(--accent); }
+
+/* ── 장식 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: var(--accent);
+  border-radius: 2px; margin: 4px 0;
+}
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px; padding: 24px 32px;
+}
+.pill-box {
+  display: inline-flex; align-items: center; gap: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 32px;
+  font-size: 26px; font-weight: 700; color: #fff;
+}
+.tag {
+  display: inline-block; padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500; border: 1px solid var(--accent);
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block; position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.9); color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7; border-top: 2px solid var(--accent);
+  z-index: 9998; max-height: 26vh; overflow-y: auto;
+}
+/* ── UI 숨김 ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ════════════════════════════════════════
+         슬라이드 1: 타이틀
+    ════════════════════════════════════════ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+        <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-1</p>
+        <p style="font-size:72px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">데이터 분석과 시각화</p>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+        <p style="font-size:24px;color:#999;word-break:keep-all;">분석 · 시각화 · Skill</p>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 3: 분석 → 시각화 → Skill 흐름
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:36px;width:100%;position:relative;">
+        <p class="context-label">챕터 3의 흐름</p>
+        <!-- 세 단계 박스 -->
+        <div style="display:flex;align-items:center;gap:12px;width:100%;justify-content:center;">
+          <!-- 분석 -->
+          <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 28px;background:#111;border:1px solid rgba(255,85,0,0.4);border-radius:16px;flex:1;max-width:186px;">
+            <span style="font-size:40px;line-height:1;">📊</span>
+            <p style="font-size:22px;font-weight:700;color:#fff;">분석</p>
+            <p style="font-size:13px;color:#555;white-space:nowrap;">CSV · 엑셀 · 전처리</p>
+          </div>
+          <!-- 화살표 1 -->
+          <div data-step="2" style="color:var(--accent);font-size:24px;font-weight:700;flex-shrink:0;">→</div>
+          <!-- 시각화 -->
+          <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 28px;background:#111;border:1px solid rgba(255,85,0,0.4);border-radius:16px;flex:1;max-width:186px;">
+            <span style="font-size:40px;line-height:1;">📈</span>
+            <p style="font-size:22px;font-weight:700;color:#fff;">시각화</p>
+            <p style="font-size:13px;color:#555;white-space:nowrap;">차트 · 대시보드</p>
+          </div>
+          <!-- 화살표 2 -->
+          <div data-step="3" style="color:var(--accent);font-size:24px;font-weight:700;flex-shrink:0;">→</div>
+          <!-- Skill -->
+          <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 28px;background:rgba(255,85,0,0.10);border:2px solid var(--accent);border-radius:16px;flex:1;max-width:186px;">
+            <span style="font-size:40px;line-height:1;">⚡</span>
+            <p style="font-size:22px;font-weight:700;color:var(--accent);">Skill</p>
+            <p style="font-size:13px;color:#555;white-space:nowrap;">자동화 완성</p>
+          </div>
+        </div>
+        <p style="font-size:18px;color:#444;" data-step="3">세 단계가 하나의 흐름으로 연결됩니다</p>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 4: 3-2강 — CSV·엑셀 기초 분석
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">📋</span>
+          <p class="eyebrow">3-2강</p>
+          <h2 class="heading">CSV · 엑셀 파일<br>읽고 기초 분석하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 핵심 활동 2가지 -->
+        <div data-step="2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;">
+          <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:26px;flex-shrink:0;">📂</span>
+            <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;line-height:1.4;">행과 열의 구조 파악</p>
+          </div>
+          <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:26px;flex-shrink:0;">🔢</span>
+            <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;line-height:1.4;">평균 · 최대 · 최소 통계</p>
+          </div>
+        </div>
+        <!-- Step 3: 핵심 메시지 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:20px;color:#ccc;word-break:keep-all;">데이터를 처음 받았을 때<br><span style="color:var(--accent);font-weight:700;">파악하는 흐름</span>을 익히는 강의</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 5: 3-3강 — 데이터 전처리 자동화
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">🧹</span>
+          <p class="eyebrow">3-3강</p>
+          <h2 class="heading">데이터 전처리 및<br>정제 자동화하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 문제 상황 -->
+        <div data-step="2" style="width:100%;padding:18px 24px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:12px;">
+          <span style="font-size:28px;flex-shrink:0;">⚠️</span>
+          <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;line-height:1.5;">실제 업무 데이터 = 빠진 값 · 중복 · 형식 제각각</p>
+        </div>
+        <!-- Step 3: 해결책 -->
+        <div data-step="3" style="display:flex;flex-direction:column;gap:12px;width:100%;">
+          <div class="highlight-box" style="text-align:center;">
+            <p style="font-size:20px;color:#ccc;word-break:keep-all;">지저분한 데이터를 <span style="color:var(--accent);font-weight:700;">자동으로 정리</span></p>
+            <p style="font-size:15px;color:#555;margin-top:8px;word-break:keep-all;">전처리 전후를 직접 비교해 볼 수 있어요</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 6: 3-4강 — 차트 만들기
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">📈</span>
+          <p class="eyebrow">3-4강</p>
+          <h2 class="heading">내가 원하는<br>차트 만들기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 차트 3종 -->
+        <div data-step="2" style="display:flex;justify-content:center;gap:14px;width:100%;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;background:#111;border-radius:12px;border:1px solid #1c1c1c;flex:1;">
+            <span style="font-size:36px;line-height:1;">📊</span>
+            <p style="font-size:16px;color:#ccc;font-weight:600;">막대 차트</p>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;background:#111;border-radius:12px;border:1px solid #1c1c1c;flex:1;">
+            <span style="font-size:36px;line-height:1;">📉</span>
+            <p style="font-size:16px;color:#ccc;font-weight:600;">선 차트</p>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0;background:#111;border-radius:12px;border:1px solid #1c1c1c;flex:1;">
+            <span style="font-size:36px;line-height:1;">🥧</span>
+            <p style="font-size:16px;color:#ccc;font-weight:600;">원형 차트</p>
+          </div>
+        </div>
+        <!-- Step 3: 핵심 메시지 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:20px;color:#ccc;word-break:keep-all;">프롬프트 한 마디로 → 색상·제목 수정 → <span style="color:var(--accent);font-weight:700;">PNG 저장</span></p>
+          <p style="font-size:15px;color:#555;margin-top:8px;">라이브러리나 코드를 전혀 몰라도 됩니다</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 7: 3-5강 — 대시보드 HTML 자동 생성
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">🖥️</span>
+          <p class="eyebrow">3-5강</p>
+          <h2 class="heading">대시보드 HTML<br>자동 생성하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 브라우저 목업 -->
+        <div data-step="2" style="width:100%;background:#0e0e0e;border-radius:12px;padding:14px;border:1px solid #2a2a2a;">
+          <!-- 브라우저 크롬 -->
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+            <span style="width:9px;height:9px;border-radius:50%;background:#ff5f57;display:inline-block;"></span>
+            <span style="width:9px;height:9px;border-radius:50%;background:#febc2e;display:inline-block;"></span>
+            <span style="width:9px;height:9px;border-radius:50%;background:#28c840;display:inline-block;"></span>
+            <div style="flex:1;background:#1c1c1c;border-radius:4px;height:16px;margin-left:8px;display:flex;align-items:center;justify-content:center;">
+              <span style="font-size:11px;color:#444;">dashboard.html</span>
+            </div>
+          </div>
+          <!-- 대시보드 콘텐츠 -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="background:#1a1a1a;border-radius:8px;height:60px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+              <span style="font-size:13px;color:var(--accent);">📊 월별 매출</span>
+            </div>
+            <div style="background:#1a1a1a;border-radius:8px;height:60px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+              <span style="font-size:13px;color:var(--accent);">📈 추이 차트</span>
+            </div>
+            <div style="background:#1a1a1a;border-radius:8px;height:44px;grid-column:span 2;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+              <span style="font-size:12px;color:#555;">요약 통계 테이블</span>
+            </div>
+          </div>
+        </div>
+        <!-- Step 3: 핵심 메시지 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:18px;color:#ccc;word-break:keep-all;">"이 데이터로 대시보드 만들어줘" 한 줄<br>→ 브라우저에서 바로 열리는 <span style="color:var(--accent);font-weight:700;">HTML 파일</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 8: 3-6강 — 보고서 자동 출력
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;position:relative;">
+        <!-- Step 1: 제목 -->
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">📑</span>
+          <p class="eyebrow">3-6강</p>
+          <h2 class="heading">분석 결과를<br>보고서로 자동 출력하기</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Step 2: 출력 형태 2가지 -->
+        <div data-step="2" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;">
+          <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:26px;flex-shrink:0;">📊</span>
+            <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;line-height:1.4;">표로 정리</p>
+          </div>
+          <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:26px;flex-shrink:0;">📝</span>
+            <p style="font-size:18px;color:#ccc;text-align:left;word-break:keep-all;line-height:1.4;">서술형 보고서</p>
+          </div>
+        </div>
+        <!-- Step 3: 핵심 메시지 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:20px;color:#ccc;word-break:keep-all;">바로 <span style="color:var(--accent);font-weight:700;">제출 가능한 수준</span>의 결과물<br>파일로 저장까지 자동화</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 9: 3-7강 — Skill로 만들기 (HIGHLIGHT)
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 65% 65% at 50% 50%, rgba(255,85,0,0.13) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;position:relative;text-align:center;">
+        <!-- Step 1: 컨텍스트 -->
+        <p class="context-label" data-step="1">챕터 3의 마지막이자 하이라이트</p>
+        <!-- Step 2: 제목 -->
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:60px;line-height:1;">⚡</span>
+          <p class="eyebrow">3-7강</p>
+          <h2 style="font-size:48px;font-weight:700;color:#fff;line-height:1.2;word-break:keep-all;">반복 분석·시각화를<br>Skill로 만들기</h2>
+        </div>
+        <!-- Step 3: Before → After -->
+        <div data-step="3" style="display:flex;align-items:center;gap:16px;width:100%;justify-content:center;">
+          <div style="padding:16px 22px;background:#111;border-radius:12px;border:1px solid #222;opacity:0.65;">
+            <p style="font-size:16px;color:#777;word-break:keep-all;">매번 반복 → 복사 붙여넣기 → 또 반복…</p>
+          </div>
+          <div style="color:var(--accent);font-size:22px;font-weight:700;flex-shrink:0;">→</div>
+          <div style="padding:16px 22px;background:rgba(255,85,0,0.10);border-radius:12px;border:2px solid var(--accent);">
+            <p style="font-size:16px;color:#fff;font-weight:700;word-break:keep-all;">Skill 저장 → <span style="color:var(--accent);">한 번에</span></p>
+          </div>
+        </div>
+        <!-- Step 4: 클라이맥스 -->
+        <div data-step="4" data-anim="pop" class="highlight-box" style="width:100%;">
+          <p style="font-size:28px;color:#fff;font-weight:700;word-break:keep-all;">"아, 이래서 Skill이 필요하구나"</p>
+          <p style="font-size:16px;color:#666;margin-top:8px;">를 직접 느끼고 만드는 강의</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════════════════
+         슬라이드 10: 학습 방법 안내
+    ════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;position:relative;">
+        <!-- 제목 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:52px;line-height:1;">📌</span>
+          <h2 class="heading">챕터 3 학습 방법</h2>
+          <div class="accent-line" style="margin:0 auto;"></div>
+        </div>
+        <!-- Tip 1 -->
+        <div style="width:100%;padding:22px 28px;background:#111;border-radius:14px;border:1px solid #1c1c1c;text-align:left;">
+          <div style="display:flex;align-items:flex-start;gap:16px;">
+            <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;line-height:1.2;">01</span>
+            <div>
+              <p style="font-size:19px;font-weight:700;color:#fff;word-break:keep-all;margin-bottom:6px;">샘플 데이터 → <span style="color:var(--accent);">본인 데이터</span>로 교체해서 실습</p>
+              <p style="font-size:15px;color:#555;word-break:keep-all;">본인 데이터로 결과물을 만들어봐야 실무에 연결됩니다</p>
+            </div>
+          </div>
+        </div>
+        <!-- Tip 2 -->
+        <div style="width:100%;padding:22px 28px;background:#111;border-radius:14px;border:1px solid rgba(255,85,0,0.3);text-align:left;">
+          <div style="display:flex;align-items:flex-start;gap:16px;">
+            <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;line-height:1.2;">02</span>
+            <div>
+              <p style="font-size:19px;font-weight:700;color:#fff;word-break:keep-all;margin-bottom:6px;">3-7강은 <span style="color:var(--accent);">3-2강부터 순서대로</span> 따라온 분만</p>
+              <p style="font-size:15px;color:#555;word-break:keep-all;">반복 작업이 번거롭다는 걸 먼저 체감해야 이해됩니다</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정
+const EFFECT   = 'fade';
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── step 요소 가져오기
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+// ── step 표시
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+
+  cur.style.opacity = '0';
+  cur.style.zIndex  = '';
+  nxt.style.zIndex  = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── 입력 이벤트
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+
+</body>
+</html>

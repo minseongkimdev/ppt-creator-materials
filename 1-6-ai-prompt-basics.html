@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1-6강. AI와 대화하는 법 — 프롬프트 기초</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 24px;
+  text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.accent-text  { color: var(--accent); }
+.accent-line  { width: 60px; height: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; margin: 8px 0; }
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 24px 28px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 8px; word-break: keep-all; }
+.card-body  { font-size: 20px; color: var(--subtext); line-height: 1.6; word-break: keep-all; }
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 22px 32px;
+}
+
+/* ── 인덱스 아이템 ── */
+.indexed-item {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  column-gap: 20px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+}
+.indexed-num     { font-size: 26px; font-weight: 800; color: var(--accent); text-align: right; }
+.indexed-content { font-size: 26px; color: var(--text); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+
+/* ── 프롬프트 비교 블록 ── */
+.prompt-block {
+  width: 100%;
+  border-radius: 10px;
+  padding: 16px 22px;
+  font-family: 'D2Coding', 'Fira Code', 'Cascadia Code', monospace;
+  font-size: 16px;
+  line-height: 1.75;
+  text-align: left;
+  word-break: keep-all;
+}
+.prompt-block.bad {
+  background: rgba(255,45,85,0.06);
+  border: 1px solid rgba(255,45,85,0.3);
+  color: #ff8a9f;
+}
+.prompt-block.good {
+  background: rgba(255,85,0,0.06);
+  border: 1px solid rgba(255,85,0,0.35);
+  color: #e0e0e0;
+}
+.prompt-label-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 700; letter-spacing: 0.05em;
+  margin-bottom: 8px;
+  text-align: left;
+}
+.prompt-label-row.bad  { color: #FF2D55; }
+.prompt-label-row.good { color: var(--accent); }
+
+/* 프롬프트 안 3요소 하이라이트 */
+.tag-지시 { color: var(--accent); font-weight: 700; }
+.tag-맥락 { color: var(--green);  font-weight: 600; }
+.tag-형식 { color: var(--yellow); font-weight: 600; }
+
+/* ── 요소 뱃지 ── */
+.elem-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 20px; padding: 5px 14px;
+  font-size: 14px; font-weight: 700;
+}
+.elem-badge.지시 { background: rgba(255,85,0,0.12); color: var(--accent); border: 1px solid var(--accent); }
+.elem-badge.맥락 { background: rgba(0,255,135,0.08); color: var(--green);  border: 1px solid var(--green); }
+.elem-badge.형식 { background: rgba(255,230,0,0.08); color: var(--yellow); border: 1px solid var(--yellow); }
+
+/* ── 엔딩 카드 ── */
+.ending-card, .ending-final { opacity: 0; }
+.slide.active .ending-card { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay: 0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay: 0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay: 0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay: 1.25s; }
+.slide.active .ending-final { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop  { from { opacity:0; transform:scale(0.85); } to { opacity:1; transform:scale(1); } }
+@keyframes _stepDrop { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 숨김 ── */
+#progress-bar, #slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════
+         Slide 1: Title — CHAPTER 1 · 1-6
+    ══════════════════════════════════════════ -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, rgba(255,85,0,0.04) 45%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;z-index:1;">
+        <p style="font-size:18px;font-weight:600;color:var(--accent);letter-spacing:0.14em;text-transform:uppercase;">CHAPTER 1 · 1-6</p>
+        <h1 style="font-size:80px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;">AI와 대화하는 법</h1>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;"></div>
+        <p style="font-size:28px;color:#cccccc;line-height:1.5;word-break:keep-all;">프롬프트 기초 이해하기</p>
+      </div>
+      <div class="speaker-notes">안녕하세요! 이번 강의에서는 Claude Code를 더 잘 활용하기 위한 핵심 개념, 바로 프롬프트를 학습합니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 2: Title
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;">
+        <p class="eyebrow">강의 1 - 6</p>
+        <h1 class="title">AI와 대화하는 법</h1>
+        <div class="accent-line" style="margin:0 auto;"></div>
+        <p class="subtitle">프롬프트 기초 이해하기</p>
+        <div style="display:flex;gap:12px;margin-top:8px;">
+          <span class="elem-badge 지시">지시</span>
+          <span class="elem-badge 맥락">맥락</span>
+          <span class="elem-badge 형식">형식</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 3: 프롬프트란?
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <span style="font-size:72px;" data-step="1">💬</span>
+        <p class="context-label" data-step="2">프롬프트란?</p>
+        <p class="heading" data-step="3" data-anim="pop">AI에게 전달하는<br><span class="accent-text">입력 텍스트 전체</span></p>
+      </div>
+      <div class="speaker-notes">프롬프트는 Claude Code 입력창에 작성하는 모든 내용입니다. AI는 프롬프트를 기반으로 작업합니다. 사람에게 일을 부탁할 때도 설명이 명확할수록 원하는 결과가 나오는 것처럼, AI도 프롬프트가 명확할수록 더 정확한 결과를 출력합니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 4: 명확할수록 원하는 결과
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">사람에게 일을 부탁할 때도</p>
+        <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <span style="font-size:64px;">🎯</span>
+          <p class="heading">명확할수록 <span class="accent-text">원하는 결과 ↑</span></p>
+          <p class="body-text" style="color:#666;font-size:22px;">AI도 마찬가지입니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">사람에게 일을 부탁할 때도 설명이 명확할수록 원하는 결과가 나오는 것처럼, AI도 프롬프트가 명확할수록 더 정확한 결과를 출력합니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 5: 3가지 요소 Overview
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="text-align:center;">
+        <p class="eyebrow" style="margin-bottom:8px;">효과적인 프롬프트의</p>
+        <h2 class="heading">3가지 요소</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;width:100%;">
+        <div class="card" data-step="1" style="display:flex;align-items:center;gap:20px;text-align:left;">
+          <span style="font-size:36px;flex-shrink:0;">🎯</span>
+          <div>
+            <p class="card-title">지시</p>
+            <p class="card-body">무엇을 해달라는 요청 자체</p>
+          </div>
+        </div>
+        <div class="card" data-step="2" style="display:flex;align-items:center;gap:20px;text-align:left;">
+          <span style="font-size:36px;flex-shrink:0;">🌐</span>
+          <div>
+            <p class="card-title">맥락</p>
+            <p class="card-body">배경 정보 — 누가, 어떤 상황, 어떤 조건</p>
+          </div>
+        </div>
+        <div class="card" data-step="3" style="display:flex;align-items:center;gap:20px;text-align:left;">
+          <span style="font-size:36px;flex-shrink:0;">📋</span>
+          <div>
+            <p class="card-title">형식</p>
+            <p class="card-body">결과물의 형태 — 표, 글머리, HTML, 몇 줄</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">좋은 프롬프트는 지시, 맥락, 형식 세 가지 요소를 갖추고 있습니다. 이 세 가지가 명확할수록 원하는 결과물이 나올 가능성이 높아집니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 6: 지시
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:56px;">🎯</span>
+          <p class="eyebrow">첫 번째 요소</p>
+          <p class="heading">지시</p>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">무엇을 해달라는 요청 자체</p>
+        <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;">
+          <div style="display:flex;align-items:center;gap:14px;padding:12px 18px;background:#0e0e0e;border-radius:8px;border:1px solid #222;">
+            <span style="color:#444;font-size:16px;flex-shrink:0;">❌</span>
+            <span style="font-family:monospace;font-size:17px;color:#555;">"뭔가 만들어줘"</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;padding:12px 18px;background:#0e0e0e;border-radius:8px;border:1px solid #2a2a2a;">
+            <span style="color:#555;font-size:16px;flex-shrink:0;">→</span>
+            <span style="font-family:monospace;font-size:17px;color:#888;">"HTML 페이지 만들어줘"</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px;padding:12px 18px;background:rgba(255,85,0,0.06);border-radius:8px;border:1px solid rgba(255,85,0,0.3);">
+            <span style="color:var(--accent);font-size:16px;flex-shrink:0;">✅</span>
+            <span style="font-family:monospace;font-size:17px;color:#e0e0e0;">"<span class="accent-text">나를 소개하는</span> HTML 페이지 만들어줘"</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">지시가 모호하면 AI도 방향을 잡지 못합니다. "뭔가 만들어줘"보다 "HTML 페이지 만들어줘"가, 그것보다 "나를 소개하는 HTML 페이지 만들어줘"가 훨씬 명확한 지시입니다. [클릭 3번]</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 7: 맥락
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:56px;">🌐</span>
+          <p class="eyebrow">두 번째 요소</p>
+          <p class="heading">맥락</p>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">배경 정보 — 누가 · 어떤 상황 · 어떤 조건</p>
+        <div data-step="3" style="width:100%;text-align:left;">
+          <div style="padding:18px 22px;background:#0e0e0e;border-radius:12px;border:1px solid rgba(255,85,0,0.2);">
+            <p style="font-size:16px;color:#555;margin-bottom:8px;">지시만 있을 때</p>
+            <p style="font-family:monospace;font-size:17px;color:#777;">"이메일 작성해줘"</p>
+            <div style="height:1px;background:#1e1e1e;margin:14px 0;"></div>
+            <p style="font-size:16px;color:var(--accent);margin-bottom:8px;">+ 맥락 추가</p>
+            <p style="font-family:monospace;font-size:17px;color:#e0e0e0;line-height:1.7;">수신자는 처음 연락하는 <span class="accent-text">거래처 담당자</span>,<br><span class="accent-text">미팅 일정</span>을 잡는 내용이야</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">맥락은 AI가 작업을 더 잘 수행할 수 있도록 제공하는 배경 정보입니다. 누가 사용할 것인지, 어떤 상황인지, 어떤 조건이 있는지를 포함합니다. 맥락을 추가하면 훨씬 적합한 결과가 나옵니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 8: 형식
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:56px;">📋</span>
+          <p class="eyebrow">세 번째 요소</p>
+          <p class="heading">형식</p>
+        </div>
+        <p class="body-text" data-step="2" style="text-align:center;">결과물의 형태를 지정</p>
+        <div data-step="3" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+          <div style="padding:12px 20px;background:#111;border:1px solid rgba(255,85,0,0.2);border-radius:10px;font-size:17px;color:#ccc;display:flex;align-items:center;gap:8px;">📊 <span>표</span></div>
+          <div style="padding:12px 20px;background:#111;border:1px solid rgba(255,85,0,0.2);border-radius:10px;font-size:17px;color:#ccc;display:flex;align-items:center;gap:8px;">• <span>글머리 기호</span></div>
+          <div style="padding:12px 20px;background:#111;border:1px solid rgba(255,85,0,0.2);border-radius:10px;font-size:17px;color:#ccc;display:flex;align-items:center;gap:8px;">📄 <span>HTML 파일</span></div>
+          <div style="padding:12px 20px;background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.4);border-radius:10px;font-size:17px;color:var(--accent);display:flex;align-items:center;gap:8px;">📏 <span>5줄 이내</span></div>
+        </div>
+      </div>
+      <div class="speaker-notes">형식을 지정하지 않으면 AI가 임의로 형태를 선택합니다. 원하는 형태가 있다면 명확하게 지정하는 것이 좋습니다. 표, 글머리, HTML, 줄 수 등을 명시하세요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 9: Section — 실전 비교
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;">
+        <p class="eyebrow">실전 비교</p>
+        <h2 style="font-size:52px;font-weight:700;color:#fff;line-height:1.2;word-break:keep-all;">
+          좋은 프롬프트<br>vs <span class="accent-text">나쁜 프롬프트</span>
+        </h2>
+        <p class="caption" style="color:#555;font-size:18px;">3가지 예시로 차이를 확인합니다</p>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 10: Example 1 — 문서 요약
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+        <p class="eyebrow" style="text-align:center;">예시 1 — 문서 요약 요청</p>
+
+        <div data-step="1" style="width:100%;">
+          <div class="prompt-label-row bad">❌ 나쁜 프롬프트</div>
+          <div class="prompt-block bad">"이거 요약해줘"</div>
+        </div>
+
+        <div data-step="2" style="width:100%;">
+          <div class="prompt-label-row good">✅ 좋은 프롬프트</div>
+          <div class="prompt-block good">
+            첨부한 <span class="tag-맥락">회의록</span>을 <span class="tag-지시">요약해줘</span>.<br>
+            <span class="tag-맥락">핵심 결정 사항과 담당자별 액션 아이템</span>을<br>
+            <span class="tag-형식">bullet point 형식</span>으로 정리해줘.<br>
+            <span class="tag-형식">5줄 이내</span>로 작성해줘.
+          </div>
+        </div>
+
+        <div data-step="3" data-anim="fast" style="display:flex;gap:10px;justify-content:center;">
+          <span class="elem-badge 지시">지시</span>
+          <span class="elem-badge 맥락">맥락</span>
+          <span class="elem-badge 형식">형식</span>
+        </div>
+      </div>
+      <div class="speaker-notes">나쁜 프롬프트는 지시만 있습니다. "이거"가 무엇인지 맥락이 없고, 형식도 없어요. [클릭] 좋은 프롬프트는 지시(요약), 맥락(회의록, 핵심 결정 사항과 액션 아이템), 형식(bullet point, 5줄 이내)이 모두 포함되어 있습니다. [클릭] 세 요소가 모두 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 11: Example 2 — 파일 생성
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+        <p class="eyebrow" style="text-align:center;">예시 2 — 파일 생성 요청</p>
+
+        <div data-step="1" style="width:100%;">
+          <div class="prompt-label-row bad">❌ 나쁜 프롬프트</div>
+          <div class="prompt-block bad">"페이지 만들어줘"</div>
+        </div>
+
+        <div data-step="2" style="width:100%;">
+          <div class="prompt-label-row good">✅ 좋은 프롬프트</div>
+          <div class="prompt-block good">
+            <span class="tag-맥락">우리 팀을 소개하는</span> <span class="tag-지시">HTML 페이지 만들어줘</span>.<br>
+            <span class="tag-맥락">팀 이름은 마케팅팀, 팀원은 3명이야.</span><br>
+            각 팀원의 이름, 직책, 담당 업무를<br>
+            <span class="tag-형식">카드 형태</span>로 보여줘.<br>
+            <span class="tag-형식">배경색 흰색, 글자색 검정</span>으로 해줘.
+          </div>
+        </div>
+
+        <div data-step="3" data-anim="fast" style="display:flex;gap:10px;justify-content:center;">
+          <span class="elem-badge 지시">지시</span>
+          <span class="elem-badge 맥락">맥락</span>
+          <span class="elem-badge 형식">형식</span>
+        </div>
+      </div>
+      <div class="speaker-notes">나쁜 프롬프트는 어떤 페이지인지, 어떤 내용을 담을지, 어떻게 보여줄지 아무 정보가 없습니다. [클릭] 좋은 프롬프트는 지시(HTML 페이지 생성), 맥락(마케팅팀 소개, 팀원 3명), 형식(카드 형태, 색상 지정)이 명확합니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 12: Example 3 — 데이터 분석
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+        <p class="eyebrow" style="text-align:center;">예시 3 — 데이터 분석 요청</p>
+
+        <div data-step="1" style="width:100%;">
+          <div class="prompt-label-row bad">❌ 나쁜 프롬프트</div>
+          <div class="prompt-block bad">"분석해줘"</div>
+        </div>
+
+        <div data-step="2" style="width:100%;">
+          <div class="prompt-label-row good">✅ 좋은 프롬프트</div>
+          <div class="prompt-block good">
+            <span class="tag-맥락">첨부한 CSV 파일은 지난 3개월간<br>우리 팀 광고 캠페인 성과 데이터야.</span><br>
+            캠페인별 클릭률과 전환율을 <span class="tag-지시">비교 분석해줘</span>.<br>
+            상위/하위 3개 캠페인을 <span class="tag-형식">표 형식</span>으로 정리하고,<br>
+            개선 방향을 <span class="tag-형식">2~3문장</span>으로 제안해줘.
+          </div>
+        </div>
+
+        <div data-step="3" data-anim="fast" style="display:flex;gap:10px;justify-content:center;">
+          <span class="elem-badge 지시">지시</span>
+          <span class="elem-badge 맥락">맥락</span>
+          <span class="elem-badge 형식">형식</span>
+        </div>
+      </div>
+      <div class="speaker-notes">3가지 요소가 모두 갖춰졌을 때 AI가 실제로 활용 가능한 결과물을 출력한다는 것을 확인할 수 있어요. [클릭] [클릭] 세 요소 모두 포함됩니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 13: Claude Code 입력 팁
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:52px;">⌨️</span>
+          <p class="eyebrow">Claude Code 입력 팁</p>
+        </div>
+
+        <!-- Tip 1: Shift+Enter -->
+        <div data-step="1" style="width:100%;text-align:left;">
+          <div style="display:flex;align-items:flex-start;gap:18px;padding:20px 24px;background:#0e0e0e;border-radius:12px;border:1px solid rgba(255,85,0,0.2);">
+            <span style="font-size:28px;flex-shrink:0;line-height:1;">1️⃣</span>
+            <div>
+              <p style="font-size:20px;font-weight:700;color:#fff;margin-bottom:8px;">여러 줄 입력</p>
+              <p style="font-size:16px;color:#ccc;line-height:1.7;">
+                <span style="font-family:monospace;background:#1c1c1c;padding:2px 8px;border-radius:4px;color:var(--accent);">Shift + Enter</span> → 줄바꿈<br>
+                그냥 <span style="font-family:monospace;background:#1c1c1c;padding:2px 8px;border-radius:4px;color:#666;">Enter</span> → 바로 전송 <span style="color:#555;">(주의!)</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tip 2: @ 파일 참조 -->
+        <div data-step="2" style="width:100%;text-align:left;">
+          <div style="display:flex;align-items:flex-start;gap:18px;padding:20px 24px;background:#0e0e0e;border-radius:12px;border:1px solid rgba(255,85,0,0.2);">
+            <span style="font-size:28px;flex-shrink:0;line-height:1;">2️⃣</span>
+            <div>
+              <p style="font-size:20px;font-weight:700;color:#fff;margin-bottom:8px;">파일 참조</p>
+              <p style="font-size:16px;color:#ccc;line-height:1.7;">
+                <span style="font-family:monospace;background:#1c1c1c;padding:2px 8px;border-radius:4px;color:var(--accent);">@파일명</span> → 파일 내용 직접 포함<br>
+                예: <span style="font-family:monospace;font-size:15px;color:#888;">@report.csv 이 파일에서 월별 매출 합계를 구해줘</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">Claude Code에서 여러 줄 입력할 때는 Shift+Enter를 사용하세요. 그냥 Enter를 누르면 바로 전송되니 주의! [클릭] 파일을 참조할 때는 @파일명으로 바로 불러올 수 있어요. 파일 내용을 복사해서 붙여넣을 필요가 없습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         Slide 14: 정리 슬라이드
+    ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+        <!-- nth-child(1): 제목 블록 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:48px;">📌</span>
+          <p class="context-label">오늘 배운 것</p>
+          <h2 class="heading">핵심 정리</h2>
+        </div>
+        <!-- nth-child(2~4): 항목들 -->
+        <div class="indexed-item">
+          <span class="indexed-num">지시</span>
+          <span class="indexed-content">무엇을 해달라는 요청 자체</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">맥락</span>
+          <span class="indexed-content">배경 정보 (누가 · 상황 · 조건)</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">형식</span>
+          <span class="indexed-content">결과물의 형태 지정</span>
+        </div>
+        <!-- nth-child(5): 강조 박스 -->
+        <div class="highlight-box" style="width:100%;text-align:center;">
+          <p class="body-text" style="font-size:22px;color:#fff;">세 가지가 <span class="accent-text">명확할수록</span> 원하는 결과물 ↑</p>
+        </div>
+      </div>
+    </section>
+
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'fade';
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible  = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity   = '0';
+  cur.style.transform = '';
+  cur.style.zIndex    = '';
+  nxt.style.zIndex    = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step    = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

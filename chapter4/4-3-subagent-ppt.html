@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4-3강. 서브에이전트로 웹 PPT 디자인 여러 개 동시에 뽑기</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 320px; gap: 28px;
+  text-align: center; align-items: start; justify-items: center;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="narrative-split"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="narrative-split"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="person"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.quote-text { font-size: 36px; line-height: 1.55; word-break: keep-all; overflow-wrap: break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+.quote-cite { font-size: 22px; color: var(--muted); margin-top: 24px; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+  word-break: keep-all;
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+/* ── 코드 블록 ── */
+.code-block {
+  background: #13131f;
+  border-radius: 12px;
+  padding: 28px 36px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 20px; line-height: 1.8;
+  overflow: hidden; height: 100%;
+  border: 1px solid var(--surface);
+}
+.code-block .line {
+  display: block; padding: 1px 10px; margin: 0 -10px;
+  border-left: 3px solid transparent;
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+  color: #a9b1d6; white-space: pre;
+}
+.code-block.has-highlight .line { opacity: 0.3; }
+.code-block .line.hl {
+  opacity: 1 !important;
+  background: rgba(255,85,0,0.08);
+  border-left-color: var(--accent);
+  color: #e0e7ff;
+}
+.tok-keyword { color: #bb9af7; }
+.tok-string  { color: #9ece6a; }
+.tok-comment { color: #565f89; font-style: italic; }
+.tok-number  { color: #ff9e64; }
+.tok-fn      { color: #7aa2f7; }
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; overflow-wrap: break-word; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+
+/* ── 가로 아이콘 행 ── */
+.icon-row {
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 48px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 18px; color: #cccccc; font-weight: 500;
+}
+
+/* ── 토글 스위치 ── */
+.toggle {
+  display: flex; align-items: center; gap: 14px;
+  font-size: 22px; color: #cccccc;
+}
+.toggle-track {
+  width: 64px; height: 32px; background: #333;
+  border-radius: 16px; position: relative; flex-shrink: 0;
+}
+.toggle-track.on { background: var(--accent); }
+.toggle-knob {
+  position: absolute; top: 4px;
+  width: 24px; height: 24px; background: #fff; border-radius: 50%;
+}
+.toggle-track.on .toggle-knob { left: 36px; }
+.toggle-track:not(.on) .toggle-knob { left: 4px; }
+
+/* ── 딤 처리 ── */
+.dimmed { opacity: 0.3; }
+
+/* ── 정적 진행 바 ── */
+.progress-bar-wrap {
+  width: 100%; height: 20px; background: #1e1e1e; border-radius: 10px; overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%; background: var(--accent); border-radius: 10px;
+  animation: _barGrow 1s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+@keyframes _barGrow {
+  from { width: 0; }
+}
+.slide:not(.active) .progress-bar-fill {
+  animation: none;
+  width: 0 !important;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+/* ── step 애니메이션 변형 ── */
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.divider {
+  height: 1px; background: var(--surface2);
+  margin: 20px 0;
+}
+.big-number {
+  font-size: 96px; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; line-height: 1;
+}
+
+/* ── 텍스트 색상 ── */
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+.neon-border  { border: 2px solid var(--accent); }
+
+/* ── 막대 그래프 ── */
+.bar-chart    { display: flex; flex-direction: column; gap: 28px; width: 100%; }
+.bar-row      { display: flex; align-items: center; gap: 32px; }
+.bar-label    { font-size: 32px; font-weight: 700; min-width: 80px; color: #cccccc; }
+.bar-label.accent { color: var(--accent); }
+.bar-track    { flex: 1; height: 72px; background: #1e1e1e; border-radius: 36px; overflow: hidden; }
+.bar-fill     {
+  height: 100%;
+  border-radius: 36px;
+  width: 0;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 24px;
+  font-size: 24px; font-weight: 700; color: #000; white-space: nowrap;
+  animation: barFill 1.1s cubic-bezier(0.22,1,0.36,1) forwards;
+  animation-delay: 0.4s;
+}
+.bar-fill.white-bar  { background: #e8e8e8; color: #111; }
+.bar-fill.accent-bar { background: var(--accent); color: #fff; }
+@keyframes barFill {
+  from { width: 0; }
+  to   { width: var(--bar-w, 80%); }
+}
+
+/* ── 아이콘 래퍼 ── */
+.icon-hero {
+  display: flex; align-items: center; justify-content: center;
+  flex: 1;
+}
+.icon-hero svg { width: 280px; height: 280px; }
+
+/* ── 인덱스 아이템 ── */
+.indexed-item {
+  display: flex; align-items: baseline; gap: 20px;
+}
+.indexed-num {
+  font-size: 32px; font-weight: 800; color: var(--accent);
+  flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 30px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+
+/* ── 원형 프로그레스바 ── */
+.circle-progress {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 240px; height: 240px;
+}
+.circle-progress svg { position: absolute; top: 0; left: 0; }
+.circle-fill { transition: stroke-dashoffset 0s; }
+[data-step].visible .circle-fill {
+  transition: stroke-dashoffset 1.6s cubic-bezier(0.22,1,0.36,1) 0.1s;
+}
+.circle-label {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.circle-num { font-size: 60px; font-weight: 900; color: var(--accent); line-height: 1; }
+.circle-sub { font-size: 20px; color: var(--muted); margin-top: 6px; text-align: center; }
+
+/* ── 두 주제 대조 비교 테이블 ── */
+.compare-table {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  width: 100%; align-items: start;
+}
+.compare-divider {
+  width: 1px; background: #2a2a2a;
+  align-self: stretch; margin: 0 56px;
+}
+.compare-col { display: flex; flex-direction: column; gap: 36px; }
+.compare-col-title {
+  font-size: 52px; font-weight: 800; color: var(--text);
+  line-height: 1.1; margin-bottom: 4px;
+}
+.compare-col-title.positive { color: var(--green); }
+.compare-item {
+  display: flex; align-items: center; gap: 22px;
+  font-size: 40px; font-weight: 600; color: var(--subtext); line-height: 1.2;
+}
+.compare-item .xi    { color: #444; flex-shrink: 0; }
+.compare-item .check { color: var(--green); flex-shrink: 0; }
+.compare-item.positive { color: var(--green); }
+.compare-conclusion {
+  font-size: 46px; font-weight: 800; color: var(--text); text-align: center;
+  padding-top: 12px;
+}
+
+/* ── 에이전트 박스 (이 PPT 전용) ── */
+.agent-box {
+  background: #111;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 20px 22px;
+  text-align: center;
+  width: 180px;
+  transition: border-color 0.3s;
+}
+.agent-box.running {
+  border-color: rgba(255,85,0,0.5);
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ============================================================
+         슬라이드 1 — 타이틀
+         ============================================================ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+        <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 4 · 4-3</p>
+        <p style="font-size:76px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">서브에이전트로<br>PPT 3종 동시에</p>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+        <p style="font-size:24px;color:#999;word-break:keep-all;">디자인 A · B · C 병렬 생성 실습</p>
+      </div>
+      <div class="speaker-notes">안녕하세요, 김민성입니다. 지난 강의에서 서브에이전트 개념을 이해했습니다. 이번 강의에서는 직접 써봅니다. 오늘 강의가 끝나면 웹 PPT HTML 파일 3종이 완성됩니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 2 — 웹 PPT가 뭔가요?
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <span style="font-size:60px;">🌐</span>
+          <h2 class="heading">웹 PPT가 뭔가요?</h2>
+        </div>
+        <ul class="bullet-list" style="width:100%;max-width:540px;text-align:left;">
+          <li data-step="1"><span style="color:var(--accent);font-weight:700;">HTML 파일</span>로 만든 발표자료</li>
+          <li data-step="2">브라우저에서 바로 열기</li>
+          <li data-step="3">화살표 키로 슬라이드 넘기기</li>
+          <li data-step="4">PowerPoint 없이 <span style="color:var(--accent);">어디서든</span></li>
+        </ul>
+      </div>
+      <div class="speaker-notes">오늘 만드는 발표자료는 PowerPoint 파일이 아니라 HTML 파일입니다. HTML로 만든 발표자료를 웹 PPT라고 부르는데요, 브라우저에서 바로 열 수 있고, 화살표 키로 슬라이드를 넘길 수 있어요. PowerPoint 없이도 어떤 기기에서든 열립니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 3 — 순차 실행의 문제
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:56px;">⏱️</span>
+          <h2 class="heading">순차 실행</h2>
+          <p class="subtitle" style="color:var(--accent);">하나씩, 기다리고, 반복</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:540px;">
+          <div class="card" data-step="1" style="display:flex;align-items:center;gap:16px;padding:20px 28px;">
+            <span style="font-size:26px;">1️⃣</span>
+            <p class="card-body" style="font-size:20px;">v1 만들기 → 기다리기 → /clear</p>
+          </div>
+          <div class="card" data-step="2" style="display:flex;align-items:center;gap:16px;padding:20px 28px;">
+            <span style="font-size:26px;">2️⃣</span>
+            <p class="card-body" style="font-size:20px;">v2 만들기 → 또 기다리기 → /clear</p>
+          </div>
+          <div class="highlight-box" data-step="3" style="padding:20px 28px;">
+            <p style="font-size:22px;color:var(--text);text-align:center;">3종이면 <span style="color:var(--accent);font-weight:700;">3배</span>&nbsp;&nbsp;10종이면 <span style="color:var(--accent);font-weight:700;">10배</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">서브에이전트의 효과를 체감하려면 비교 대상이 필요합니다. 먼저 디자인을 하나씩 순서대로 만들어볼게요. 매번 기다리고, 초기화하고, 다시 입력하는 과정이 번거롭습니다. 디자인이 3종이 아니라 5종, 10종이라면 시간이 그만큼 늘어나요.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 4 — 서브에이전트 프롬프트
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="2">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:52px;">💬</span>
+          <h2 class="heading">프롬프트 하나로</h2>
+        </div>
+        <!-- 터미널 목업 -->
+        <div data-step="1" style="width:100%;max-width:560px;background:#0e0e0e;border-radius:10px;border:1px solid #2a2a2a;overflow:hidden;">
+          <div style="background:#1c1c1c;padding:10px 16px;display:flex;gap:8px;align-items:center;">
+            <span style="width:11px;height:11px;background:#FF5F57;border-radius:50%;display:inline-block;"></span>
+            <span style="width:11px;height:11px;background:#FFBD2E;border-radius:50%;display:inline-block;"></span>
+            <span style="width:11px;height:11px;background:#28CA41;border-radius:50%;display:inline-block;"></span>
+            <span style="font-size:12px;color:#666;margin-left:8px;font-family:monospace;">Claude Code</span>
+          </div>
+          <div style="padding:18px 24px;font-family:'Fira Code','D2Coding',monospace;font-size:13px;line-height:1.85;color:#cccccc;">
+            <p style="color:#888;"># 3가지 버전을 동시에 요청</p>
+            <p style="margin-top:6px;">버전 A (ppt-a.html): 파란색 계열, 심플하고 깔끔</p>
+            <p>버전 B (ppt-b.html): 다크 모드, 세련되고 모던</p>
+            <p>버전 C (ppt-c.html): 흰색 배경, 따뜻한 미니멀</p>
+            <p style="margin-top:10px;color:var(--accent);font-weight:700;">3가지를 동시에 병렬로 생성해줘</p>
+          </div>
+        </div>
+        <!-- 키워드 강조 -->
+        <div data-step="2" class="highlight-box" style="width:100%;max-width:560px;padding:20px 32px;">
+          <p style="font-size:22px;color:var(--text);text-align:center;">
+            "<span style="color:var(--accent);font-weight:700;">동시에</span>", "<span style="color:var(--accent);font-weight:700;">병렬로</span>" — 이 두 키워드가 핵심
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">/clear로 초기화합니다. 이번에는 프롬프트 하나로 3가지를 동시에 요청합니다. "동시에", "병렬로"라는 키워드가 없으면 Claude Code는 순서대로 하나씩 처리합니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 5 — 병렬 실행 모습
+         ============================================================ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:36px;width:100%;position:relative;">
+        <p class="context-label" data-step="1">Enter를 누르면...</p>
+        <div data-step="2" style="display:flex;gap:20px;justify-content:center;">
+          <div class="agent-box running">
+            <p style="font-size:32px;">🤖</p>
+            <p style="font-size:15px;color:#888;margin-top:8px;">서브에이전트 A</p>
+            <p style="font-size:13px;color:var(--accent);margin-top:6px;font-family:monospace;">ppt-a.html ...</p>
+          </div>
+          <div class="agent-box running">
+            <p style="font-size:32px;">🤖</p>
+            <p style="font-size:15px;color:#888;margin-top:8px;">서브에이전트 B</p>
+            <p style="font-size:13px;color:var(--accent);margin-top:6px;font-family:monospace;">ppt-b.html ...</p>
+          </div>
+          <div class="agent-box running">
+            <p style="font-size:32px;">🤖</p>
+            <p style="font-size:15px;color:#888;margin-top:8px;">서브에이전트 C</p>
+            <p style="font-size:13px;color:var(--accent);margin-top:6px;font-family:monospace;">ppt-c.html ...</p>
+          </div>
+        </div>
+        <p class="impact-text" data-step="3" data-anim="pop" style="font-size:76px;">동시에 ⚡</p>
+      </div>
+      <div class="speaker-notes">Claude Code가 작업을 세 개로 나눠서 동시에 실행하기 시작합니다. 화면에 세 가지 작업이 동시에 진행되는 것이 보여요. 하나가 끝나길 기다리지 않고 세 가지가 나란히 실행됩니다. 완료까지 걸리는 시간을 아까 순차 실행과 비교해 보세요.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 6 — 결과물 3종 비교
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <h2 class="heading">결과물 비교</h2>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:100%;">
+          <div class="card" data-step="1" style="text-align:center;padding:22px 16px;">
+            <p style="font-size:38px;">🔵</p>
+            <p class="card-title" style="margin-top:10px;font-size:20px;">버전 A</p>
+            <p class="card-body" style="font-size:16px;margin-top:8px;line-height:1.6;">파란색 계열<br>심플하고 깔끔</p>
+            <p style="font-size:13px;color:#555;margin-top:12px;font-family:monospace;">ppt-a.html</p>
+          </div>
+          <div class="card" data-step="2" style="text-align:center;padding:22px 16px;">
+            <p style="font-size:38px;">🌙</p>
+            <p class="card-title" style="margin-top:10px;font-size:20px;">버전 B</p>
+            <p class="card-body" style="font-size:16px;margin-top:8px;line-height:1.6;">다크 모드<br>세련되고 모던</p>
+            <p style="font-size:13px;color:#555;margin-top:12px;font-family:monospace;">ppt-b.html</p>
+          </div>
+          <div class="card" data-step="3" style="text-align:center;padding:22px 16px;">
+            <p style="font-size:38px;">☀️</p>
+            <p class="card-title" style="margin-top:10px;font-size:20px;">버전 C</p>
+            <p class="card-body" style="font-size:16px;margin-top:8px;line-height:1.6;">흰색 배경<br>따뜻한 미니멀</p>
+            <p style="font-size:13px;color:#555;margin-top:12px;font-family:monospace;">ppt-c.html</p>
+          </div>
+        </div>
+        <p class="body-text" style="color:#666;font-size:20px;">내용은 동일 — <span style="color:var(--accent);">디자인만 다른</span> 발표자료 3종</p>
+      </div>
+      <div class="speaker-notes">세 파일이 모두 생성됐으면 브라우저에서 각각 열어서 비교해봅니다. 내용은 동일한데 디자인이 완전히 다른 발표자료 3종이 만들어진 겁니다. 이 중에서 가장 마음에 드는 버전을 골라서 추가 수정을 요청하면 됩니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 7 — 선택 → 수정 → 완성
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:52px;">✏️</span>
+          <h2 class="heading">선택 → 수정 → 완성</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:540px;">
+          <div class="card" data-step="1" style="display:flex;align-items:center;gap:16px;padding:20px 28px;">
+            <span style="font-size:26px;">🎯</span>
+            <p class="card-body" style="font-size:20px;">B버전 선택 — 다크 모드가 마음에 들어</p>
+          </div>
+          <div class="card" data-step="2" style="display:flex;align-items:center;gap:16px;padding:20px 28px;">
+            <span style="font-size:26px;">📝</span>
+            <p class="card-body" style="font-size:20px;">수치 추가 &nbsp;·&nbsp; 그래프 추가 &nbsp;·&nbsp; 로고 자리 추가</p>
+          </div>
+          <div class="highlight-box" data-step="3" style="padding:20px 32px;">
+            <p style="font-size:23px;color:var(--text);text-align:center;">
+              <span style="color:var(--accent);font-weight:700;">ppt-final.html</span> 완성 ✅
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">처음부터 완벽한 하나를 만들려고 시간을 쓰는 것보다, 여러 버전을 동시에 만들어서 마음에 드는 것을 고르고 다듬는 방식이 훨씬 효율적입니다. 이것이 서브에이전트를 활용하는 실무 전략이에요.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 8 — 실행 원리
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:52px;">⚙️</span>
+          <h2 class="heading">어떻게 동시에 실행되나?</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:540px;">
+          <div class="card" data-step="1" style="display:grid;grid-template-columns:44px 1fr;column-gap:18px;align-items:center;padding:22px 28px;">
+            <span class="indexed-num" style="font-size:28px;text-align:center;">①</span>
+            <p class="card-body" style="font-size:21px;">요청을 세 개의 독립 작업으로 <span style="color:var(--accent);">분리</span></p>
+          </div>
+          <div class="card" data-step="2" style="display:grid;grid-template-columns:44px 1fr;column-gap:18px;align-items:center;padding:22px 28px;">
+            <span class="indexed-num" style="font-size:28px;text-align:center;">②</span>
+            <p class="card-body" style="font-size:21px;">각 작업을 서브에이전트에게 <span style="color:var(--accent);">배정</span></p>
+          </div>
+          <div class="card" data-step="3" style="display:grid;grid-template-columns:44px 1fr;column-gap:18px;align-items:center;padding:22px 28px;">
+            <span class="indexed-num" style="font-size:28px;text-align:center;">③</span>
+            <p class="card-body" style="font-size:21px;">서로 기다리지 않고 <span style="color:var(--accent);">동시 실행</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">"3가지를 동시에 병렬로 생성해줘"라고 입력했을 때, Claude Code는 이 요청을 세 개의 독립적인 작업으로 나눴습니다. 그리고 각 작업을 서브에이전트에게 하나씩 맡겼어요. 세 서브에이전트는 서로의 작업을 기다리지 않고 각자 독립적으로 실행됐습니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 9 — 프롬프트 패턴
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="2">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:48px;">📋</span>
+          <h2 class="heading">병렬 실행 프롬프트 패턴</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+          <!-- 패턴 1 -->
+          <div data-step="1" class="card" style="padding:20px 24px;">
+            <p class="card-title" style="font-size:18px;margin-bottom:10px;">패턴 1. 여러 버전 동시 생성</p>
+            <div style="background:#0a0a0a;border-radius:8px;padding:14px 18px;font-family:'Fira Code','D2Coding',monospace;font-size:13px;line-height:1.85;color:#aaa;">
+              <p>[작업]을 [N]가지 버전으로 동시에 만들어줘</p>
+              <p>버전 A ([파일명]): [조건 A]</p>
+              <p>버전 B ([파일명]): [조건 B]</p>
+              <p style="color:var(--accent);margin-top:6px;font-weight:700;">[N]가지를 동시에 병렬로 생성해줘</p>
+            </div>
+          </div>
+          <!-- 패턴 2 -->
+          <div data-step="2" class="card" style="padding:20px 24px;">
+            <p class="card-title" style="font-size:18px;margin-bottom:10px;">패턴 2. 여러 파일 동시 처리</p>
+            <div style="background:#0a0a0a;border-radius:8px;padding:14px 18px;font-family:'Fira Code','D2Coding',monospace;font-size:13px;line-height:1.85;color:#aaa;">
+              <p>다음 파일들을 각각 독립적으로 동시에 처리해줘</p>
+              <p>- @파일1: [처리 내용]</p>
+              <p>- @파일2: [처리 내용]</p>
+              <p style="color:var(--accent);margin-top:6px;font-weight:700;">병렬로 실행해줘</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 실습에서 사용한 패턴을 정리해 드릴게요. 두 가지 패턴이 있습니다. 여러 버전을 동시에 만들거나, 여러 파일을 각각 독립적으로 동시에 처리하는 패턴입니다.</div>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 10 — 정리 (auto-reveal)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <!-- nth-child(1): 제목 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;">
+          <span style="font-size:52px;">✅</span>
+          <h2 class="heading">오늘 배운 것</h2>
+        </div>
+        <!-- nth-child(2) -->
+        <div class="indexed-item" style="width:100%;max-width:500px;">
+          <span class="indexed-num">1</span>
+          <span class="indexed-content">순차 vs 병렬 <span style="color:var(--accent);">속도 차이</span> 체감</span>
+        </div>
+        <!-- nth-child(3) -->
+        <div class="indexed-item" style="width:100%;max-width:500px;">
+          <span class="indexed-num">2</span>
+          <span class="indexed-content">디자인 3종 <span style="color:var(--accent);">동시 생성</span></span>
+        </div>
+        <!-- nth-child(4) -->
+        <div class="indexed-item" style="width:100%;max-width:500px;">
+          <span class="indexed-num">3</span>
+          <span class="indexed-content">비교 → 선택 → 수정 <span style="color:var(--accent);">실무 흐름</span></span>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 학습한 내용을 정리해 드릴게요. 순차 실행과 병렬 실행의 속도 차이를 직접 체감했습니다. 서브에이전트로 발표자료 디자인 3종을 동시에 생성했고, 결과물을 비교해서 마음에 드는 버전을 선택하고 수정하는 흐름을 경험했습니다. 다음 강의에서 만나요!</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    } else if (EFFECT === 'zoom') {
+      const es = dir === 'forward' ? 'scale(1.07)' : 'scale(0.93)';
+      const xs = dir === 'forward' ? 'scale(0.93)' : 'scale(1.07)';
+      anims = [
+        nxt.animate([{ transform: es, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], t),
+        cur.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: xs, opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

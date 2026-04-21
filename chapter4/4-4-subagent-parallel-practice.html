@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4-4강. 서브에이전트 실습 심화</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+}
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif; }
+#deck-wrapper { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#deck { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
+.slide { position: absolute; inset: 0; background: var(--bg); color: var(--text);
+  overflow: hidden; opacity: 0; pointer-events: none; will-change: auto; }
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* layouts */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px; }
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 28px; text-align: center; }
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 28px; text-align: center; }
+.slide[data-layout="two-column"] .slide-body {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; width: 100%; }
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px; }
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px; }
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center; }
+
+/* typography */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 28px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 44px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 88px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact { font-size: 40px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center; }
+.sub-impact::before { content: '|'; color: var(--accent); }
+.accent-text { color: var(--accent); }
+.white-text  { color: #ffffff; }
+.gray-text   { color: #cccccc; }
+
+/* bullets */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.bullet-list li { display: flex; align-items: flex-start; gap: 14px;
+  font-size: 26px; line-height: 1.6; color: var(--subtext); }
+.bullet-list li::before { content: '▸'; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+/* cards */
+.card { background: var(--surface); border-radius: 12px; padding: 24px 28px; border: 1px solid var(--surface2); }
+.card-title { font-size: 20px; font-weight: 600; color: var(--accent); margin-bottom: 10px; word-break: keep-all; }
+.card-body  { font-size: 20px; color: var(--subtext); line-height: 1.6; word-break: keep-all; overflow-wrap: break-word; }
+
+/* highlight box */
+.highlight-box { background: rgba(255,85,0,0.07); border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px; padding: 24px 32px; }
+
+/* pill box */
+.pill-box { display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent); border-radius: 50px; padding: 14px 32px;
+  font-size: 26px; font-weight: 700; color: #ffffff; }
+
+/* tag */
+.tag { display: inline-block; padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent); font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent); }
+
+/* accent line */
+.accent-line { width: 60px; height: 4px; background: var(--accent); border-radius: 2px; margin: 8px 0; }
+
+/* indexed items */
+.indexed-item { display: grid; grid-template-columns: 80px 1fr; column-gap: 20px; align-items: baseline; }
+.indexed-num { font-size: 28px; font-weight: 800; color: var(--accent); text-align: right; flex-shrink: 0; }
+.indexed-content { font-size: 28px; color: var(--text); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+
+/* flow arrow */
+.flow-row { display: flex; align-items: center; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.flow-item { background: var(--surface); border: 1px solid var(--surface2); border-radius: 10px;
+  padding: 14px 24px; font-size: 22px; font-weight: 600; color: var(--subtext); }
+.flow-arrow { font-size: 28px; color: var(--accent); font-weight: 700; }
+
+/* step animations */
+[data-step] { opacity: 0; transform: translateY(14px); transition: opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible { animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition: none; }
+[data-step][data-anim="fast"].visible { transition: opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+@keyframes _fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+/* progress / counter hidden */
+#progress-bar, #slide-counter { display: none; }
+
+/* speaker notes */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block; position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88); color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7; border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px); max-height: 26vh; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper">
+<div id="deck">
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 1 — 타이틀
+──────────────────────────────────────────────────────── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 4 · 4-4</p>
+    <p style="font-size:76px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">서브에이전트<br>실습 심화</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">나만의 병렬 작업 설계하기</p>
+  </div>
+  <div class="speaker-notes">안녕하세요. 4-4강입니다. 이번 강의에서는 서브에이전트 실습을 심화합니다. 나만의 병렬 작업을 직접 설계하고 실행해 봅니다.</div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 2 — 후킹 오프닝
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+    <p class="context-label" data-step="1">지난 강의에서는</p>
+    <p style="font-size:28px;color:var(--subtext);word-break:keep-all;" data-step="1">발표자료 3종 동시 제작 ✓</p>
+    <p class="impact-text" data-step="2" data-anim="pop">한 발 더</p>
+    <div data-step="3">
+      <div class="pill-box">🛠️ 나만의 병렬 작업 직접 설계</div>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    지난 강의에서 서브에이전트로 발표자료 3종을 동시에 만드는 실습을 했습니다.
+    이번 강의에서는 한 발 더 나아갑니다.
+    강의에서 제공하는 예시를 따라하는 것에서 끝내지 않고, 본인의 실제 업무에 맞는 병렬 작업을 직접 설계하고 실행합니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 2 — 오늘 목표
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+    <span style="font-size:72px;" data-step="1">🎯</span>
+    <p class="context-label" data-step="1">오늘 강의가 끝나면</p>
+    <p style="font-size:48px;font-weight:800;color:#ffffff;word-break:keep-all;" data-step="2">
+      내 업무에 맞는<br><span style="color:var(--accent);">실습 결과물 1개</span> 완성
+    </p>
+  </div>
+  <div class="speaker-notes">
+    오늘 강의가 끝나면 본인 업무에 맞는 서브에이전트 실습 결과물 1개가 완성됩니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 3 — SECTION: 병렬 처리가 유리한 업무 유형
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <p style="font-size:22px;color:var(--accent);font-weight:600;letter-spacing:0.1em;">CHAPTER 4-4</p>
+    <p style="font-size:52px;font-weight:700;color:#ffffff;word-break:keep-all;">병렬 처리가 유리한 업무 유형</p>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 4 — 판단 기준
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">병렬 처리, 언제 쓰나</p>
+    <p style="font-size:36px;font-weight:700;color:#ffffff;word-break:keep-all;line-height:1.4;" data-step="2">
+      "이 작업들이 서로를<br><span style="color:var(--accent);">기다릴 필요가 있는가?</span>"
+    </p>
+    <div data-step="3">
+      <div class="pill-box">⚡ NO → 병렬 처리 가능</div>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    판단 기준은 하나입니다.
+    "이 작업들이 서로를 기다릴 필요가 있는가?"
+    기다릴 필요가 없다면 병렬 처리가 가능합니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 5 — 유형 1: 같은 작업, 여러 대상
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">🔄</span>
+      <p style="font-size:22px;color:var(--accent);font-weight:700;letter-spacing:0.05em;">유형 1</p>
+      <p class="heading">같은 작업, 여러 대상에 반복</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">대상만 다르고 작업 내용은 동일한 패턴</p>
+    <ul class="bullet-list" style="text-align:left;" data-step="2">
+      <li>부서별 보고서 <span style="color:var(--accent);font-weight:700;">5개</span> 각각 요약</li>
+      <li>고객사 <span style="color:var(--accent);font-weight:700;">10곳</span> 맞춤형 제안서</li>
+      <li>제품 <span style="color:var(--accent);font-weight:700;">5종</span> 설명문 작성</li>
+    </ul>
+    <div class="highlight-box" data-step="3" style="width:100%;text-align:left;">
+      <p style="font-size:22px;color:#ffffff;font-weight:600;word-break:keep-all;">
+        ▸ 대상만 교체하면 반복 적용 가능
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    유형 1 — 같은 작업을 여러 대상에게 반복 적용하는 경우.
+    부서별 보고서 5개, 고객사 10곳 제안서, 제품 5종 설명문.
+    대상만 다르고 작업 내용은 동일한 패턴이에요.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 6 — 유형 2: 같은 내용, 여러 형태
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">🎨</span>
+      <p style="font-size:22px;color:var(--accent);font-weight:700;letter-spacing:0.05em;">유형 2</p>
+      <p class="heading">같은 내용, 여러 형태로</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">동일한 내용 → 목적에 맞게 변형</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:center;">
+        <p class="card-title">임원 보고용</p>
+        <p class="card-body" style="font-size:18px;">간결·숫자 중심</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <p class="card-title">팀 공유용</p>
+        <p class="card-body" style="font-size:18px;">과정·맥락 포함</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <p class="card-title">고객 제안용</p>
+        <p class="card-body" style="font-size:18px;">혜택·설득 중심</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="width:100%;">
+      <p style="font-size:20px;color:var(--accent);font-weight:600;word-break:keep-all;text-align:center;">
+        지난 강의 PPT 디자인 A/B/C 실습이 바로 이 유형
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    유형 2 — 같은 결과물을 여러 형태로 만들어야 하는 경우.
+    동일한 내용을 임원 보고용, 팀 공유용, 고객 제안용으로 각각 다른 형식으로 만들 때.
+    지난 강의의 PPT 디자인 A/B/C 실습이 바로 이 유형이었어요.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 7 — 유형 3: 독립적 작업 동시에
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">⚡</span>
+      <p style="font-size:22px;color:var(--accent);font-weight:700;letter-spacing:0.05em;">유형 3</p>
+      <p class="heading">서로 독립적인 작업 동시에</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">완전히 무관한 작업 여러 개를 한꺼번에</p>
+    <ul class="bullet-list" style="text-align:left;" data-step="2">
+      <li>월간 보고서 초안 작성</li>
+      <li>경쟁사 분석</li>
+      <li>다음 달 캠페인 기획안</li>
+    </ul>
+    <div class="highlight-box" data-step="3" style="width:100%;text-align:left;">
+      <p style="font-size:22px;color:#ffffff;font-weight:600;word-break:keep-all;">
+        ▸ 연관 없어도 동시에 처리 가능
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    유형 3 — 서로 연관 없는 독립적인 작업을 한 번에 처리해야 하는 경우.
+    월간 보고서 초안 작성, 경쟁사 분석, 다음 달 캠페인 기획안을 동시에 진행해야 할 때처럼
+    완전히 독립적인 작업 여러 개를 한꺼번에 처리할 때 사용합니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 8 — 병렬 처리가 어려운 경우
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="context-label" data-step="1">반대로, 병렬 처리가 어려운 경우</p>
+    <p style="font-size:28px;color:var(--subtext);word-break:keep-all;" data-step="1">앞 작업의 결과가 다음 작업의 입력이 될 때</p>
+    <div class="flow-row" data-step="2">
+      <div class="flow-item">데이터 정제</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-item">차트 생성</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-item">보고서 작성</div>
+    </div>
+    <div data-step="3">
+      <p style="font-size:26px;font-weight:700;color:var(--accent);word-break:keep-all;">
+        순서가 있어야 하면 병렬 불가
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    반대로 병렬 처리가 어려운 경우도 있습니다.
+    앞 작업의 결과가 다음 작업의 입력이 되는 경우예요.
+    데이터를 정제한 뒤 그 결과로 차트를 만들고, 차트를 바탕으로 보고서를 쓰는 흐름은
+    순서가 있어야 하기 때문에 병렬로 실행할 수 없습니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 9 — SECTION: 설계 단계
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <p style="font-size:22px;color:var(--accent);font-weight:600;letter-spacing:0.1em;">STEP 2</p>
+    <p style="font-size:52px;font-weight:700;color:#ffffff;word-break:keep-all;">내 업무에 적용하기 전 설계 단계</p>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 10 — 설계 전 3가지 질문
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">📋</span>
+      <p class="heading">실행 전, 먼저 설계</p>
+      <p class="caption" style="color:var(--muted);">잘 설계된 프롬프트 하나가 여러 번의 수정을 줄여줍니다</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;width:100%;">
+      <div class="highlight-box" data-step="1" style="display:flex;align-items:flex-start;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">①</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;line-height:1.5;">
+          <strong>반복하는 작업</strong>이 무엇인가?<br>
+          <span style="font-size:18px;color:var(--muted);">매주·매월 반복하며 시간이 걸리는 것</span>
+        </p>
+      </div>
+      <div class="highlight-box" data-step="2" style="display:flex;align-items:flex-start;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">②</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;line-height:1.5;">
+          그 안에서 <strong>동시에 할 수 있는 부분</strong>이 있는가?<br>
+          <span style="font-size:18px;color:var(--muted);">서로 독립적인 단계를 찾는다</span>
+        </p>
+      </div>
+      <div class="highlight-box" data-step="3" style="display:flex;align-items:flex-start;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">③</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;line-height:1.5;">
+          결과물이 <strong>몇 개, 어떤 형태</strong>인가?<br>
+          <span style="font-size:18px;color:var(--muted);">파일명과 개수를 미리 정해두면 프롬프트가 쉬워진다</span>
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    바로 실행하기 전에 잠깐 멈추고 설계를 먼저 해봅니다.
+    첫째, 반복하는 작업이 무엇인가?
+    둘째, 그 작업 안에서 동시에 할 수 있는 부분이 있는가?
+    셋째, 결과물이 몇 개, 어떤 형태인가?
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 11 — SECTION: 직군별 실습 가이드
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <p style="font-size:22px;color:var(--accent);font-weight:600;letter-spacing:0.1em;">STEP 3</p>
+    <p style="font-size:52px;font-weight:700;color:#ffffff;word-break:keep-all;">직군별 실습 가이드</p>
+    <p style="font-size:24px;color:var(--subtext);word-break:keep-all;">가장 가까운 것을 골라 본인 상황에 맞게 수정해 실행하세요</p>
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 12 — 예시 1: 마케터
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">📱</span>
+      <p style="font-size:20px;color:var(--accent);font-weight:700;">예시 1 — 마케터·콘텐츠 담당자</p>
+      <p class="heading">SNS 채널별 콘텐츠 동시 생성</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">동일한 신제품 소식 → 채널마다 다른 톤·형식</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">Instagram</p>
+        <p class="card-body" style="font-size:17px;">감성·비주얼<br>이모지·해시태그<br>200자</p>
+      </div>
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">LinkedIn</p>
+        <p class="card-body" style="font-size:17px;">전문·비즈니스<br>생산성 중심<br>300자</p>
+      </div>
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">이메일 뉴스레터</p>
+        <p class="card-body" style="font-size:17px;">기존 고객 대상<br>혜택 중심<br>500자</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="width:100%;text-align:center;">
+      <p style="font-size:20px;color:var(--accent);font-weight:700;word-break:keep-all;">
+        3가지를 동시에 병렬로 생성
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    예시 1 — 마케터, 콘텐츠 담당자.
+    SNS 채널별로 동일한 내용을 각각 다른 톤과 형식으로 만들어야 하는 상황입니다.
+    인스타그램용, 링크드인용, 이메일 뉴스레터용 3가지를 동시에 병렬로 생성합니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 13 — 예시 2: 영업 담당자
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">🤝</span>
+      <p style="font-size:20px;color:var(--accent);font-weight:700;">예시 2 — 영업 담당자·기획자</p>
+      <p class="heading">고객사별 맞춤 제안서 동시 생성</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">공통 제안 내용 + 각사 특성 반영</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">가나다제조</p>
+        <p class="card-body" style="font-size:17px;">제조업·200명<br>사옥 이전<br>신규 공간 구성</p>
+      </div>
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">라마바컨설팅</p>
+        <p class="card-body" style="font-size:17px;">컨설팅·50명<br>하이브리드 근무<br>1인 공간 개선</p>
+      </div>
+      <div class="card" style="text-align:center;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title">사아자스타트업</p>
+        <p class="card-body" style="font-size:17px;">IT·30명<br>초기 비용 최소화<br>단계별 도입</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="width:100%;text-align:center;">
+      <p style="font-size:20px;color:var(--accent);font-weight:700;word-break:keep-all;">
+        각사 특성을 반영해서 3가지를 동시에 병렬로 생성
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    예시 2 — 영업 담당자, 기획자.
+    고객사별로 맞춤형 제안서 초안을 각각 만들어야 하는 상황입니다.
+    공통 제안 내용을 기반으로 각 고객사의 특수 상황에 맞는 제안서를 동시에 만듭니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 14 — 예시 3: 팀장·관리자
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">👥</span>
+      <p style="font-size:20px;color:var(--accent);font-weight:700;">예시 3 — 팀장·관리자</p>
+      <p class="heading">팀원별 피드백 메모 동시 작성</p>
+    </div>
+    <p class="body-text" data-step="1" style="color:var(--muted);">각자의 주간 업무 내용 → 개인별 피드백</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:left;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title" style="font-size:18px;">공통 작성 형식</p>
+        <p class="card-body" style="font-size:17px;line-height:1.8;">
+          ① 이번 주 성과 요약 2문장<br>
+          ② 잘한 점 1가지 (구체적으로)<br>
+          ③ 개선할 점 / 다음 주 과제<br>
+          ④ 팀장 메모 (비공식·간결)
+        </p>
+      </div>
+      <div class="card" style="text-align:left;border-color:rgba(255,85,0,0.3);">
+        <p class="card-title" style="font-size:18px;">팀원 3명 동시 처리</p>
+        <p class="card-body" style="font-size:17px;line-height:1.8;">
+          feedback-a.txt → 정하윤 대리<br>
+          feedback-b.txt → 박민재 사원<br>
+          feedback-c.txt → 한지수 사원
+        </p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="width:100%;text-align:center;">
+      <p style="font-size:20px;color:var(--accent);font-weight:700;word-break:keep-all;">
+        3명을 동시에 병렬로 생성
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    예시 3 — 팀장, 관리자.
+    팀원 3명의 주간 업무 내용을 각각 정리하고 개인별 피드백 메모를 동시에 작성합니다.
+    공통 형식은 같지만 각 팀원의 내용이 다르기 때문에 병렬 처리에 적합합니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 15 — 직접 설계 프롬프트 구조
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">🛠️</span>
+      <p class="heading">직접 설계 — 프롬프트 구조</p>
+    </div>
+    <div style="background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:24px 28px;width:100%;text-align:left;" data-step="1">
+      <p style="font-size:18px;color:var(--accent);font-weight:700;margin-bottom:12px;">기본 구조</p>
+      <p style="font-size:19px;color:#cccccc;line-height:1.9;word-break:keep-all;">
+        [<span style="color:var(--accent);">반복 작업</span>]을 <span style="color:#ffffff;font-weight:700;">N가지로 동시에</span> 만들어줘<br>
+        <br>
+        공통 내용: [모든 결과물에 들어갈 내용]<br>
+        <br>
+        항목 A (<span style="color:var(--accent);">파일명-a.txt</span>): [특수 조건]<br>
+        항목 B (<span style="color:var(--accent);">파일명-b.txt</span>): [특수 조건]<br>
+        항목 C (<span style="color:var(--accent);">파일명-c.txt</span>): [특수 조건]<br>
+        <br>
+        <span style="color:#ffffff;font-weight:700;">N가지를 동시에 병렬로 생성해줘</span>
+      </p>
+    </div>
+    <p class="body-text" data-step="2" style="color:var(--muted);font-size:22px;word-break:keep-all;">
+      완벽하게 쓰려 하지 말 것
+    </p>
+    <div data-step="3">
+      <div class="pill-box">🚀 일단 실행 → 보면서 다듬기</div>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    처음에는 완벽하게 작성하려 하지 마세요.
+    일단 실행해보고, 결과물을 보면서 프롬프트를 다듬어 나가는 것이 훨씬 빠릅니다.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 16 — 결과물 검증 3가지
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">✅</span>
+      <p class="heading">결과물 검증 3가지</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div class="highlight-box" data-step="1" style="display:flex;align-items:center;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">①</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;">
+          공통 내용이 A·B·C <span style="color:var(--accent);font-weight:700;">모두에 반영</span>됐는가?
+        </p>
+      </div>
+      <div class="highlight-box" data-step="2" style="display:flex;align-items:center;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">②</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;">
+          각 항목의 <span style="color:var(--accent);font-weight:700;">특수 조건</span>이 제대로 반영됐는가?
+        </p>
+      </div>
+      <div class="highlight-box" data-step="3" style="display:flex;align-items:center;gap:16px;text-align:left;">
+        <span style="font-size:28px;font-weight:800;color:var(--accent);flex-shrink:0;">③</span>
+        <p style="font-size:22px;color:#ffffff;word-break:keep-all;">
+          품질이 <span style="color:var(--accent);font-weight:700;">순차 실행과 차이</span>가 있는가?
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    병렬 실행이 완료되면 결과물을 검증해봅니다.
+    첫째, 공통 내용이 모든 결과물에 반영됐는가?
+    둘째, 각 항목의 특수 조건이 제대로 반영됐는가?
+    셋째, 결과물의 품질이 순차 실행과 차이가 있는가?
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 17 — 항목별 수정 요청
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">수정이 필요할 때</p>
+    <p style="font-size:42px;font-weight:800;color:#ffffff;word-break:keep-all;line-height:1.3;" data-step="2">
+      전체 재생성 <span style="color:var(--muted);">×</span><br>
+      <span style="color:var(--accent);">필요한 항목만</span> 골라서
+    </p>
+    <div data-step="3" style="background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 28px;max-width:560px;">
+      <p style="font-size:18px;color:var(--subtext);line-height:1.8;text-align:left;word-break:keep-all;">
+        "feedback-b.txt에서<br>
+        '개선할 점' 부분을 더 구체적으로 다시 작성해줘<br>
+        IT팀 협업 지연 원인과 해결 방향 포함해줘"
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    검증 과정에서 수정이 필요한 부분이 발견되면 해당 항목만 골라서 수정 요청합니다.
+    전체를 다시 만들 필요 없이 수정이 필요한 항목만 골라서 처리할 수 있어요.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 18 — 개선 방향 정리
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="2">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">📝</span>
+      <p class="heading">개선 방향 정리</p>
+      <p class="caption" style="color:var(--muted);">improvement-notes.txt 저장</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;" data-step="1">
+      <div style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:var(--surface);border-radius:10px;border:1px solid var(--surface2);">
+        <span style="color:var(--accent);font-size:20px;flex-shrink:0;">▸</span>
+        <p style="font-size:20px;color:var(--subtext);word-break:keep-all;">이 작업을 Skill로 만들면 좋을 것 같은 이유</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:var(--surface);border-radius:10px;border:1px solid var(--surface2);">
+        <span style="color:var(--accent);font-size:20px;flex-shrink:0;">▸</span>
+        <p style="font-size:20px;color:var(--subtext);word-break:keep-all;">프롬프트에서 더 명확하게 써야 할 부분</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:var(--surface);border-radius:10px;border:1px solid var(--surface2);">
+        <span style="color:var(--accent);font-size:20px;flex-shrink:0;">▸</span>
+        <p style="font-size:20px;color:var(--subtext);word-break:keep-all;">다음번에 이 작업을 반복할 때 개선할 점</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="2" style="width:100%;text-align:center;">
+      <p style="font-size:20px;color:var(--accent);font-weight:700;word-break:keep-all;">
+        챕터 3 Skill과 연결 →&nbsp;
+        <span style="color:#ffffff;">/skill-name</span> 한 줄로 재실행
+      </p>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    실습이 완료됐으면 마지막으로 개선 방향을 정리합니다.
+    이 메모는 챕터 3에서 배운 Skill과 연결됩니다.
+    반복해서 쓸 것 같은 병렬 작업이 있다면 SKILL.md로 만들어두면 다음번엔 /skill-name 한 줄로 실행할 수 있어요.
+  </div>
+</section>
+
+<!-- ────────────────────────────────────────────────────────
+     SLIDE 19 — 오늘 배운 것 정리 (auto-reveal)
+──────────────────────────────────────────────────────── -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">🎓</span>
+      <p class="context-label">오늘 배운 것</p>
+      <p class="heading">챕터 4-4 정리</p>
+    </div>
+    <div class="indexed-item" style="width:100%;">
+      <span class="indexed-num">①</span>
+      <span class="indexed-content">병렬 처리가 유리한 업무 유형 3가지 이해</span>
+    </div>
+    <div class="indexed-item" style="width:100%;">
+      <span class="indexed-num">②</span>
+      <span class="indexed-content">직군별 예시 참고해서 프롬프트 설계·실행</span>
+    </div>
+    <div class="indexed-item" style="width:100%;">
+      <span class="indexed-num">③</span>
+      <span class="indexed-content">결과물 검증 + 필요한 항목만 골라 수정</span>
+    </div>
+    <div class="indexed-item" style="width:100%;">
+      <span class="indexed-num">④</span>
+      <span class="indexed-content">개선 방향 정리 → Skill 연결 준비</span>
+    </div>
+  </div>
+  <div class="speaker-notes">
+    오늘 학습한 내용을 정리해 드릴게요.
+    병렬 처리가 유리한 업무 유형 3가지를 이해했습니다.
+    직군별 예시를 참고해서 서브에이전트 프롬프트를 설계하고 실행했어요.
+    결과물을 검증하고 수정이 필요한 항목만 골라서 처리하는 방법을 익혔습니다.
+    마지막으로 개선 방향을 정리해서 다음번 활용을 준비했습니다.
+    챕터 4를 모두 완료했습니다. 수고 많으셨어요.
+    다음 챕터에서는 MCP로 외부 도구를 연동하고, 나만의 AI 회사를 만드는 방법을 학습합니다.
+  </div>
+</section>
+
+</div><!-- #deck -->
+</div><!-- #deck-wrapper -->
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const was = el.classList.contains('visible');
+    const will = +el.dataset.step <= n;
+    el.classList.toggle('visible', will);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  if (!REDUCED.matches && EFFECT === 'fade') {
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy))
+    dx < 0 ? next() : prev();
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+</body>
+</html>

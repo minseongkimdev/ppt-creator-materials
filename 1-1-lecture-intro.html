@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1-1강. 강의 소개</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 320px; gap: 28px;
+  text-align: center; align-items: start; justify-items: center;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="narrative-split"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="narrative-split"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="person"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow      { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title        { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle     { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading      { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text    { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption      { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.quote-text   { font-size: 36px; line-height: 1.55; word-break: keep-all; overflow-wrap: break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+.quote-cite   { font-size: 22px; color: var(--muted); margin-top: 24px; }
+.impact-text  { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; overflow-wrap: break-word; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+
+/* ── 가로 아이콘 행 ── */
+.icon-row {
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 48px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 18px; color: #cccccc; font-weight: 500;
+}
+
+/* ── 딤 처리 ── */
+.dimmed { opacity: 0.3; }
+
+/* ── 진행 바 ── */
+.progress-bar-wrap {
+  width: 100%; height: 20px; background: #1e1e1e; border-radius: 10px; overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%; background: var(--accent); border-radius: 10px;
+  animation: _barGrow 1s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+@keyframes _barGrow {
+  from { width: 0; }
+}
+.slide:not(.active) .progress-bar-fill {
+  animation: none;
+  width: 0 !important;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 숨김 ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+.neon-border  { border: 2px solid var(--accent); }
+
+/* ── indexed-item ── */
+.indexed-item {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  column-gap: 20px;
+  align-items: baseline;
+}
+.indexed-num {
+  font-size: 32px; font-weight: 800; color: var(--accent);
+  text-align: right; flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 30px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+  text-align: left;
+}
+
+/* ── 엔딩 슬라이드 ── */
+.ending-card, .ending-final { opacity: 0; }
+.slide.active .ending-card { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay: 0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay: 0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay: 0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay: 1.25s; }
+.slide.active .ending-final { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 1 — 타이틀
+         ══════════════════════════════════════════════ -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;z-index:1;">
+        <p class="eyebrow">Chapter 1 · 1강</p>
+        <h1 class="title" style="font-size:80px;font-weight:800;line-height:1.1;">강의 소개</h1>
+        <div class="accent-line" style="margin:4px auto;"></div>
+        <p class="subtitle" style="color:var(--muted);font-size:22px;">Claude Code로 업무 자동화 파이프라인 만들기</p>
+      </div>
+      <div class="speaker-notes">안녕하세요, 반갑습니다! 본 강의 소개를 시작하겠습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 2 — 오프닝 후킹
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">이 강의를 수료하면</p>
+        <p class="impact-text" data-step="2" data-anim="pop">코드 없이</p>
+        <div class="pill-box" data-step="3">
+          <span style="font-size:28px;">🤖</span>
+          AI 직원 3명이 일합니다
+        </div>
+      </div>
+      <div class="speaker-notes">
+        본 강의에서 어떤 내용을 설명해드릴지 간단하게 설명드릴게요.
+        [step 1] 이 강의를 수료하면
+        [step 2] "코드 없이"
+        [step 3] AI 직원 3명이 데이터 분석부터 보고서 출력까지 자동으로 처리하는 업무 자동화 파이프라인을 완성하실 수 있습니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 2 — 강사 소개
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="person" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <span style="font-size:80px;" data-step="1" data-anim="drop">👨‍💻</span>
+        <h2 class="heading" data-step="1" style="color:var(--accent);">김민성</h2>
+        <div data-step="2" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <span class="tag">5년차 개발자 출신</span>
+          <span class="tag">AI 교육 크리에이터</span>
+        </div>
+        <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="body-text">📺 캐슬AI 유튜브 채널</p>
+          <p style="font-size:22px;color:var(--accent);font-weight:600;word-break:keep-all;">개발자 아닌 분들도 AI 자유자재로!</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 저는 5년차 개발자 출신으로, 지금은 AI 개발 교육 콘텐츠를 만들고 있는 김민성입니다.
+        [step 2] 현재 유튜브에서 캐슬AI 채널을 운영하면서 AI 교육 크리에이터로 활동하고 있습니다.
+        [step 3] 개발자가 아닌 분들도 AI를 자유자재로 쓸 수 있게 돕는 게 제 목표예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 3 — 이 강의는?
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">이 강의를 수료하면</p>
+        <p class="impact-text" data-step="2" data-anim="pop">AI 직원 3명</p>
+        <div data-step="3" style="display:flex;gap:28px;justify-content:center;align-items:center;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span style="font-size:40px;">📊</span>
+            <p class="caption" style="color:#ccc;">데이터 분석</p>
+          </div>
+          <p style="font-size:32px;color:var(--accent);font-weight:700;">→</p>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span style="font-size:40px;">🎨</span>
+            <p class="caption" style="color:#ccc;">디자인</p>
+          </div>
+          <p style="font-size:32px;color:var(--accent);font-weight:700;">→</p>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span style="font-size:40px;">📄</span>
+            <p class="caption" style="color:#ccc;">보고서 출력</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;padding:20px 40px;">
+          <p style="font-size:26px;font-weight:700;color:#fff;">업무 자동화 파이프라인 <span style="color:var(--accent);">완성</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 본 강의를 수료하시면
+        [step 2] AI 직원 3명이
+        [step 3] 데이터 담당, 디자인 담당, 보고서 담당으로 각자 역할을 맡아
+        [step 4] 명령 한 번으로 자동으로 처리하는 업무 자동화 파이프라인을 완성하실 수 있습니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 4 — Claude Code란?
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 40%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;z-index:1;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <!-- 터미널 목업 -->
+          <div style="background:#0e0e0e;border:1px solid #2a2a2a;border-radius:10px;padding:14px 28px;width:420px;">
+            <div style="display:flex;gap:7px;margin-bottom:12px;">
+              <span style="width:11px;height:11px;background:#ff5f57;border-radius:50%;display:inline-block;"></span>
+              <span style="width:11px;height:11px;background:#febc2e;border-radius:50%;display:inline-block;"></span>
+              <span style="width:11px;height:11px;background:#28c840;border-radius:50%;display:inline-block;"></span>
+            </div>
+            <p style="font-family:monospace;font-size:17px;color:var(--accent);">$ claude</p>
+            <p style="font-family:monospace;font-size:13px;color:#555;margin-top:4px;">✓ Claude Code ready</p>
+          </div>
+          <p class="heading" style="font-size:38px;">Claude Code</p>
+        </div>
+        <p class="body-text" data-step="2">개발자들 사이 <span style="color:var(--accent);font-weight:700;">큰 주목</span></p>
+        <p class="body-text" data-step="3" style="color:#888;">막상 설명은 너무 어렵다?<br><span style="font-size:18px;color:#555;">영어 많고, 개발 용어 많고...</span></p>
+        <div class="highlight-box" data-step="4" data-anim="fast" style="text-align:center;padding:18px 36px;">
+          <p style="font-size:24px;font-weight:700;color:#fff;">개발 경험 없어도 <span style="color:var(--accent);">처음부터 차근차근</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 요즘 Claude Code라는 도구가
+        [step 2] 개발자들 사이에서 큰 주목을 받고 있는데요,
+        [step 3] 막상 찾아보면 설명이 너무 어렵게 되어 있어요. 영어도 많고, 개발 전문 용어도 많고.
+        [step 4] 그래서 본 강의에서는 개발 경험이 전혀 없는 분도 처음부터 차근차근 따라오실 수 있도록 구성했습니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 5 — 전체 커리큘럼 (섹션 구분)
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;">
+        <p class="eyebrow">Curriculum</p>
+        <h2 class="title">전체 커리큘럼</h2>
+        <p style="font-size:32px;color:var(--accent);font-weight:700;">총 5개 챕터</p>
+      </div>
+      <div class="speaker-notes">본 강의는 총 5개의 챕터로 구성되어 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 6 — 챕터 1
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">🚀</span>
+        <p class="eyebrow">챕터 1</p>
+        <h2 class="heading">Claude Code 시작하기</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+        <div class="highlight-box" data-step="2" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">AI / LLM / 에이전트 개념 <span style="color:var(--accent);">쉽게</span></p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">Claude Code <span style="color:var(--accent);">직접 설치</span></p>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">첫 번째 결과물 <span style="color:var(--accent);">바로 실습</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 챕터 1 — Claude Code 시작하기
+        [step 2] AI, LLM, 에이전트의 개념을 개발 지식 없이도 이해할 수 있도록 쉽게 설명드립니다.
+        [step 3] 이후 Claude Code를 직접 설치하고,
+        [step 4] 설치하자마자 바로 결과물을 만들어보는 실습으로 학습 동기를 높여드릴 거예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 7 — 챕터 2
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">📝</span>
+        <p class="eyebrow">챕터 2</p>
+        <h2 class="heading">프롬프트 전략</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+        <div class="highlight-box" data-step="2" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">좋은 <span style="color:var(--accent);">프롬프트</span> 작성법</p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">ChatGPT <span style="color:var(--muted);">vs</span> <span style="color:var(--accent);">Claude Code</span></p>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;"><span style="color:var(--accent);">CLAUDE.md</span> — 나만의 작업 규칙</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 챕터 2 — 프롬프트 전략과 실무 활용 기초
+        [step 2] 좋은 프롬프트를 작성하는 방법과 실무 문서를 자동으로 정리·요약하는 방법을 학습합니다.
+        [step 3] ChatGPT와 Claude Code의 차이점, 상황별 활용 전략도 함께 정리해 드립니다.
+        [step 4] CLAUDE.md 파일을 작성하여 나만의 작업 규칙을 설정하는 방법도 배웁니다. 이를 활용하면 매번 같은 내용을 반복해서 입력할 필요가 없어집니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 8 — 챕터 3
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">📊</span>
+        <p class="eyebrow">챕터 3</p>
+        <h2 class="heading">데이터 분석 + 시각화</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+        <div class="highlight-box" data-step="2" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">"막대 차트로 보여줘" <span style="color:var(--accent);">한 마디로</span> 차트 생성</p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">반복 작업 → <span style="color:var(--accent);">Skill</span>로 저장</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 챕터 3 — 데이터 분석 + 시각화
+        [step 2] 엑셀이나 CSV 파일을 Claude Code에 제공하면 분석부터 차트 생성까지 자동으로 처리됩니다. 코드를 전혀 몰라도 "막대 차트로 보여줘"라는 한 마디로 차트가 생성되는 경험을 하실 수 있어요.
+        [step 3] 더 나아가 이러한 반복 작업을 Skill로 저장해 다음번엔 한 번에 실행하는 방법까지 익힙니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 9 — 챕터 4
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">🤖</span>
+        <p class="eyebrow">챕터 4</p>
+        <h2 class="heading">서브에이전트</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+        <div class="highlight-box" data-step="2" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">여러 AI가 <span style="color:var(--accent);">팀처럼 동시 작업</span></p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">A안 · B안 · C안 <span style="color:var(--accent);">동시에</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 챕터 4 — 서브에이전트, AI에게 팀으로 일 시키기
+        [step 2] 혼자 일하는 AI를 넘어, 여러 AI가 팀처럼 동시에 작업하도록 구성하는 챕터입니다.
+        [step 3] "발표자료 디자인 A안, B안, C안을 동시에 만들어줘"처럼 여러 결과물을 병렬로 생성할 수 있어요. 순서대로 하나씩 작업했을 때와 비교해서 속도 차이를 직접 체감해 보실 수 있습니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 10 — 챕터 5
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">🔗</span>
+        <p class="eyebrow">챕터 5</p>
+        <h2 class="heading">MCP + 하네스 엔지니어링</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:560px;">
+        <div class="highlight-box" data-step="2" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:#ccc;">Notion 등 <span style="color:var(--accent);">외부 도구 연동</span></p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;padding:16px 24px;">
+          <p style="font-size:22px;color:var(--accent);font-weight:700;">나만의 AI 회사</p>
+          <p style="font-size:17px;color:#888;margin-top:6px;">데이터 · 디자인 · 보고서 직원 3명</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 마지막 챕터 5 — MCP + 하네스 엔지니어링
+        [step 2] Notion 같은 외부 도구를 Claude Code와 연동하는 실습도 진행합니다.
+        [step 3] 나만의 AI 회사를 만드는 건데요, 사장은 수강생 본인, 직원 3명은 AI입니다. 데이터 담당, 디자인 담당, 보고서 담당 직원을 구성하고 명령 한 번으로 셋이 순서대로 작동하는 자동화 파이프라인을 완성합니다. 실제로 돌아가는 걸 보시면 정말 놀라실 거예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 11 — 이렇게 들으세요
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;" data-step="1">
+        <span style="font-size:56px;">📋</span>
+        <h2 class="heading">이 강의 <span style="color:var(--accent);">이렇게</span> 들으세요</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%;max-width:560px;">
+        <div style="display:flex;align-items:center;gap:20px;" data-step="2">
+          <span style="font-size:36px;font-weight:800;color:var(--accent);min-width:36px;text-align:center;">1</span>
+          <p style="font-size:24px;color:#ccc;word-break:keep-all;">숙제는 반드시 <span style="color:var(--accent);">제출</span></p>
+        </div>
+        <div style="height:1px;background:#1c1c1c;" data-step="2"></div>
+        <div style="display:flex;align-items:center;gap:20px;" data-step="3">
+          <span style="font-size:36px;font-weight:800;color:var(--accent);min-width:36px;text-align:center;">2</span>
+          <p style="font-size:24px;color:#ccc;word-break:keep-all;">실습은 꼭 <span style="color:var(--accent);">직접</span> 해보기</p>
+        </div>
+        <div style="height:1px;background:#1c1c1c;" data-step="3"></div>
+        <div style="display:flex;align-items:center;gap:20px;" data-step="4">
+          <span style="font-size:36px;font-weight:800;color:var(--accent);min-width:36px;text-align:center;">3</span>
+          <p style="font-size:24px;color:#ccc;word-break:keep-all;">본인 <span style="color:var(--accent);">업무에 바로 적용</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        [step 1] 마지막으로 학습 방법 딱 세 가지만 말씀드릴게요.
+        [step 2] 첫 번째, 숙제는 반드시 제출해 주세요. 각 챕터 마지막에 간단한 과제가 준비되어 있습니다. 부담 없는 수준이니, 꼭 한 번씩 직접 해보시면 학습 효과가 훨씬 높아집니다.
+        [step 3] 두 번째, 실습은 꼭 직접 해보세요. 강의를 시청하는 것만으로는 실력이 쌓이지 않습니다. 영상을 보면서 함께 따라 입력해 보는 것이 핵심입니다.
+        [step 4] 세 번째, 실습 예시를 그대로 따라하는 것에서 끝내지 마세요. 강의에서 배운 내용을 본인의 실제 업무에 바로 적용해 보는 것이 가장 빠른 학습 방법입니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════
+         SLIDE 12 — 다음 강의 예고
+         ══════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">다음 강의에서는</p>
+        <div data-step="2" style="display:flex;gap:20px;justify-content:center;flex-wrap:wrap;">
+          <div class="pill-box" style="font-size:22px;padding:12px 24px;gap:10px;">
+            <span style="font-size:24px;">🧠</span>AI
+          </div>
+          <div class="pill-box" style="font-size:22px;padding:12px 24px;gap:10px;">
+            <span style="font-size:24px;">💬</span>LLM
+          </div>
+          <div class="pill-box" style="font-size:22px;padding:12px 24px;gap:10px;">
+            <span style="font-size:24px;">⚡</span>에이전트
+          </div>
+        </div>
+        <p class="subtitle" data-step="3" style="color:#ccc;">코딩 몰라도 <span style="color:var(--accent);font-weight:700;">이해 가능하게</span> 쉽게</p>
+      </div>
+      <div class="speaker-notes">
+        자, 그럼 이제 본격적으로 시작해 볼게요.
+        [step 1] 다음 강의에서는
+        [step 2] AI가 뭔지, LLM이 뭔지, 에이전트가 뭔지
+        [step 3] 코딩 몰라도 이해할 수 있게 아주 쉽게 설명드릴 거예요. 그럼 바로 다음 강의에서 만나요!
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible  = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    } else if (EFFECT === 'zoom') {
+      const es = dir === 'forward' ? 'scale(1.07)' : 'scale(0.93)';
+      const xs = dir === 'forward' ? 'scale(0.93)' : 'scale(1.07)';
+      anims = [
+        nxt.animate([{ transform: es, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], t),
+        cur.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: xs, opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity   = '0';
+  cur.style.transform = '';
+  cur.style.zIndex    = '';
+  nxt.style.zIndex    = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step    = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m     = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

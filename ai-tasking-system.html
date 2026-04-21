@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI에게 일시키는 시스템</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:         #000000;
+  --surface:    #111111;
+  --surface2:   #1c1c1c;
+  --text:       #FFFFFF;       /* 최상위 화이트 */
+  --subtext:    #D8D8D8;       /* 서브 텍스트 — 밝은 라이트 그레이 */
+  --muted:      #ADADAD;       /* 최소 그레이 (하한선) */
+  --accent:     #FF5500;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* ── 레이아웃 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 20px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 120px; gap: 32px;
+}
+.slide[data-layout="narrative-split"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 28px;
+}
+.slide[data-layout="narrative-split"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px; align-items: start;
+}
+.slide[data-layout="person"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 28px;
+}
+
+/* ── 타이포그래피 ── */
+.context-label {
+  font-size: 32px; color: var(--muted);
+  text-align: center; letter-spacing: 0.04em; font-weight: 400;
+}
+.impact-text {
+  font-size: 96px; font-weight: 800;
+  color: var(--accent); line-height: 1.05; text-align: center;
+}
+.sub-impact {
+  font-size: 62px; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: 20px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+.heading   { font-size: 58px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 38px; line-height: 1.75; color: var(--subtext); }
+.accent-text { color: var(--accent); }
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 36px; font-weight: 700; color: var(--text);
+}
+/* pill-box 등장 애니메이션 */
+[data-step].visible .pill-box {
+  animation: _pillPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes _pillPop {
+  0%   { opacity:0; transform: scale(0.75); }
+  70%  { transform: scale(1.05); }
+  100% { opacity:1; transform: scale(1); }
+}
+
+/* ── 가로 아이콘 행 — stagger ── */
+.icon-row { display: flex; align-items: flex-end; justify-content: center; gap: 64px; }
+.icon-row .icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  font-size: 28px; color: var(--muted); font-weight: 500;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.34,1.2,0.64,1);
+}
+[data-step].visible .icon-row .icon-row-item             { opacity:1; transform:translateY(0); }
+[data-step].visible .icon-row .icon-row-item:nth-child(1){ transition-delay:  0ms; }
+[data-step].visible .icon-row .icon-row-item:nth-child(2){ transition-delay:160ms; }
+[data-step].visible .icon-row .icon-row-item:nth-child(3){ transition-delay:320ms; }
+[data-step].visible .icon-row .icon-row-item:nth-child(4){ transition-delay:480ms; }
+
+/* ── 리스트 — stagger ── */
+.stagger-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.stagger-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 38px; line-height: 1.6; color: var(--subtext);
+  opacity: 0;
+  transform: translateX(-16px);
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+.stagger-list li::before {
+  content: '▸'; color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+[data-step].visible .stagger-list li             { opacity:1; transform:translateX(0); }
+[data-step].visible .stagger-list li:nth-child(1){ transition-delay: 80ms; }
+[data-step].visible .stagger-list li:nth-child(2){ transition-delay:220ms; }
+[data-step].visible .stagger-list li:nth-child(3){ transition-delay:360ms; }
+[data-step].visible .stagger-list li:nth-child(4){ transition-delay:500ms; }
+
+/* ── 경고 뱃지 — stagger + pop ── */
+.warn-stagger { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; }
+.warn-badge {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 34px; font-weight: 600; color: var(--accent);
+  opacity: 0;
+  transform: scale(0.6) translateY(16px);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+[data-step].visible .warn-badge             { opacity:1; transform:scale(1) translateY(0); }
+[data-step].visible .warn-badge:nth-child(1){ transition-delay:  0ms; }
+[data-step].visible .warn-badge:nth-child(2){ transition-delay:180ms; }
+[data-step].visible .warn-badge:nth-child(3){ transition-delay:360ms; }
+
+/* ── 진행 바 — fill 애니메이션 ── */
+.progress-bar-wrap {
+  width: 100%; height: 16px;
+  background: #1e1e1e; border-radius: 8px; overflow: hidden;
+}
+.progress-bar-fill {
+  height: 100%; background: var(--accent); border-radius: 8px;
+  width: 0;
+  transition: width 0s; /* default: no animation */
+}
+[data-step].visible .progress-bar-fill {
+  width: var(--fill-w, 60%);
+  transition: width 1.6s cubic-bezier(0.22,1,0.36,1) 0.25s;
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px; padding: 24px 36px;
+}
+
+/* ── step 기본 애니메이션 (fadeUp) ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+/* pop: 임팩트 텍스트용 — 스케일 팝 */
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.45s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+/* fast: 경고·반전 reveal */
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+/* drop: 위에서 내려오기 */
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+/* left: 왼쪽에서 밀려오기 */
+[data-step][data-anim="left"].visible {
+  animation: _stepLeft 0.4s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+  transition: none;
+}
+
+@keyframes _stepPop {
+  0%   { opacity:0; transform: scale(0.78); }
+  70%  { transform: scale(1.04); }
+  100% { opacity:1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity:0; transform: translateY(-24px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+@keyframes _stepLeft {
+  from { opacity:0; transform: translateX(-28px); }
+  to   { opacity:1; transform: translateX(0); }
+}
+
+/* ── 카운트업 숫자 — 등장 시 pulse ── */
+[data-count-to] {
+  display: inline-block;
+}
+[data-step].visible [data-count-to],
+[data-step][data-anim="pop"].visible[data-count-to] {
+  animation: _countPulse 0.4s cubic-bezier(0.34,1.4,0.64,1) forwards;
+}
+@keyframes _countPulse {
+  0%   { transform: scale(0.7); opacity:0; }
+  60%  { transform: scale(1.08); }
+  100% { transform: scale(1);   opacity:1; }
+}
+
+/* ── sub-impact: 왼쪽 바 슬라이드인 ── */
+[data-step].visible .sub-impact {
+  animation: _subSlide 0.4s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+}
+@keyframes _subSlide {
+  from { opacity:0; transform: translateX(-20px); }
+  to   { opacity:1; transform: translateX(0); }
+}
+
+/* ── 슬라이드 전환 표시 ── */
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px; background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: #555; font-size: 13px;
+  z-index: 9999; font-family: monospace; user-select: none;
+}
+
+/* ── 비교 바 차트 (레퍼런스 스타일) ── */
+.compare-chart { display:flex; flex-direction:column; gap:28px; width:100%; max-width:880px; }
+.compare-row   { display:flex; align-items:center; gap:28px; }
+.compare-lbl   { font-size:48px; font-weight:700; min-width:110px; text-align:right; color:var(--subtext); flex-shrink:0; }
+.compare-track { flex:1; height:80px; background:#181818; border-radius:10px; overflow:hidden; border:1px solid #222; }
+.compare-fill  { height:100%; border-radius:10px; width:0; transition: width 0s; }
+[data-step].visible .compare-fill {
+  width: var(--fill-w, 0%);
+  transition: width 1.8s cubic-bezier(0.22,1,0.36,1) 0.15s;
+}
+.compare-val { font-size:44px; font-weight:800; min-width:140px; text-align:left; }
+
+/* ── 번호 항목 (인덱스 + 내용) ── */
+.indexed-item {
+  display: flex; align-items: center; gap: 36px;
+  background: #0d0d0d;
+  border-left: 5px solid var(--accent);
+  border-radius: 10px;
+  padding: 28px 40px;
+  width: 100%;
+}
+.indexed-num {
+  font-size: 56px; font-weight: 800; color: var(--accent);
+  flex-shrink: 0; line-height: 1; min-width: 120px; text-align: center;
+}
+.indexed-content {
+  font-size: 36px; color: var(--text); font-style: italic; line-height: 1.4;
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.93);
+  color: var(--subtext); padding: 16px 40px;
+  font-size: 15px; line-height: 1.8;
+  border-top: 2px solid var(--accent);
+  z-index: 9998;
+  max-height: 28vh; overflow-y: auto;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+<div id="deck">
+
+<!-- ================================================================
+     Slide 1 — 오프닝: 로봇 아이콘 + starburst
+     ================================================================ -->
+<section class="slide active" data-layout="title" data-total-steps="0">
+  <div style="position:absolute;inset:0;
+    background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.13) 0%, transparent 70%);
+    pointer-events:none;"></div>
+
+  <svg width="400" height="400" viewBox="0 0 400 400"
+       style="filter:drop-shadow(0 0 20px rgba(255,85,0,0.55));">
+    <g stroke="#FF5500" stroke-width="1" opacity="0.28">
+      <line x1="200" y1="200" x2="200" y2="18"/><line x1="200" y1="200" x2="200" y2="382"/>
+      <line x1="200" y1="200" x2="18"  y2="200"/><line x1="200" y1="200" x2="382" y2="200"/>
+      <line x1="200" y1="200" x2="71"  y2="71"/> <line x1="200" y1="200" x2="329" y2="329"/>
+      <line x1="200" y1="200" x2="329" y2="71"/> <line x1="200" y1="200" x2="71"  y2="329"/>
+      <line x1="200" y1="200" x2="137" y2="30"/> <line x1="200" y1="200" x2="263" y2="370"/>
+      <line x1="200" y1="200" x2="370" y2="137"/><line x1="200" y1="200" x2="30"  y2="263"/>
+      <line x1="200" y1="200" x2="30"  y2="137"/><line x1="200" y1="200" x2="370" y2="263"/>
+      <line x1="200" y1="200" x2="137" y2="370"/><line x1="200" y1="200" x2="263" y2="30"/>
+    </g>
+    <g transform="translate(95,80)" stroke="#FF5500" stroke-width="2.5"
+       fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="15"  y="28"  width="180" height="130" rx="18"/>
+      <circle cx="65"  cy="90" r="16"/>
+      <circle cx="65"  cy="90" r="6" fill="#FF5500"/>
+      <circle cx="145" cy="90" r="16"/>
+      <circle cx="145" cy="90" r="6" fill="#FF5500"/>
+      <path d="M65 122 Q105 140 145 122"/>
+      <line x1="105" y1="28" x2="105" y2="6"/>
+      <circle cx="105" cy="4" r="6" fill="#FF5500"/>
+      <rect x="0"   y="68" width="15"  height="30" rx="4"/>
+      <rect x="195" y="68" width="15"  height="30" rx="4"/>
+      <rect x="72"  y="158" width="66" height="22" rx="4"/>
+      <rect x="10"  y="180" width="190" height="72" rx="14"/>
+      <circle cx="105" cy="216" r="18"/>
+      <line x1="96" y1="216" x2="114" y2="216" stroke-width="2"/>
+      <line x1="105" y1="207" x2="105" y2="225" stroke-width="2"/>
+    </g>
+  </svg>
+
+  <div class="speaker-notes">
+    [진입 직후 잠시 침묵. 청중의 시선을 모은 뒤 말 시작]
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 2 — 300권 / 6개월 임팩트
+     카운트업: data-count-to / 진행 수치 팝업
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="4">
+
+  <p class="context-label" data-step="1" data-anim="fast"
+     style="font-size:34px; letter-spacing:0.12em;">혼자서, 처음부터 다시</p>
+
+  <!-- 카운트업 숫자 -->
+  <p class="impact-text" data-step="2" data-anim="pop">
+    <span data-count-to="300" data-count-suffix="권">300권</span>
+  </p>
+
+  <div data-step="3">
+    <p class="sub-impact">6개월 만에</p>
+  </div>
+
+  <div data-step="4" data-anim="fast">
+    <div class="pill-box">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <polyline points="4,14 11,22 24,7"
+          stroke="#FF5500" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      AI 일시키기 시스템
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "혼자서 책 300권 분량의 프로그램을 처음부터 다시 만들었습니다."
+    [step 2 클릭] "6개월 만에요."
+    [step 3 클릭] "미친 짓이라고요? 맞아요. 근데 해냈어요."
+    [step 4 클릭] "비결은 하나입니다 — AI한테 일시키는 시스템을 만든 겁니다."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 3 — AI 도구들 (stagger icon-row)
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:40px;">
+
+  <p class="context-label" data-step="1" data-anim="fast"
+     style="font-size:34px;">요즘 다들 쓰시잖아요</p>
+
+  <!-- icon-row 내부 아이템이 stagger로 하나씩 등장 -->
+  <div class="icon-row" data-step="2">
+    <div class="icon-row-item">
+      <svg width="76" height="76" viewBox="0 0 76 76" fill="none">
+        <circle cx="38" cy="38" r="34" stroke="#FF5500" stroke-width="2"/>
+        <path d="M20 38 Q20 22 38 22 Q56 22 56 38 Q56 54 38 54 Q28 54 22 47"
+              stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+        <line x1="38" y1="22" x2="38" y2="54"
+              stroke="#FF5500" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.5"/>
+        <line x1="20" y1="38" x2="56" y2="38"
+              stroke="#FF5500" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.5"/>
+      </svg>
+      <span>ChatGPT</span>
+    </div>
+    <div class="icon-row-item">
+      <svg width="76" height="76" viewBox="0 0 76 76" fill="none">
+        <circle cx="38" cy="38" r="34" stroke="#FF5500" stroke-width="2"/>
+        <path d="M24 54 L38 20 L52 54"
+              stroke="#FF5500" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="28" y1="44" x2="48" y2="44"
+              stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span>Claude</span>
+    </div>
+    <div class="icon-row-item">
+      <svg width="76" height="76" viewBox="0 0 76 76" fill="none">
+        <circle cx="38" cy="38" r="34" stroke="#FF5500" stroke-width="2"/>
+        <path d="M38 14 Q48 38 38 62 Q28 38 38 14Z"
+              stroke="#FF5500" stroke-width="2" fill="none"/>
+        <path d="M14 38 Q38 48 62 38 Q38 28 14 38Z"
+              stroke="#FF5500" stroke-width="2" fill="none"/>
+      </svg>
+      <span>Gemini</span>
+    </div>
+  </div>
+
+  <p data-step="3" data-anim="fast"
+     style="font-size:34px; color:var(--muted);">다들 써 보셨을 거예요</p>
+
+  <div class="speaker-notes">
+    "요즘 AI 도구 많이 쓰시잖아요."
+    [step 2 클릭] "ChatGPT, 클로드, 제미니 다들 써 보셨을 거예요."
+    [step 3 클릭] "근데 이런 경험 한 번쯤 있으시죠?"
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 4 — 진행 바 fill 애니메이션 + 경고 반전
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:36px;">
+
+  <p class="context-label" data-step="1" data-anim="fast"
+     style="font-size:34px;">이런 경험 있으시죠?</p>
+
+  <!-- 진행 바: --fill-w 로 목표 너비 지정, .visible 시 CSS 트랜지션으로 차오름 -->
+  <div data-step="2"
+       style="width:100%; max-width:720px; display:flex; flex-direction:column; gap:14px;">
+    <div style="display:flex; justify-content:space-between;
+                font-size:38px; color:var(--muted);">
+      <span>지시 시작</span>
+      <span>컨텍스트 소실 →</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" style="--fill-w:44%;"></div>
+    </div>
+    <p style="font-size:34px; color:var(--muted); text-align:center; margin-top:4px;">
+      처음엔 잘 따라가다가...
+    </p>
+  </div>
+
+  <!-- 경고 반전 -->
+  <div data-step="3" data-anim="fast"
+       style="display:flex; align-items:center; gap:20px;">
+    <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+      <path d="M24 5 L45 43 H3 Z"
+            stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="24" y1="19" x2="24" y2="31"
+            stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="24" cy="37" r="2.2" fill="#FF5500"/>
+    </svg>
+    <p style="font-size:34px; font-weight:700; color:#FF5500;">완전 다른 걸 하고 있다!</p>
+  </div>
+
+  <div class="speaker-notes">
+    "AI한테 뭔가를 시켰는데 처음엔 잘 따라가다가"
+    [step 2 클릭] "어느 순간 보면 완전 다른 걸 하고 있는 거예요."
+    [step 3 클릭] "'어, 우리 이거 하기로 했잖아' 하면 AI가 '아 맞다. 죄송합니다.' 그러면서 또 엉뚱한 길로 빠지고."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 5a — 신입 직원 셋업
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:48px;">
+
+  <p class="context-label" data-step="1" data-anim="fast">비유하자면 이런 거예요</p>
+
+  <div data-step="2" style="display:flex; flex-direction:column; align-items:center; gap:40px;">
+    <div style="display:flex; align-items:center; gap:24px;">
+      <svg width="90" height="90" viewBox="0 0 90 90" fill="none">
+        <circle cx="45" cy="28" r="20" stroke="#FF5500" stroke-width="2.5"/>
+        <path d="M10 88 Q10 58 45 58 Q80 58 80 88"
+              stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:56px; font-weight:800; color:var(--text);">신입 직원</p>
+    </div>
+    <ul class="stagger-list" style="align-self:center; gap:20px;">
+      <li style="font-size:44px;">머리가 좋음</li>
+      <li style="font-size:44px;">일이 빠름</li>
+      <li style="font-size:44px;">능력이 엄청남</li>
+    </ul>
+  </div>
+
+  <div class="speaker-notes">
+    "비유를 하자면 이런 거예요."
+    [step 1 클릭] "여러분이 신입 직원한테 업무를 맡겼어요."
+    [step 2 클릭] "근데 능력은 엄청나요. 머리도 좋고 일도 빨라요."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 5b — 근데 문제가 하나 (30분마다 기억 초기화)
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:44px;">
+
+  <div data-step="1" style="display:flex; align-items:center; gap:20px;">
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+      <path d="M26 5 L49 47 H3 Z"
+            stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="26" y1="20" x2="26" y2="34"
+            stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="26" cy="40" r="2.2" fill="#FF5500"/>
+    </svg>
+    <p style="font-size:44px; font-weight:700; color:#FF5500;">근데 문제가 하나:</p>
+  </div>
+
+  <div data-step="2" data-anim="pop" class="highlight-box" style="text-align:center; padding:36px 60px;">
+    <p style="font-size:80px; font-weight:800; color:var(--text); line-height:1.1;">
+      <span data-count-to="30" data-count-suffix="분마다">30분마다</span>
+    </p>
+    <p style="font-size:34px; color:var(--subtext); margin-top:12px;">자기가 뭐 하고 있었는지 까먹음</p>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <!-- 토글 OFF -->
+    <div style="display:flex; align-items:center; gap:20px;">
+      <span style="font-size:32px; color:var(--muted);">기억 유지</span>
+      <div style="width:72px; height:36px; background:#222;
+                  border-radius:18px; position:relative; flex-shrink:0; border:1px solid #333;">
+        <div style="position:absolute; top:6px; left:6px;
+                    width:24px; height:24px; background:#444; border-radius:50%;"></div>
+      </div>
+      <span style="font-size:32px; color:#555;">OFF</span>
+    </div>
+    <p style="font-size:32px; color:var(--muted);">→ 지시를 다시 해줘야 해요. 계속.</p>
+  </div>
+
+  <div class="speaker-notes">
+    "근데 문제가 하나 있어요."
+    [step 1 클릭] 경고 아이콘 + "근데 문제가 하나:"
+    [step 2 클릭] "30분마다 자기가 뭐 하고 있었는지를 까먹어요."
+    [step 3 클릭] "기억 유지가 OFF 상태예요 — 그래서 지시를 다시 해줘야 되는 거예요. 계속."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 6 — 매뉴얼을 안 펴보는 문제
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:36px;">
+
+  <p class="context-label" data-step="1" data-anim="fast"
+     style="font-size:34px;">아니면 이런 거예요</p>
+
+  <div data-step="2"
+       style="display:flex; align-items:center; gap:48px; justify-content:center;">
+    <!-- 매뉴얼 건네줌 -->
+    <div style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <rect x="10" y="8" width="52" height="60" rx="5" stroke="#FF5500" stroke-width="2"/>
+        <line x1="20" y1="26" x2="52" y2="26" stroke="#FF5500" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="20" y1="36" x2="52" y2="36" stroke="#FF5500" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="20" y1="46" x2="42" y2="46" stroke="#FF5500" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:38px; color:var(--muted);">매뉴얼 건네줌</p>
+    </div>
+    <!-- 화살표 -->
+    <svg width="52" height="24" viewBox="0 0 52 24" fill="none">
+      <line x1="0" y1="12" x2="42" y2="12" stroke="#333" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M38 5 L52 12 L38 19" stroke="#333" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <!-- AI가 무시 -->
+    <div style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <rect x="10" y="8" width="52" height="60" rx="5" stroke="#2a2a2a" stroke-width="2"/>
+        <line x1="20" y1="26" x2="52" y2="26" stroke="#2a2a2a" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="20" y1="36" x2="52" y2="36" stroke="#2a2a2a" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="20" y1="46" x2="42" y2="46" stroke="#2a2a2a" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="8"  y1="8"  x2="64" y2="64" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="64" y1="8"  x2="8"  y2="64" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:38px; color:var(--muted);">절대로 안 펴봄</p>
+    </div>
+  </div>
+
+  <!-- 반전 reveal -->
+  <div data-step="3" data-anim="fast" class="highlight-box" style="max-width:480px;">
+    <p style="font-size:38px; font-style:italic; color:var(--subtext);">"아 그게 있었군요."</p>
+  </div>
+
+  <div class="speaker-notes">
+    "아니면 이런 거예요."
+    [step 2 클릭] "이 일 할 때는 이 매뉴얼을 참고해야 하고 넘겨줬는데, 그 매뉴얼을 절대로 안 펴보는 거예요."
+    [step 3 클릭] "왜 안 보냐고 물어보면 '아 그게 있었군요.' 그래요."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 7 — "다 했습니다!" → 경고 stagger → 결론
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:36px;">
+
+  <p data-step="1"
+     style="font-size:32px; color:var(--muted); font-style:italic;">"다 했습니다!"</p>
+
+  <!-- warn-stagger: 경고 뱃지 3개가 하나씩 팝인 -->
+  <div data-step="2" data-anim="fast">
+    <div class="warn-stagger">
+      <div class="warn-badge">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        버그 12개
+      </div>
+      <div class="warn-badge">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        누락 기능 5개
+      </div>
+      <div class="warn-badge">
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        로직 오류 8개
+      </div>
+    </div>
+  </div>
+
+  <!-- 최종 강조 -->
+  <div data-step="3" data-anim="fast"
+       style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+    <p style="font-size:30px; color:var(--muted); font-style:italic;">
+      "아 그건 크게 문제 될 건 아닙니다."
+    </p>
+    <p class="impact-text" style="font-size:56px;">근데 정말 문제 됨</p>
+  </div>
+
+  <div class="speaker-notes">
+    "또 이런 거요."
+    [step 1 클릭] "'다 했습니다.' 하길래 오케이하고 넘어갔는데 나중에 확인해 보니까 실수 투성이인 거예요."
+    [step 2 클릭] "지적하면 뭐라 그러냐면요."
+    [step 3 클릭] "'아 그건 크게 문제 될 건 아닙니다.' 근데 정말 문제가 돼요."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 8 — 인물 소개
+     ================================================================ -->
+<section class="slide" data-layout="person" data-total-steps="3">
+
+  <div data-step="1" data-anim="drop">
+    <svg width="110" height="110" viewBox="0 0 110 110" fill="none">
+      <circle cx="55" cy="34" r="24" stroke="#FF5500" stroke-width="2.5"/>
+      <path d="M12 105 Q12 72 55 72 Q98 72 98 105"
+            stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div data-step="2" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <p style="font-size:38px; font-weight:700; color:var(--text); line-height:1.3;">
+      이거 다 제 이야기예요
+    </p>
+    <div class="pill-box" style="font-size:34px; padding:12px 30px;">8년차 개발자</div>
+  </div>
+
+  <div data-step="3" data-anim="fast"
+       style="display:flex; align-items:center; gap:20px; font-size:34px;">
+    <span style="color:var(--muted);">6개월 전</span>
+    <svg width="36" height="16" viewBox="0 0 36 16" fill="none">
+      <line x1="0" y1="8" x2="28" y2="8" stroke="#444" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M24 3 L36 8 L24 13" stroke="#444" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span style="color:var(--subtext);">꽤 큰 프로젝트 배정</span>
+  </div>
+
+  <div class="speaker-notes">
+    "이거 다 제 이야기예요."
+    [step 2 클릭] "저는 8년차 개발자인데"
+    [step 3 클릭] "6개월 전에 회사에서 꽤 큰 프로젝트를 맡았어요."
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 9 — 수천 줄의 가이드라인 (규칙들 하나씩 등장)
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="4" style="gap:28px;">
+
+  <p class="context-label">더 잘 시키려면...</p>
+
+  <!-- 규칙 3개 — 번호 인덱스 스타일 -->
+  <div style="width:100%; max-width:900px; display:flex; flex-direction:column; gap:16px;">
+    <div class="indexed-item" data-step="1" data-anim="left">
+      <span class="indexed-num">1번째</span>
+      <span class="indexed-content">"이 상황에서는 반드시 이렇게 해라"</span>
+    </div>
+    <div class="indexed-item" data-step="2" data-anim="left">
+      <span class="indexed-num">2번째</span>
+      <span class="indexed-content">"이 패턴을 쓰지 마라"</span>
+    </div>
+    <div class="indexed-item" data-step="3" data-anim="left">
+      <span class="indexed-num">3번째</span>
+      <span class="indexed-content">"에러 처리는 꼭 이 방식으로 해라"</span>
+    </div>
+  </div>
+
+  <!-- 임팩트: 수천 줄 카운트업 -->
+  <div data-step="4" data-anim="pop"
+       style="display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:8px;">
+    <p style="font-size:88px; font-weight:800; color:var(--accent); line-height:1;">
+      <span data-count-to="5000" data-count-suffix="줄">0줄</span>
+    </p>
+    <p style="font-size:38px; color:var(--subtext);">정성껏 정리한 가이드라인</p>
+  </div>
+
+  <div class="speaker-notes">
+    [슬라이드 진입] "이 상황에서는 반드시 이렇게 해라."
+    [step 1 클릭] "이 패턴을 쓰지 마라."
+    [step 2 클릭] "에러 처리는 꼭 이 방식으로 해라."
+    [step 3 클릭] "수천 줄의 가이드라인을 정리했죠."
+    [step 4 클릭] → 다음 슬라이드로
+  </div>
+</section>
+
+<!-- ================================================================
+     Slide 10 — 그리고 나서 일어난 일 (비교 바 차트)
+     노력: 5,000줄 fill 애니메이션 + 카운트업
+     효과: 0 (텅 빈 바)
+     ================================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:44px;">
+
+  <p class="context-label" style="font-size:34px;">그리고 나서 일어난 일</p>
+
+  <div class="compare-chart">
+    <!-- 노력 바 (step 1) — green fill + count-up -->
+    <div class="compare-row" data-step="1">
+      <span class="compare-lbl">노력</span>
+      <div class="compare-track">
+        <div class="compare-fill" style="--fill-w:87%; background:#00FF87;"></div>
+      </div>
+      <span class="compare-val" style="color:#00FF87;">
+        <span data-count-to="5000" data-count-suffix="줄">0줄</span>
+      </span>
+    </div>
+
+    <!-- 효과 바 (step 2) — 빈 바, 극적 대비 -->
+    <div class="compare-row" data-step="2" data-anim="fast">
+      <span class="compare-lbl">효과</span>
+      <div class="compare-track">
+        <!-- 실질적으로 0 — 눈에 보이지 않을 정도의 채움 -->
+        <div style="height:100%; width:2px; background:#2a2a2a;"></div>
+      </div>
+      <span class="compare-val" style="color:#444;">0</span>
+    </div>
+  </div>
+
+  <!-- 결론 (step 3) -->
+  <div data-step="3" data-anim="fast" style="text-align:center;">
+    <p style="font-size:48px; font-weight:800; color:var(--text); margin-bottom:14px;">
+      아무 일도 안 일어났습니다
+    </p>
+    <p style="font-size:34px; color:var(--muted);">AI가 그 메뉴를 그냥 안 보는 거예요</p>
+  </div>
+
+  <div class="speaker-notes">
+    "그리고 나서 아무 일도 안 일어났습니다."
+    [step 1 클릭] 노력 5,000줄 bar 차오름
+    [step 2 클릭] 효과: 0 — 극적 대비
+    [step 3 클릭] "AI가 그 메뉴를 그냥 안 보는 거예요."
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 11: 나침반이 돼요
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <p class="context-label">첫째 — AI의 나침반</p>
+    <!-- 나침반 SVG -->
+    <svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="60" cy="60" r="50"/>
+      <circle cx="60" cy="60" r="4" fill="var(--accent)" stroke="none"/>
+      <!-- N/S 바늘 -->
+      <polygon points="60,20 55,60 60,58 65,60" fill="var(--accent)" stroke="none"/>
+      <polygon points="60,100 55,60 60,62 65,60" fill="#333" stroke="none"/>
+      <!-- 눈금 -->
+      <line x1="60" y1="12" x2="60" y2="22"/>
+      <line x1="60" y1="98" x2="60" y2="108"/>
+      <line x1="12" y1="60" x2="22" y2="60"/>
+      <line x1="98" y1="60" x2="108" y2="60"/>
+      <!-- 방위 -->
+      <text x="57" y="10" fill="var(--accent)" stroke="none" font-size="10" font-weight="700" font-family="sans-serif">N</text>
+    </svg>
+  </div>
+
+  <div data-step="2" data-anim="pop" style="text-align:center;">
+    <p class="impact-text" style="font-size:72px; line-height:1.1;">나침반이 돼요</p>
+    <p style="font-size:38px; color:var(--subtext); margin-top:12px;">AI가 어디로 가야 할지 항상 알고 있는 상태</p>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="display:flex; gap:28px; flex-wrap:wrap; justify-content:center;">
+    <div class="pill-box" style="font-size:34px; padding:12px 28px;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      목표를 잃지 않음
+    </div>
+    <div class="pill-box" style="font-size:34px; padding:12px 28px;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      맥락이 끊겨도 복구
+    </div>
+    <div class="pill-box" style="font-size:34px; padding:12px 28px;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      일관된 방향 유지
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "이 시스템이 AI의 나침반이 됩니다."
+    [step 1 클릭] 나침반 아이콘 등장
+    [step 2 클릭] "나침반이 돼요 — AI가 어디로 가야 할지 항상 알고 있는 상태"
+    [step 3 클릭] 핵심 효과 세 가지 pill-box 등장
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 12: 셋째 — 자동 품질 검사
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <p class="context-label">셋째 — 자동 품질 검사</p>
+    <!-- 방패 + 체크 SVG -->
+    <svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M60 10 L100 28 L100 62 C100 84 80 102 60 112 C40 102 20 84 20 62 L20 28 Z"/>
+      <polyline points="44,62 56,74 78,50" stroke-width="3"/>
+    </svg>
+  </div>
+
+  <div data-step="2" data-anim="pop" style="text-align:center;">
+    <p class="impact-text" style="font-size:64px;">AI가 스스로 검수합니다</p>
+    <p style="font-size:36px; color:var(--subtext); margin-top:14px;">공장 라인 끝에 자동 검수 장치를 붙인 것처럼</p>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="width:100%; max-width:800px; display:flex; flex-direction:column; gap:18px;">
+    <div style="display:flex; align-items:center; gap:16px; background:#0d0d0d; border-left:3px solid var(--accent); border-radius:8px; padding:18px 24px;">
+      <svg width="28" height="28" viewBox="0 0 40 40" fill="none">
+        <path d="M20 4 L38 36 H2 Z" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+        <line x1="20" y1="15" x2="20" y2="26" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="20" cy="31" r="1.8" fill="#FF5500"/>
+      </svg>
+      <p style="font-size:34px; color:var(--subtext);">버그·누락·오류를 스스로 확인</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:16px; background:#0d0d0d; border-left:3px solid var(--accent); border-radius:8px; padding:18px 24px;">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      <p style="font-size:34px; color:var(--subtext);">"다 했습니다" → 진짜 완성</p>
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "셋째, 자동 품질 검사입니다."
+    [step 1 클릭] 방패 아이콘
+    [step 2 클릭] "AI가 스스로 검수합니다 — 공장 자동 검수처럼"
+    [step 3 클릭] 구체적 효과 두 가지
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 13: 넷째 — 전문 에이전트 시스템
+     ============================================================ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex; align-items:center; gap:20px;">
+    <p class="context-label">넷째</p>
+    <h2 class="heading">전문 에이전트 시스템</h2>
+  </div>
+
+  <div class="slide-body" style="display:flex; flex-direction:column; gap:36px; align-items:center; justify-content:center;">
+    <p style="font-size:38px; color:var(--subtext); text-align:center;" data-step="1">
+      혼자 다 하는 AI 대신<br><span style="color:var(--text); font-weight:700;">전문가 팀</span>을 구성합니다
+    </p>
+
+    <!-- 에이전트 아이콘 행 (step 2) -->
+    <div class="icon-row" data-step="2">
+      <!-- 기획 AI -->
+      <div class="icon-row-item">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="8" width="48" height="48" rx="6"/>
+          <line x1="18" y1="22" x2="46" y2="22"/>
+          <line x1="18" y1="32" x2="38" y2="32"/>
+          <line x1="18" y1="42" x2="42" y2="42"/>
+        </svg>
+        <span>기획 AI</span>
+      </div>
+      <!-- 화살표 -->
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="var(--muted)" stroke-width="2"><line x1="4" y1="16" x2="28" y2="16"/><polyline points="20,8 28,16 20,24"/></svg>
+      <!-- 개발 AI -->
+      <div class="icon-row-item">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="12" width="52" height="40" rx="4"/>
+          <polyline points="20,28 14,34 20,40"/>
+          <polyline points="44,28 50,34 44,40"/>
+          <line x1="30" y1="24" x2="34" y2="44"/>
+        </svg>
+        <span>개발 AI</span>
+      </div>
+      <!-- 화살표 -->
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="var(--muted)" stroke-width="2"><line x1="4" y1="16" x2="28" y2="16"/><polyline points="20,8 28,16 20,24"/></svg>
+      <!-- 검수 AI -->
+      <div class="icon-row-item">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M32 6 L54 18 L54 38 C54 50 44 58 32 62 C20 58 10 50 10 38 L10 18 Z"/>
+          <polyline points="22,34 30,42 44,26" stroke-width="2.5"/>
+        </svg>
+        <span>검수 AI</span>
+      </div>
+    </div>
+
+    <!-- 결론 pill-box (step 3) -->
+    <div data-step="3" data-anim="pop" style="text-align:center;">
+      <div class="pill-box" style="font-size:36px;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        각 역할에 최적화된 AI가 협업
+      </div>
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "넷째, 전문 에이전트 시스템입니다."
+    [step 1 클릭] "혼자 다 하는 AI 대신 전문가 팀을 구성합니다"
+    [step 2 클릭] 기획 → 개발 → 검수 AI 아이콘 행 stagger 등장
+    [step 3 클릭] "각 역할에 최적화된 AI가 협업"
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 14: 핵심 결과 — 50점 vs 95점
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1">
+    <p class="context-label">이 시스템을 적용하면</p>
+  </div>
+
+  <div class="compare-chart" style="max-width:820px;" data-step="2">
+    <!-- 기존 방식 (낮은 점수) -->
+    <div class="compare-row">
+      <span class="compare-lbl" style="min-width:140px; color:var(--muted);">그냥 쓰면</span>
+      <div class="compare-track">
+        <div class="compare-fill" style="--fill-w:52%; background:#555555;"></div>
+      </div>
+      <span class="compare-val" style="color:var(--muted); min-width:80px; text-align:right;">
+        <span data-count-to="50" data-count-suffix="점">0점</span>
+      </span>
+    </div>
+    <!-- 시스템 적용 (높은 점수) -->
+    <div class="compare-row">
+      <span class="compare-lbl" style="min-width:140px; color:var(--accent);">시스템 적용</span>
+      <div class="compare-track">
+        <div class="compare-fill" style="--fill-w:95%; background:var(--accent);"></div>
+      </div>
+      <span class="compare-val" style="color:var(--accent); min-width:80px; text-align:right;">
+        <span data-count-to="95" data-count-suffix="점">0점</span>
+      </span>
+    </div>
+  </div>
+
+  <div data-step="3" data-anim="pop" style="text-align:center;">
+    <p style="font-size:52px; font-weight:800; color:var(--text);">
+      <span style="color:var(--accent);">45점</span> 차이
+    </p>
+    <p style="font-size:34px; color:var(--subtext); margin-top:10px;">같은 AI, 다른 결과</p>
+  </div>
+
+  <div class="speaker-notes">
+    "이 시스템을 적용하면 결과가 달라집니다."
+    [step 1 클릭] "이 시스템을 적용하면"
+    [step 2 클릭] 50점 vs 95점 비교 바 차오름 + 카운트업
+    [step 3 클릭] "45점 차이 — 같은 AI, 다른 결과"
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 15: 어떤 AI든 마찬가지
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1">
+    <p class="context-label">그리고 중요한 것</p>
+  </div>
+
+  <!-- AI 도구 아이콘 행 (step 2) -->
+  <div class="icon-row" data-step="2">
+    <div class="icon-row-item">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="8" width="40" height="40" rx="8"/>
+        <circle cx="28" cy="22" r="6"/>
+        <path d="M14 46 C14 36 42 36 42 46"/>
+      </svg>
+      <span>ChatGPT</span>
+    </div>
+    <div class="icon-row-item">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="28" cy="28" r="20"/>
+        <circle cx="28" cy="28" r="8"/>
+        <line x1="28" y1="8" x2="28" y2="20"/>
+        <line x1="28" y1="36" x2="28" y2="48"/>
+        <line x1="8" y1="28" x2="20" y2="28"/>
+        <line x1="36" y1="28" x2="48" y2="28"/>
+      </svg>
+      <span>Claude</span>
+    </div>
+    <div class="icon-row-item">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="28,8 48,48 8,48"/>
+        <line x1="28" y1="22" x2="28" y2="36"/>
+        <circle cx="28" cy="42" r="2" fill="var(--accent)" stroke="none"/>
+      </svg>
+      <span>Gemini</span>
+    </div>
+    <div class="icon-row-item">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="10" y="14" width="36" height="28" rx="5"/>
+        <line x1="20" y1="24" x2="36" y2="24"/>
+        <line x1="20" y1="32" x2="30" y2="32"/>
+      </svg>
+      <span>기타 AI</span>
+    </div>
+  </div>
+
+  <div data-step="3" data-anim="pop" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <p class="impact-text" style="font-size:56px;">어떤 AI든 마찬가지입니다</p>
+    <div class="pill-box" style="font-size:34px;">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      하니스 시스템이 AI 위에서 작동
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "그리고 중요한 것 — 어떤 AI든 마찬가지입니다."
+    [step 1 클릭] "그리고 중요한 것"
+    [step 2 클릭] ChatGPT / Claude / Gemini / 기타 AI 아이콘 stagger
+    [step 3 클릭] "어떤 AI든 마찬가지 — 하니스 시스템이 AI 위에서 작동"
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 16: 고백 — 제 이야기가 아닙니다
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1" style="text-align:center;">
+    <p class="context-label">사실…</p>
+  </div>
+
+  <div data-step="2" data-anim="pop" style="text-align:center;">
+    <p class="impact-text" style="font-size:60px; line-height:1.2;">
+      이거 제 이야기가<br>아닙니다
+    </p>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+    <!-- Reddit 아이콘 -->
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="36" cy="36" r="30"/>
+      <!-- 안테나 -->
+      <circle cx="50" cy="18" r="4"/>
+      <line x1="40" y1="28" x2="48" y2="21"/>
+      <!-- 얼굴 -->
+      <circle cx="36" cy="42" r="14"/>
+      <circle cx="29" cy="38" r="3" fill="var(--accent)" stroke="none"/>
+      <circle cx="43" cy="38" r="3" fill="var(--accent)" stroke="none"/>
+      <!-- 웃음 -->
+      <path d="M29 47 Q36 53 43 47" stroke-width="2.5"/>
+      <!-- 귀? -->
+      <circle cx="20" cy="42" r="4"/>
+      <circle cx="52" cy="42" r="4"/>
+    </svg>
+    <p style="font-size:38px; color:var(--subtext); text-align:center;">
+      레딧에서 한 개발자가 공유한 이야기
+    </p>
+  </div>
+
+  <div class="speaker-notes">
+    "사실, 이거 제 이야기가 아닙니다."
+    [step 1 클릭] "사실…"
+    [step 2 클릭] "이거 제 이야기가 아닙니다" 임팩트 등장
+    [step 3 클릭] Reddit 아이콘 + "레딧에서 한 개발자가 공유한 이야기"
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 17: 소름 — Claude Code + 시스템 공개
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1" style="text-align:center;">
+    <p class="context-label">그런데 소름 돋는 게</p>
+  </div>
+
+  <div data-step="2" data-anim="pop" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;">
+    <!-- Claude Code 아이콘 -->
+    <svg width="100" height="100" viewBox="0 0 100 100" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="10" y="14" width="80" height="72" rx="8"/>
+      <line x1="10" y1="28" x2="90" y2="28"/>
+      <circle cx="22" cy="21" r="3" fill="var(--accent)" stroke="none"/>
+      <circle cx="32" cy="21" r="3" fill="#555" stroke="none"/>
+      <circle cx="42" cy="21" r="3" fill="#555" stroke="none"/>
+      <polyline points="26,48 18,56 26,64" stroke-width="2.5"/>
+      <polyline points="50,44 58,56 50,68" stroke-width="2.5"/>
+      <line x1="64" y1="56" x2="82" y2="56"/>
+    </svg>
+    <p class="impact-text" style="font-size:60px;">Claude Code</p>
+    <div class="sub-impact" style="justify-content:center;">6개월 만에 300권</div>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <p style="font-size:28px; color:var(--text); font-weight:700;">진짜 소름이 돋았어요</p>
+    <div class="pill-box" style="font-size:30px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      이 시스템이 실제로 공개됐습니다
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "그런데 소름 돋는 게 뭔지 아세요?"
+    [step 1 클릭] "그런데 소름 돋는 게"
+    [step 2 클릭] Claude Code 아이콘 + "6개월 만에 300권" 등장
+    [step 3 클릭] "진짜 소름이 돋았어요 — 이 시스템이 실제로 공개됐습니다"
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide: 검수 AI가 말합니다
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:44px;">
+
+  <p class="context-label" data-step="1" data-anim="fast">특히 재밌는 건</p>
+
+  <!-- 보고서 형식 인용 (step 2) -->
+  <div data-step="2" data-anim="pop"
+       style="display:flex; flex-direction:column; gap:0; width:100%; max-width:860px;
+              background:#0d0d0d; border-left:5px solid var(--accent); border-radius:12px; padding:40px 52px;">
+    <p style="font-size:32px; color:var(--muted); margin-bottom:20px; letter-spacing:0.04em;">코드 리뷰 담당 AI의 보고서</p>
+    <p style="font-size:48px; font-weight:700; color:var(--text); line-height:1.5;">
+      무엇을 발견했고<br>
+      무엇을 수정했고<br>
+      왜 그렇게 판단했는지
+    </p>
+    <p style="font-size:40px; font-weight:800; color:var(--accent); margin-top:20px;">보고서로 정리해서 와라.</p>
+  </div>
+
+  <!-- 세 가지 잡아내는 것 (step 3) -->
+  <div data-step="3" data-anim="fast">
+    <div class="warn-stagger">
+      <div class="warn-badge">
+        <svg width="30" height="30" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        누락된 부분
+      </div>
+      <div class="warn-badge">
+        <svg width="30" height="30" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        취약점
+      </div>
+      <div class="warn-badge">
+        <svg width="30" height="30" viewBox="0 0 34 34" fill="none">
+          <path d="M17 3 L32 31 H2 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="17" y1="13" x2="17" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17" cy="26" r="1.8" fill="#FF5500"/>
+        </svg>
+        일관성 문제
+      </div>
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "특히 재밌는 건 코드 리뷰 담당이에요."
+    [step 1 클릭] "특히 재밌는 건"
+    [step 2 클릭] "AI한테 일을 시키고 다른 AI 팀원한테 그 결과물을 검토시키는 거예요. 무엇을 발견했고, 무엇을 수정했고, 왜 그렇게 판단했는지 보고서로 정리해서 와라."
+    [step 3 클릭] "누락된 부분, 취약점, 일관성 문제 같은 걸 잘 잡아내요."
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide: 웃긴데 잘 돼요
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:48px;">
+
+  <div data-step="1" style="text-align:center;">
+    <p style="font-size:38px; color:var(--subtext);">자기가 만든 걸 자기가 리뷰하는 거라</p>
+  </div>
+
+  <div data-step="2" data-anim="pop" style="text-align:center;">
+    <p class="impact-text" style="font-size:80px;">조금 웃긴데</p>
+  </div>
+
+  <div data-step="3" data-anim="fast" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+    <!-- 체크 아이콘 + 강조 -->
+    <div style="display:flex; align-items:center; gap:20px;">
+      <svg width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="26" cy="26" r="22"/>
+        <polyline points="16,26 23,33 36,19"/>
+      </svg>
+      <p style="font-size:52px; font-weight:800; color:var(--accent);">이게 진짜 잘 되거든요</p>
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "자기가 만든 걸 자기가 리뷰하는 거라 조금 웃긴데"
+    [step 1 클릭] "자기가 만든 걸 자기가 리뷰"
+    [step 2 클릭] "조금 웃긴데"
+    [step 3 클릭] "이게 진짜 잘 되거든요."
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide: 오늘 정리 — 4가지 전체 요약 (한 화면)
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="4" style="gap:20px; padding:48px 80px;">
+
+  <p class="context-label" style="margin-bottom:8px;">오늘 배운 거 정리해 볼게요</p>
+
+  <div style="width:100%; display:flex; flex-direction:column; gap:14px;">
+
+    <div class="indexed-item" data-step="1" data-anim="left" style="padding:20px 32px;">
+      <span class="indexed-num" style="font-size:44px; min-width:100px;">1번째</span>
+      <span class="indexed-content" style="font-size:32px;">자동 매뉴얼 시스템</span>
+    </div>
+
+    <div class="indexed-item" data-step="2" data-anim="left" style="padding:20px 32px;">
+      <span class="indexed-num" style="font-size:44px; min-width:100px;">2번째</span>
+      <span class="indexed-content" style="font-size:32px;">작업 기억 시스템</span>
+    </div>
+
+    <div class="indexed-item" data-step="3" data-anim="left" style="padding:20px 32px;">
+      <span class="indexed-num" style="font-size:44px; min-width:100px;">3번째</span>
+      <span class="indexed-content" style="font-size:32px;">자동 품질 검사</span>
+    </div>
+
+    <div class="indexed-item" data-step="4" data-anim="left" style="padding:20px 32px;">
+      <span class="indexed-num" style="font-size:44px; min-width:100px;">4번째</span>
+      <span class="indexed-content" style="font-size:32px;">전문 에이전트 시스템</span>
+    </div>
+
+  </div>
+
+  <div class="speaker-notes">
+    "자, 오늘 배운 거를 정리해 볼게요."
+    [step 1 클릭] "1번째, 자동 매뉴얼 시스템."
+    [step 2 클릭] "2번째, 작업 기억 시스템."
+    [step 3 클릭] "3번째, 자동 품질 검사."
+    [step 4 클릭] "4번째, 전문 에이전트 시스템."
+  </div>
+</section>
+
+<!-- ============================================================
+     Slide 18: CTA — 구독 + 댓글 + 다음 예고
+     ============================================================ -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div data-step="1" data-anim="drop" style="text-align:center;">
+    <p class="impact-text" style="font-size:56px;">구경만 하실 건가요?</p>
+    <p style="font-size:36px; color:var(--subtext); margin-top:12px;">이 시스템, 직접 쓸 수 있습니다</p>
+  </div>
+
+  <!-- 구독 + 댓글 아이콘 행 (step 2) -->
+  <div class="icon-row" data-step="2">
+    <!-- 구독 (벨) -->
+    <div class="icon-row-item" style="font-size:30px; color:var(--text);">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M36 10 C22 10 16 22 16 32 L16 46 L56 46 L56 32 C56 22 50 10 36 10 Z"/>
+        <line x1="16" y1="46" x2="56" y2="46"/>
+        <path d="M30 50 Q36 58 42 50"/>
+      </svg>
+      <span style="font-weight:700;">구독</span>
+      <span style="font-size:38px; color:var(--muted);">다음 편 알림 받기</span>
+    </div>
+    <!-- 댓글 (말풍선) -->
+    <div class="icon-row-item" style="font-size:30px; color:var(--text);">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 14 L60 14 L60 50 L36 50 L24 62 L24 50 L12 50 Z"/>
+        <line x1="24" y1="28" x2="48" y2="28"/>
+        <line x1="24" y1="38" x2="40" y2="38"/>
+      </svg>
+      <span style="font-weight:700;">댓글</span>
+      <span style="font-size:38px; color:var(--muted);">써주신 분께 먼저 공개</span>
+    </div>
+  </div>
+
+  <!-- 다음 예고 (step 3) -->
+  <div data-step="3" data-anim="fast" style="width:100%; max-width:760px;">
+    <div class="highlight-box" style="text-align:center;">
+      <p style="font-size:28px; color:var(--muted); margin-bottom:8px; letter-spacing:0.08em; text-transform:uppercase;">NEXT</p>
+      <p style="font-size:28px; font-weight:700; color:var(--text);">실제 CLAUDE.md 파일 공개</p>
+      <p style="font-size:30px; color:var(--subtext); margin-top:8px;">300권 쓰는 데 쓴 바로 그 시스템</p>
+    </div>
+  </div>
+
+  <div class="speaker-notes">
+    "구경만 하실 건가요? 이 시스템, 직접 쓸 수 있습니다."
+    [step 1 클릭] "구경만 하실 건가요?"
+    [step 2 클릭] 구독 벨 + 댓글 말풍선 stagger 등장
+    [step 3 클릭] "NEXT — 실제 CLAUDE.md 파일 공개"
+  </div>
+</section>
+
+</div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 설정 ──────────────────────────────────────────
+const DURATION = 480;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── 카운트업 ─────────────────────────────────────
+function countUp(el) {
+  const target   = +el.dataset.countTo;
+  const suffix   = el.dataset.countSuffix || '';
+  const duration = 700; // ms
+  const start    = performance.now();
+  function frame(now) {
+    const raw = Math.min((now - start) / duration, 1);
+    // ease-out cubic
+    const t   = 1 - Math.pow(1 - raw, 3);
+    const val = Math.round(t * target);
+    el.textContent = val + suffix;
+    if (raw < 1) requestAnimationFrame(frame);
+    else el.textContent = target + suffix;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ── Step 제어 ─────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  // 카운트업 트리거
+  el.querySelectorAll('[data-count-to]').forEach(cel => {
+    if (!cel._counted) { cel._counted = true; countUp(cel); }
+  });
+  if (el.dataset.countTo && !el._counted) {
+    el._counted = true; countUp(el);
+  }
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const was = el.classList.contains('visible');
+    el.classList.toggle('visible', +el.dataset.step <= n);
+    if (!was && el.classList.contains('visible')) onVisible(el);
+  });
+}
+
+function initSteps(slide) {
+  // reset counted flags
+  slide.querySelectorAll('[data-count-to]').forEach(el => { el._counted = false; });
+  const total = +(slide.dataset.totalSteps || 0);
+  if (total === 0) {
+    getStepEls(slide).forEach(el => {
+      el.classList.add('visible');
+      onVisible(el);
+    });
+  } else {
+    getStepEls(slide).forEach(el => el.classList.remove('visible'));
+  }
+}
+
+// ── 슬라이드 전환 ─────────────────────────────────
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  if (!REDUCED.matches) {
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0';
+  cur.style.zIndex  = '';
+  nxt.style.zIndex  = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index;
+  state.step    = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 ──────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy))
+    dx < 0 ? next() : prev();
+}, { passive: true });
+
+window.addEventListener('popstate', e => { goTo(e.state?.i ?? 0, false); });
+
+// ── 초기화 ────────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

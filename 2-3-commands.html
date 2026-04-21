@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-3강. 자주 쓰는 명령어 익히기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --green: #00FF87;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text); overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]         { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:28px; text-align:center; }
+.slide[data-layout="narrative"]     { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:0; }
+.slide[data-layout="two-column"]    { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:28px; text-align:center; }
+
+.context-label { font-size:20px; color:#888; text-align:center; letter-spacing:0.02em; font-weight:400; word-break:keep-all; }
+.heading  { font-size:46px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.subtitle { font-size:28px; color:var(--subtext); line-height:1.5; word-break:keep-all; }
+.body-text { font-size:24px; line-height:1.75; color:var(--subtext); word-break:keep-all; }
+.card { background:var(--surface); border-radius:12px; padding:22px 26px; border:1px solid var(--surface2); }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:22px 30px; }
+
+/* terminal mockup */
+.terminal { background:#0a0a0a; border-radius:12px; border:1px solid #2a2a2a; overflow:hidden; }
+.terminal-bar { background:#1c1c1c; padding:10px 16px; display:flex; align-items:center; gap:8px; }
+.terminal-dot { width:12px; height:12px; border-radius:50%; }
+.terminal-body { padding:18px 22px; font-family:'Fira Code','D2Coding','Cascadia Code',monospace; font-size:15px; line-height:1.9; }
+.t-prompt { color:#555; }
+.t-cmd    { color:var(--accent); font-weight:700; }
+.t-out    { color:#888; }
+.t-hi     { color:#fff; }
+.t-green  { color:var(--green); }
+.cursor   { display:inline-block; width:8px; height:16px; background:var(--accent); vertical-align:middle; animation:_blink 1s step-end infinite; }
+@keyframes _blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1)  { animation-delay:80ms; }
+.slide.active .auto-reveal > *:nth-child(2)  { animation-delay:220ms; }
+.slide.active .auto-reveal > *:nth-child(3)  { animation-delay:360ms; }
+.slide.active .auto-reveal > *:nth-child(4)  { animation-delay:500ms; }
+.slide.active .auto-reveal > *:nth-child(5)  { animation-delay:640ms; }
+.slide.active .auto-reveal > *:nth-child(6)  { animation-delay:780ms; }
+.slide.active .auto-reveal > *:nth-child(7)  { animation-delay:920ms; }
+.slide.active .auto-reveal > *:nth-child(8)  { animation-delay:1060ms; }
+.slide.active .auto-reveal > *:nth-child(9)  { animation-delay:1200ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ending */
+.ending-card, .ending-final { opacity:0; }
+.slide.active .ending-card { animation:_endUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay:0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay:0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay:0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay:1.25s; }
+.slide.active .ending-final { animation:_endUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar, #slide-counter { display:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes { display:block; position:fixed; bottom:0; left:0; right:0; background:rgba(0,0,0,0.88); color:#fff; padding:14px 40px; font-size:16px; line-height:1.7; border-top:2px solid var(--accent); z-index:9998; max-height:26vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ── 1. 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 2 · 2-3</p>
+    <p style="font-size:72px;font-weight:800;color:#fff;line-height:1.1;text-align:center;word-break:keep-all;">자주 쓰는 명령어<br>익히기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:22px;color:#999;">/compact · /resume 외</p>
+  </div>
+  <div class="speaker-notes">이번 강의에서는 Claude Code를 실무에서 활용할 때 자주 쓰게 될 핵심 명령어들을 소개합니다. 1-5강에서 /help, /clear, /compact 세 가지를 배웠는데요, 오늘은 거기서 더 나아가 실무에서 실제로 유용한 명령어들을 추가로 익혀봅니다.</div>
+</section>
+
+<!-- ── 2. 오늘 배울 명령어 개요 (터미널 목업) ── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;" data-step="1">
+      <span style="font-size:48px;">⌨️</span>
+      <p class="context-label">오늘 배울 명령어</p>
+    </div>
+    <div class="terminal" style="width:100%;max-width:560px;" data-step="2">
+      <div class="terminal-bar">
+        <div class="terminal-dot" style="background:#FF5F57;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#28C840;"></div>
+        <span style="font-size:13px;color:#555;margin-left:8px;">Claude Code</span>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/help</span><span class="t-out"> &nbsp;— 전체 명령어 목록</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/cost</span><span class="t-out"> &nbsp;— 토큰 사용량 확인</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/model</span><span class="t-out"> — 모델 전환</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/status</span><span class="t-out"> — 연결 상태 확인</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/clear</span><span class="t-out"> &nbsp;— 작업대 초기화</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/compact</span><span class="t-out"> — 내용 압축</span></div>
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/resume</span><span class="t-out"> — 이전 대화 재개</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">모든 명령어를 깊게 파고드는 것이 아니라, 필요할 때 꺼내 쓸 수 있는 수준으로 소개해 드릴 거예요.</div>
+</section>
+
+<!-- ── 3. /help ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <p style="font-size:52px;font-weight:800;color:var(--accent);">/help</p>
+      <p class="context-label">전체 명령어 목록 확인</p>
+    </div>
+    <div class="terminal" style="width:100%;max-width:560px;" data-step="2">
+      <div class="terminal-bar">
+        <div class="terminal-dot" style="background:#FF5F57;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#28C840;"></div>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/help</span> <span class="cursor"></span></div>
+        <div style="margin-top:6px;"><span class="t-green">Available commands:</span></div>
+        <div><span class="t-out">/help &nbsp;&nbsp;/cost &nbsp;&nbsp;/model &nbsp;&nbsp;/status</span></div>
+        <div><span class="t-out">/clear &nbsp;/compact &nbsp;/resume &nbsp;...</span></div>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:20px;color:#ccc;word-break:keep-all;">명령어가 생각나지 않을 때 <span style="color:var(--accent);font-weight:700;">가장 먼저</span> 실행하세요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">/help — Claude Code에서 사용할 수 있는 모든 명령어 목록을 화면에 출력합니다. 오늘 배울 명령어들도 여기서 전부 확인할 수 있어요. 명령어가 생각나지 않을 때, 또는 어떤 명령어가 있는지 궁금할 때 가장 먼저 실행하세요.</div>
+</section>
+
+<!-- ── 4. /cost ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <p style="font-size:52px;font-weight:800;color:var(--accent);">/cost</p>
+      <p class="context-label">토큰 사용량 확인</p>
+    </div>
+    <div data-step="2" style="display:flex;gap:16px;width:100%;">
+      <div class="card" style="flex:1;text-align:left;padding:18px 20px;">
+        <p style="font-size:14px;color:var(--accent);font-weight:700;margin-bottom:8px;">토큰이란?</p>
+        <p style="font-size:18px;color:#ccc;line-height:1.6;word-break:keep-all;">Claude Code가 처리하는 텍스트 단위<br><span style="color:#666;font-size:15px;">대화·파일이 길어질수록 ↑</span></p>
+      </div>
+      <div class="card" style="flex:1;text-align:left;padding:18px 20px;">
+        <p style="font-size:14px;color:var(--accent);font-weight:700;margin-bottom:8px;">토큰 많으면?</p>
+        <p style="font-size:18px;color:#ccc;line-height:1.6;word-break:keep-all;">응답 속도 ↓<br>비용 ↑</p>
+      </div>
+    </div>
+    <div class="terminal" style="width:100%;max-width:560px;" data-step="3">
+      <div class="terminal-bar">
+        <div class="terminal-dot" style="background:#FF5F57;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#28C840;"></div>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/cost</span></div>
+        <div style="margin-top:4px;"><span class="t-out">Tokens used: </span><span class="t-hi">12,480</span></div>
+        <div><span class="t-out">Estimated cost: </span><span class="t-green">$0.04</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">/cost — 현재 대화에서 얼마나 많은 토큰을 사용했는지 확인하는 명령어입니다. 작업이 길어질 때 주기적으로 확인하면서 /compact나 /clear로 관리하는 습관을 들이는 것이 좋습니다.</div>
+</section>
+
+<!-- ── 5. /model — Sonnet vs Opus ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <p style="font-size:52px;font-weight:800;color:var(--accent);">/model</p>
+      <p class="context-label">모델 전환 — AI의 두뇌를 바꾼다</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;">
+      <div class="card" style="text-align:center;padding:24px 18px;" data-step="2">
+        <p style="font-size:28px;font-weight:800;color:#fff;margin-bottom:10px;">Sonnet</p>
+        <p style="font-size:17px;color:var(--accent);font-weight:700;margin-bottom:10px;">⚡ 빠름 · 저비용</p>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 이메일 작성</div>
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 문서 요약</div>
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 단순 작업</div>
+        </div>
+      </div>
+      <div class="card" style="text-align:center;padding:24px 18px;border-color:rgba(255,85,0,0.35);" data-step="3">
+        <p style="font-size:28px;font-weight:800;color:#fff;margin-bottom:10px;">Opus</p>
+        <p style="font-size:17px;color:var(--accent);font-weight:700;margin-bottom:10px;">🧠 정교함 · 고품질</p>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 복잡한 분석</div>
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 정교한 결과물</div>
+          <div style="white-space:nowrap;font-size:15px;color:#888;">▸ 높은 품질 필요 시</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">/model — Claude Code에서 사용하는 AI 모델을 전환하는 명령어입니다. Sonnet은 속도가 빠르고 비용이 낮아서 이메일 작성, 문서 요약처럼 단순한 작업에 적합합니다. Opus는 느리지만 복잡한 분석이나 정교한 결과물이 필요할 때 더 높은 품질의 결과를 냅니다. 기본적으로는 Sonnet으로 작업하다가, 결과물이 기대에 미치지 못할 때 Opus로 전환해서 비교해 보세요.</div>
+</section>
+
+<!-- ── 6. /status ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <p style="font-size:52px;font-weight:800;color:var(--accent);">/status</p>
+      <p class="context-label">연결 상태 및 버전 확인</p>
+    </div>
+    <div class="terminal" style="width:100%;max-width:560px;" data-step="2">
+      <div class="terminal-bar">
+        <div class="terminal-dot" style="background:#FF5F57;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#28C840;"></div>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/status</span></div>
+        <div style="margin-top:6px;"><span class="t-out">Version: </span><span class="t-hi">claude-code 1.x.x</span></div>
+        <div><span class="t-out">Connection: </span><span class="t-green">● Connected</span></div>
+        <div><span class="t-out">Model: </span><span class="t-hi">claude-sonnet-4-6</span></div>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:19px;color:#ccc;word-break:keep-all;">동작이 이상할 때 <span style="color:var(--accent);font-weight:700;">가장 먼저</span> 확인하세요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">/status — Claude Code가 정상적으로 연결되어 있는지, 현재 버전이 무엇인지 확인하는 명령어입니다. Claude Code가 갑자기 응답이 느리거나 이상하게 동작할 때 가장 먼저 실행해 보세요. 연결 문제인지 다른 문제인지 빠르게 파악할 수 있습니다.</div>
+</section>
+
+<!-- ── 7. 컨텍스트 윈도우 개념 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">🗂️</span>
+      <p class="context-label">컨텍스트 윈도우란?</p>
+    </div>
+    <p style="font-size:36px;font-weight:700;color:#fff;word-break:keep-all;text-align:center;" data-step="2">
+      Claude Code의 <span style="color:var(--accent);">작업대</span>
+    </p>
+    <div style="width:100%;display:flex;flex-direction:column;gap:10px;" data-step="3">
+      <!-- 작업대 시각화 -->
+      <div style="width:100%;height:64px;background:#111;border-radius:10px;border:1px solid #2a2a2a;overflow:hidden;position:relative;">
+        <div style="height:100%;background:linear-gradient(90deg, rgba(255,85,0,0.5) 0%, rgba(255,85,0,0.3) 70%, transparent 100%);width:75%;transition:width 1s;"></div>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 16px;">
+          <p style="font-size:15px;color:#888;">대화 내역 · 파일 내용 · 작업 결과물</p>
+          <p style="font-size:14px;color:var(--accent);margin-left:auto;font-weight:700;">75% 사용</p>
+        </div>
+      </div>
+      <p style="font-size:18px;color:#666;text-align:center;word-break:keep-all;">작업대가 꽉 차면 → 응답 품질 ↓ · 작업 중단 가능</p>
+    </div>
+  </div>
+  <div class="speaker-notes">Claude Code는 대화할 때 작업대 위에 내용을 펼쳐놓고 일합니다. 지금까지 주고받은 대화 내역, 분석한 파일 내용, 작업 결과물이 모두 컨텍스트예요. 이 작업대에는 크기 한계가 있는데, 이 최대 크기를 컨텍스트 윈도우라고 합니다. 컨텍스트 윈도우가 가득 차면 Claude Code의 응답 품질이 떨어지거나 작업이 중단될 수 있어요.</div>
+</section>
+
+<!-- ── 8. /clear vs /compact ── -->
+<section class="slide" data-layout="two-column" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <p class="context-label" data-step="1" style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.06em;">/clear &nbsp;vs&nbsp; /compact</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;">
+      <!-- /clear -->
+      <div class="card" style="text-align:left;padding:26px 22px;" data-step="2">
+        <p style="font-size:26px;font-weight:800;color:var(--accent);margin-bottom:12px;">/clear</p>
+        <p style="font-size:30px;margin-bottom:10px;text-align:center;">🗑️</p>
+        <p style="font-size:16px;color:#888;margin-bottom:14px;word-break:keep-all;">작업대를 통째로 비움</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:15px;color:#ccc;">▸ 이전 맥락: 완전히 삭제</div>
+          <div style="white-space:nowrap;font-size:15px;color:var(--accent);font-weight:600;">▸ 새 작업 시작 시 사용</div>
+        </div>
+      </div>
+      <!-- /compact -->
+      <div class="card" style="text-align:left;padding:26px 22px;border-color:rgba(255,85,0,0.35);" data-step="3">
+        <p style="font-size:26px;font-weight:800;color:var(--accent);margin-bottom:12px;">/compact</p>
+        <p style="font-size:30px;margin-bottom:10px;text-align:center;">📋</p>
+        <p style="font-size:16px;color:#888;margin-bottom:14px;word-break:keep-all;">요약본 한 장으로 압축</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:15px;color:#ccc;">▸ 이전 맥락: 요약 유지</div>
+          <div style="white-space:nowrap;font-size:15px;color:var(--accent);font-weight:600;">▸ 공간 부족 시 사용</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">/clear는 작업대 위의 모든 것을 치워버립니다. 새로운 작업을 시작할 때마다 습관적으로 실행하는 것을 권장합니다. /compact는 내용을 한 장의 요약본으로 압축해서 공간을 확보합니다. 작업 맥락은 유지하면서 공간을 넓히는 거예요. 작업이 한창 진행 중인데 컨텍스트가 가득 차오를 것 같을 때 사용하세요.</div>
+</section>
+
+<!-- ── 9. /resume ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <p style="font-size:52px;font-weight:800;color:var(--accent);">/resume</p>
+      <p class="context-label">이전 대화 이어가기</p>
+    </div>
+    <div class="terminal" style="width:100%;max-width:560px;" data-step="2">
+      <div class="terminal-bar">
+        <div class="terminal-dot" style="background:#FF5F57;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#28C840;"></div>
+      </div>
+      <div class="terminal-body">
+        <div><span class="t-prompt">$ </span><span class="t-cmd">/resume</span></div>
+        <div style="margin-top:6px;"><span class="t-green">Select a session:</span></div>
+        <div><span class="t-out">&nbsp;▸ </span><span class="t-hi">오늘 14:32</span><span class="t-out"> — 회의록 분석 작업</span></div>
+        <div><span class="t-out">&nbsp;&nbsp; </span><span class="t-out">어제 09:15 — 엑셀 차트 생성</span></div>
+        <div><span class="t-out">&nbsp;&nbsp; </span><span class="t-out">3일 전 &nbsp;&nbsp;— 보고서 작성</span></div>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:19px;color:#ccc;word-break:keep-all;">/clear로 삭제하기 전까지 <span style="color:var(--accent);font-weight:700;">언제든 재개</span> 가능</p>
+    </div>
+  </div>
+  <div class="speaker-notes">/resume — Claude Code를 종료했다가 다시 실행하면 이전 대화가 사라진 것처럼 보입니다. 그런데 /resume을 입력하면 이전에 진행하던 대화를 다시 불러올 수 있어요. 어제 진행하던 문서 분석 작업을 오늘 이어서 해야 할 때, 또는 중간에 급하게 다른 작업을 하고 다시 원래 작업으로 돌아와야 할 때 유용합니다.</div>
+</section>
+
+<!-- ── 10. 전체 정리 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;padding:40px 200px;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:12px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:40px;">📋</span>
+      <p class="context-label">오늘 배운 명령어 정리</p>
+    </div>
+    <!-- 명령어 테이블 -->
+    <div style="width:100%;border:1px solid #1e1e1e;border-radius:12px;overflow:hidden;">
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;background:#111;border-bottom:1px solid #1e1e1e;">
+        <div style="padding:10px 14px;font-size:13px;color:#555;font-weight:600;">명령어</div>
+        <div style="padding:10px 14px;font-size:13px;color:#555;font-weight:600;border-left:1px solid #1e1e1e;">기능</div>
+        <div style="padding:10px 14px;font-size:13px;color:#555;font-weight:600;border-left:1px solid #1e1e1e;">활용 시점</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/help</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">전체 명령어 목록</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">모를 때 항상</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/cost</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">토큰 사용량 확인</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">대화 길어질 때</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/model</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">모델 전환</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">작업 난이도에 따라</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/status</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">연결 상태 확인</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">동작 이상할 때</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/clear</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">작업대 전체 초기화</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">새 작업 시작 시</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;border-bottom:1px solid #111;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/compact</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">내용 요약 압축</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">공간 부족할 때</div>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr 1fr;">
+        <div style="padding:10px 14px;font-size:16px;font-weight:700;color:var(--accent);font-family:monospace;">/resume</div>
+        <div style="padding:10px 14px;font-size:15px;color:#ccc;border-left:1px solid #111;">이전 대화 재개</div>
+        <div style="padding:10px 14px;font-size:15px;color:#888;border-left:1px solid #111;">이전 작업 이어갈 때</div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">이 명령어들을 한 번에 다 외울 필요는 없습니다. 실습을 진행하면서 자연스럽게 익숙해지게 됩니다. 모를 때는 언제든지 /help로 목록을 확인하세요.</div>
+</section>
+
+<!-- ── 11. 다음 강의 예고 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.09) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:48px;">⬇️</span>
+      <p class="context-label">다음 강의</p>
+    </div>
+    <p style="font-size:48px;font-weight:800;color:#fff;word-break:keep-all;text-align:center;" data-step="2">
+      <span style="color:var(--accent);">문서 자동 정리</span>하기
+    </p>
+    <div style="display:flex;gap:14px;" data-step="3">
+      <div class="card" style="padding:12px 18px;text-align:center;">
+        <span style="font-size:24px;">📄</span>
+        <p style="font-size:14px;color:#888;margin-top:4px;">회의록</p>
+      </div>
+      <div class="card" style="padding:12px 18px;text-align:center;">
+        <span style="font-size:24px;">📧</span>
+        <p style="font-size:14px;color:#888;margin-top:4px;">이메일</p>
+      </div>
+      <div class="card" style="padding:12px 18px;text-align:center;">
+        <span style="font-size:24px;">📊</span>
+        <p style="font-size:14px;color:#888;margin-top:4px;">보고서</p>
+      </div>
+      <div style="display:flex;align-items:center;padding:0 4px;">
+        <span style="font-size:18px;color:#444;">→</span>
+      </div>
+      <div class="highlight-box" style="padding:12px 18px;text-align:center;">
+        <span style="font-size:24px;">🤖</span>
+        <p style="font-size:14px;color:var(--accent);font-weight:700;margin-top:4px;white-space:nowrap;">자동 정리·요약</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">다음 강의에서는 Claude Code로 실무 문서를 자동으로 정리하고 요약하는 방법을 실습합니다. 그럼 다음 강의에서 만나요!</div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const EFFECT = 'fade', DURATION = 630;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides = [...document.querySelectorAll('.slide')];
+const state = { current: 0, step: 0, busy: false };
+const deck = document.getElementById('deck');
+
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  if (!REDUCED.matches) {
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try { if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`); } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx, dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? next() : prev(); }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => { const i = e.state?.i ?? 0; goTo(i, false); });
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.classList.remove('active'); s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

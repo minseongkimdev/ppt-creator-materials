@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-5강 — 실무 데이터로 대시보드 HTML 자동 생성하기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text:    #ffffff; --subtext: #cccccc; --muted:   #888888;
+  --accent:  #FF5500; --green:   #00FF87;
+}
+
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]        { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"]{ display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:18px; text-align:center; }
+.slide[data-layout="narrative"]    { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:24px; }
+
+.eyebrow       { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888; letter-spacing:0.02em; word-break:keep-all; }
+.heading       { font-size:42px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:4px 0; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:18px 24px; }
+
+.prompt-block {
+  background:#080808; border-radius:10px; padding:13px 17px;
+  border:1px solid #252525;
+  font-family:'Fira Code','D2Coding','Courier New',monospace;
+  font-size:13px; line-height:1.9; text-align:left; width:100%;
+}
+.prompt-block .mention { color:#FF5500; font-weight:600; }
+.prompt-block .cmd     { color:#e8e8e8; }
+.prompt-block .bullet  { color:#444; }
+.prompt-block .sub     { color:#333; }
+.prompt-block .fmt     { color:var(--accent); font-size:12px; }
+
+.pattern-card {
+  display:flex; flex-direction:column; gap:6px;
+  padding:13px 18px; background:#111; border-radius:12px;
+  border:1px solid #1c1c1c; text-align:left; width:100%;
+}
+.pattern-step { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:0.08em; }
+.pattern-name { font-size:16px; font-weight:600; color:#fff; }
+.pattern-code {
+  font-family:'Fira Code',monospace; font-size:12px; color:#555;
+  background:#080808; padding:7px 10px; border-radius:6px; border:1px solid #1a1a1a;
+  line-height:1.75;
+}
+.pattern-code .m { color:#FF5500; }
+.pattern-code .v { color:#555; }
+
+.indexed-item { display:flex; align-items:baseline; gap:16px; }
+.indexed-num  { font-size:24px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay:0ms; }
+[data-step].visible:nth-child(2) { transition-delay:60ms; }
+[data-step].visible:nth-child(3) { transition-delay:120ms; }
+[data-step].visible:nth-child(4) { transition-delay:180ms; }
+[data-step].visible:nth-child(5) { transition-delay:240ms; }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.88)} to{opacity:1;transform:scale(1)} }
+
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+#progress-bar, #slide-counter { display:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ════════ SLIDE 1: 타이틀 ════════ -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-5</p>
+    <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">실무 데이터로<br>대시보드 HTML 자동 생성하기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">한 줄로 인터랙티브 대시보드 완성</p>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 2: 대시보드란? ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;position:relative;">
+    <p class="context-label">대시보드란 무엇인가?</p>
+    <!-- Step 1: 자동차 계기판 비유 -->
+    <div data-step="1" style="display:flex;align-items:center;gap:20px;width:100%;justify-content:center;">
+      <div style="padding:18px 24px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:center;flex:1;">
+        <p style="font-size:28px;margin-bottom:8px;">🚗</p>
+        <p style="font-size:15px;font-weight:700;color:#fff;margin-bottom:6px;">자동차 계기판</p>
+        <p style="font-size:13px;color:#555;word-break:keep-all;line-height:1.5;">속도계 · 연료계 · 온도계<br>한 화면에서 상태 파악</p>
+      </div>
+      <div style="font-size:22px;color:var(--accent);font-weight:700;flex-shrink:0;">=</div>
+      <div style="padding:18px 24px;background:#111;border-radius:12px;border:1px solid rgba(255,85,0,0.35);text-align:center;flex:1;">
+        <p style="font-size:28px;margin-bottom:8px;">🖥️</p>
+        <p style="font-size:15px;font-weight:700;color:var(--accent);margin-bottom:6px;">데이터 대시보드</p>
+        <p style="font-size:13px;color:#888;word-break:keep-all;line-height:1.5;">매출 · 지역비중 · 월별 추이<br>한 화면에서 현황 파악</p>
+      </div>
+    </div>
+    <!-- Step 2: PNG vs HTML 차이 -->
+    <div data-step="2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;">
+      <div style="padding:16px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;display:flex;align-items:center;gap:12px;">
+        <span style="font-size:26px;flex-shrink:0;opacity:0.5;">🖼️</span>
+        <div style="text-align:left;">
+          <p style="font-size:15px;font-weight:700;color:#666;">PNG 차트</p>
+          <p style="font-size:13px;color:#444;word-break:keep-all;">정적 이미지 · 마우스 올려도 반응 없음</p>
+        </div>
+      </div>
+      <div style="padding:16px 20px;background:#111;border-radius:12px;border:1px solid rgba(255,85,0,0.3);display:flex;align-items:center;gap:12px;">
+        <span style="font-size:26px;flex-shrink:0;">⚡</span>
+        <div style="text-align:left;">
+          <p style="font-size:15px;font-weight:700;color:var(--accent);">HTML 대시보드</p>
+          <p style="font-size:13px;color:#888;word-break:keep-all;">인터랙티브 · 마우스 오버 수치 · 필터링</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">자동차 계기판처럼 여러 데이터를 한 화면에 모아서 보여주는 페이지. PNG는 정적, HTML은 인터랙티브(마우스 오버, 필터링).</div>
+</section>
+
+<!-- ════════ SLIDE 3: 실습 1 — 한 줄로 대시보드 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🖥️</span>
+      <p class="eyebrow">실습 1</p>
+      <h2 class="heading" style="font-size:34px;">한 줄로 대시보드 만들기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 2줄짜리 프롬프트 -->
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-clean.csv</span>
+      <span class="cmd"> 이 데이터로 대시보드 만들어줘<br>dashboard.html로 저장해줘</span>
+    </div>
+    <!-- 결과 미니 브라우저 -->
+    <div data-step="3" data-anim="pop" style="width:100%;background:#0e0e0e;border-radius:10px;padding:12px;border:1px solid #2a2a2a;">
+      <div style="display:flex;align-items:center;gap:5px;margin-bottom:10px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#ff5f57;display:inline-block;"></span>
+        <span style="width:8px;height:8px;border-radius:50%;background:#febc2e;display:inline-block;"></span>
+        <span style="width:8px;height:8px;border-radius:50%;background:#28c840;display:inline-block;"></span>
+        <div style="flex:1;background:#1c1c1c;border-radius:4px;height:14px;margin-left:8px;display:flex;align-items:center;justify-content:center;">
+          <span style="font-size:10px;color:#444;">dashboard.html</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <div style="background:#1a1a1a;border-radius:6px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:11px;color:var(--accent);">📈 월별 추이</span>
+        </div>
+        <div style="background:#1a1a1a;border-radius:6px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:11px;color:var(--accent);">📊 제품별 매출</span>
+        </div>
+        <div style="background:#1a1a1a;border-radius:6px;height:32px;grid-column:span 2;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:10px;color:#555;">마우스 올리면 수치 표시 ✦ 인터랙티브</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">딱 두 줄 입력으로 인터랙티브 대시보드가 만들어집니다. 이게 오늘 강의의 핵심 체험. 파일 목록에서 우클릭 → 브라우저로 열기.</div>
+</section>
+
+<!-- ════════ SLIDE 4: 실습 2 — 구성 지정 대시보드 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🗂️</span>
+      <p class="eyebrow">실습 2</p>
+      <h2 class="heading" style="font-size:34px;">원하는 구성으로 대시보드 만들기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 레이아웃 다이어그램 -->
+    <div data-step="2" style="width:100%;background:#0e0e0e;border-radius:10px;padding:12px;border:1px solid #2a2a2a;">
+      <div style="display:flex;align-items:center;gap:5px;margin-bottom:8px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:#ff5f57;display:inline-block;"></span>
+        <span style="width:7px;height:7px;border-radius:50%;background:#febc2e;display:inline-block;"></span>
+        <span style="width:7px;height:7px;border-radius:50%;background:#28c840;display:inline-block;"></span>
+        <div style="flex:1;background:#1c1c1c;border-radius:3px;height:12px;margin-left:6px;display:flex;align-items:center;justify-content:center;">
+          <span style="font-size:9px;color:#444;">dashboard-v2.html</span>
+        </div>
+      </div>
+      <!-- KPI 카드 4개 -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:5px;">
+        <div style="background:#1c1c1c;border-radius:5px;padding:6px;text-align:center;border:1px solid #252525;">
+          <p style="font-size:9px;color:#555;">총 매출액</p>
+          <p style="font-size:12px;color:var(--accent);font-weight:700;">48.2억</p>
+        </div>
+        <div style="background:#1c1c1c;border-radius:5px;padding:6px;text-align:center;border:1px solid #252525;">
+          <p style="font-size:9px;color:#555;">영업이익</p>
+          <p style="font-size:12px;color:var(--accent);font-weight:700;">9.6억</p>
+        </div>
+        <div style="background:#1c1c1c;border-radius:5px;padding:6px;text-align:center;border:1px solid #252525;">
+          <p style="font-size:9px;color:#555;">평균 이익률</p>
+          <p style="font-size:12px;color:var(--accent);font-weight:700;">19.9%</p>
+        </div>
+        <div style="background:#1c1c1c;border-radius:5px;padding:6px;text-align:center;border:1px solid #252525;">
+          <p style="font-size:9px;color:#555;">거래 건수</p>
+          <p style="font-size:12px;color:var(--accent);font-weight:700;">96건</p>
+        </div>
+      </div>
+      <!-- 중단 차트 2개 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px;">
+        <div style="background:#1a1a1a;border-radius:5px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:10px;color:#555;">📈 월별 매출 추이</span>
+        </div>
+        <div style="background:#1a1a1a;border-radius:5px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:10px;color:#555;">📊 제품분류별 매출</span>
+        </div>
+      </div>
+      <!-- 하단 차트 2개 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <div style="background:#1a1a1a;border-radius:5px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:10px;color:#555;">🥧 지역별 비중</span>
+        </div>
+        <div style="background:#1a1a1a;border-radius:5px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid #222;">
+          <span style="font-size:10px;color:#555;">📊 담당자별 실적</span>
+        </div>
+      </div>
+    </div>
+    <!-- 핵심 포인트 -->
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">상단 · 중단 · 하단 <span style="color:var(--accent);font-weight:700;">레이아웃을 직접 지정</span>해서 만들기</p>
+    </div>
+  </div>
+  <div class="speaker-notes">구성을 상세 지정: 상단 KPI 4개, 중단 좌(선차트)/우(막대), 하단 좌(원형)/우(가로막대). 디자인도 배경색·차트색·제목 지정. 파일명: dashboard-v2.html</div>
+</section>
+
+<!-- ════════ SLIDE 5: 실습 3 — 부분 수정 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✏️</span>
+      <p class="eyebrow">실습 3</p>
+      <h2 class="heading" style="font-size:34px;">부분 수정 요청하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">dashboard-v2.html</span>
+      <span class="cmd">에서 다음을 수정해줘</span><br>
+      <span class="bullet">- 상단 지표 카드 배경색을 파란색 계열로 변경</span><br>
+      <span class="bullet">- 월별 매출 추이 차트에 목표 매출선(월 4억 원) 추가</span><br>
+      <span class="bullet">- 페이지 하단에 '데이터 기준: 2024년 1월~12월' 추가</span><br>
+      <span class="fmt">수정 후 같은 파일명으로 저장해줘</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">처음부터 다시 만들 필요 없이<br><span style="color:var(--accent);font-weight:700;">마음에 들지 않는 부분만</span> 말로 수정</p>
+    </div>
+  </div>
+  <div class="speaker-notes">파일명을 명시하고 수정 항목을 나열. 저장 후 브라우저 새로고침으로 바로 확인. 처음부터 다시 만들 필요 없음.</div>
+</section>
+
+<!-- ════════ SLIDE 6: 실습 4 — 필터 기능 추가 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🎛️</span>
+      <p class="eyebrow">실습 4</p>
+      <h2 class="heading" style="font-size:34px;">필터 기능 추가하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">dashboard-v2.html</span>
+      <span class="cmd">에 필터 기능을 추가해줘</span><br>
+      <span class="bullet">- 상단에 지역 선택 드롭다운 추가</span><br>
+      <span class="bullet">&nbsp;&nbsp;(전체 / 서울 / 경기 / 부산 / 대구 / 인천 / 광주)</span><br>
+      <span class="bullet">- 필터 선택 시 모든 차트가 해당 지역 데이터로 업데이트</span><br>
+      <span class="bullet">- 전체 선택 시 원래 전체 데이터로 복원</span><br>
+      <span class="fmt">파일명: dashboard-final.html</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">드롭다운 지역 선택 → 모든 차트 동시 업데이트<br>이것이 오늘 강의의 <span style="color:var(--accent);font-weight:700;">최종 결과물</span> — dashboard-final.html</p>
+    </div>
+  </div>
+  <div class="speaker-notes">필터 기능이 있으면 같은 대시보드로 지역별·제품별 등 다양한 각도로 분석 가능. 활용도가 크게 높아짐.</div>
+</section>
+
+<!-- ════════ SLIDE 7: 프롬프트 패턴 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:36px;line-height:1;">📌</span>
+      <h2 class="heading" style="font-size:32px;">대시보드 프롬프트 패턴</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="1" class="pattern-card">
+      <p class="pattern-step">한 줄 생성</p>
+      <p class="pattern-name">빠르게 뽑기</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> 이 데이터로 대시보드 만들어줘 · [파일명].html로 저장해줘</span>
+      </div>
+    </div>
+    <div data-step="2" class="pattern-card">
+      <p class="pattern-step">구성 지정 생성</p>
+      <p class="pattern-name">레이아웃 직접 설계하기</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> 인터랙티브 대시보드 만들어줘<br>
+        &nbsp;&nbsp;상단: [KPI 카드] · 중단: [차트 배치] · 하단: [차트 배치]<br>
+        &nbsp;&nbsp;배경색/차트색/제목 지정 · [파일명].html</span>
+      </div>
+    </div>
+    <div data-step="3" class="pattern-card">
+      <p class="pattern-step">부분 수정</p>
+      <p class="pattern-name">마음에 안 드는 부분만</p>
+      <div class="pattern-code">
+        <span class="m">[파일명].html</span>
+        <span class="v">에서 다음을 수정해줘<br>
+        &nbsp;&nbsp;- [수정 항목] → 같은 파일명으로 저장</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">3가지 패턴을 prompt-templates.md에 추가. 처음에는 한 줄로 빠르게 만들고, 필요하면 구성 지정 후 부분 수정하는 순서로.</div>
+</section>
+
+<!-- ════════ SLIDE 8: 오늘 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">①</span>
+      <span class="indexed-content" style="font-size:19px;">한 줄로 인터랙티브 대시보드 만들기</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">②</span>
+      <span class="indexed-content" style="font-size:19px;">상단 · 중단 · 하단 레이아웃 직접 지정</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">③</span>
+      <span class="indexed-content" style="font-size:19px;">부분 수정 요청으로 디자인 다듬기</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">④</span>
+      <span class="indexed-content" style="font-size:19px;">지역 필터 드롭다운 → 차트 동시 업데이트</span>
+    </div>
+    <div style="width:100%;padding:14px 20px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.25);display:flex;align-items:center;gap:12px;">
+      <span style="font-size:18px;">▶</span>
+      <p style="font-size:16px;color:#888;word-break:keep-all;">다음 강의 — <span style="color:var(--accent);">3-6강:</span> 분석 결과를 표와 서술형 보고서로 자동 출력하기</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{opacity:0},{opacity:1}], t),
+      cur.animate([{opacity:1},{opacity:0}], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({i:index}, '', `#slide-${index+1}`);
+    else      history.replaceState({i:index}, '', `#slide-${index+1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0, ty=0, tt=0;
+document.addEventListener('touchstart', e => { tx=e.touches[0].pageX; ty=e.touches[0].pageY; tt=Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX-tx) > Math.abs(e.touches[0].pageY-ty)) e.preventDefault();
+}, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now()-tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1]-1, slides.length-1) : 0;
+  state.current = start;
+  slides.forEach((s,i) => { s.classList.remove('active'); s.style.opacity = i===start?'1':'0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({i:start}, '', `#slide-${start+1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

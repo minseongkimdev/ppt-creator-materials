@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-6강 — 분석 결과를 표와 요약 보고서로 자동 출력하기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:#000000; --surface:#111111; --surface2:#1c1c1c;
+  --text:#ffffff; --subtext:#cccccc; --muted:#888888;
+  --accent:#FF5500; --green:#00FF87;
+}
+
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]        { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"]{ display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:18px; text-align:center; }
+.slide[data-layout="narrative"]    { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:24px; }
+
+.eyebrow       { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888; letter-spacing:0.02em; word-break:keep-all; }
+.heading       { font-size:42px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:4px 0; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:18px 24px; }
+
+.prompt-block {
+  background:#080808; border-radius:10px; padding:13px 17px;
+  border:1px solid #252525;
+  font-family:'Fira Code','D2Coding','Courier New',monospace;
+  font-size:13px; line-height:1.9; text-align:left; width:100%;
+}
+.prompt-block .mention { color:#FF5500; font-weight:600; }
+.prompt-block .cmd     { color:#e8e8e8; }
+.prompt-block .bullet  { color:#444; }
+.prompt-block .sub     { color:#333; }
+.prompt-block .fmt     { color:var(--accent); font-size:12px; }
+
+.pattern-card {
+  display:flex; flex-direction:column; gap:5px;
+  padding:11px 16px; background:#111; border-radius:12px;
+  border:1px solid #1c1c1c; text-align:left; width:100%;
+}
+.pattern-step { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:0.08em; }
+.pattern-name { font-size:15px; font-weight:600; color:#fff; }
+.pattern-code {
+  font-family:'Fira Code',monospace; font-size:12px; color:#555;
+  background:#080808; padding:6px 10px; border-radius:6px; border:1px solid #1a1a1a;
+  line-height:1.7;
+}
+.pattern-code .m { color:#FF5500; }
+
+.indexed-item { display:flex; align-items:baseline; gap:16px; }
+.indexed-num  { font-size:24px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay:0ms; }
+[data-step].visible:nth-child(2) { transition-delay:60ms; }
+[data-step].visible:nth-child(3) { transition-delay:120ms; }
+[data-step].visible:nth-child(4) { transition-delay:180ms; }
+[data-step].visible:nth-child(5) { transition-delay:240ms; }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.88)} to{opacity:1;transform:scale(1)} }
+
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+#progress-bar, #slide-counter { display:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ════════ SLIDE 1: 타이틀 ════════ -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-6</p>
+    <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">분석 결과를 표와 요약<br>보고서로 자동 출력하기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">바로 제출 가능한 수준의 결과물</p>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 2: 왜 보고서가 필요한가? ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;position:relative;">
+    <p class="context-label">차트만으로는 부족할 때</p>
+    <!-- Step 1: 차트 vs 보고서 -->
+    <div data-step="1" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;">
+      <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid #1c1c1c;text-align:left;">
+        <p style="font-size:13px;color:#555;font-weight:700;margin-bottom:8px;">차트 이미지 (PNG)</p>
+        <p style="font-size:28px;margin-bottom:8px;opacity:0.5;">📊</p>
+        <p style="font-size:14px;color:#444;word-break:keep-all;line-height:1.6;">시각적으로 보기 좋음<br>수치가 글로 설명 안 됨<br>팀장 보고 시 부족할 수 있음</p>
+      </div>
+      <div style="padding:18px 20px;background:#111;border-radius:12px;border:1px solid rgba(255,85,0,0.3);text-align:left;">
+        <p style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:8px;">분석 보고서 (MD / TXT)</p>
+        <p style="font-size:28px;margin-bottom:8px;">📄</p>
+        <p style="font-size:14px;color:#888;word-break:keep-all;line-height:1.6;">수치 + 표 + 서술 설명<br>인사이트가 글로 전달됨<br>그대로 공유·제출 가능</p>
+      </div>
+    </div>
+    <!-- Step 2: 오늘 목표 -->
+    <div data-step="2" data-anim="pop" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:20px;font-weight:700;color:#fff;word-break:keep-all;">표 3개 + 서술형 보고서 →<br><span style="color:var(--accent);">sales-report.md</span> 파일 1개로 완성</p>
+    </div>
+  </div>
+  <div class="speaker-notes">차트는 시각적으로 좋지만 팀장 보고·타팀 공유 시에는 수치와 설명이 글로 정리된 문서가 더 설득력 있음. 오늘 MD 파일 1개 완성.</div>
+</section>
+
+<!-- ════════ SLIDE 3: 실습 1 — 마크다운 테이블 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">📋</span>
+      <p class="eyebrow">실습 1</p>
+      <h2 class="heading" style="font-size:34px;">마크다운 테이블 자동 생성하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-clean.csv</span>
+      <span class="cmd"> 다음 항목을 마크다운 테이블로 정리해줘</span><br>
+      <br>
+      <span class="bullet">표 1: 제품분류별 실적 요약</span><br>
+      <span class="sub">  - 제품분류 / 총 매출액 / 영업이익 / 이익률 / 거래 건수 + 합계</span><br>
+      <span class="bullet">표 2: 지역별 실적 요약</span><br>
+      <span class="sub">  - 지역 / 담당자 / 총 매출액 / 목표달성률 · 매출액 내림차순</span><br>
+      <span class="bullet">표 3: 월별 매출 추이</span><br>
+      <span class="sub">  - 월 / 매출액 / 전월 대비 증감액 / 증감률</span><br>
+      <span class="fmt">형식: 마크다운 테이블</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">노션 · 깃허브 · 슬랙에 붙여넣으면<br><span style="color:var(--accent);font-weight:700;">바로 깔끔한 표로 렌더링</span>됩니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">마크다운 테이블은 | 기호로 구분된 텍스트. 노션·슬랙·깃허브에서 그대로 표로 렌더링됨. 실무 활용도 높음.</div>
+</section>
+
+<!-- ════════ SLIDE 4: 실습 2 — 서술형 보고서 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✍️</span>
+      <p class="eyebrow">실습 2</p>
+      <h2 class="heading" style="font-size:34px;">서술형 분석 보고서 작성하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 5섹션 구성 -->
+    <div data-step="2" style="display:flex;flex-direction:column;gap:8px;width:100%;">
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:10px 16px;background:#111;border-radius:8px;border:1px solid #1c1c1c;text-align:left;">
+        <span style="font-size:14px;font-weight:700;color:var(--accent);white-space:nowrap;">1.</span>
+        <p style="font-size:15px;color:#ccc;">전체 요약 <span style="color:#555;font-size:13px;">— 분석 기간, 총 매출, 주요 성과, 개선 필요 사항</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:10px 16px;background:#111;border-radius:8px;border:1px solid #1c1c1c;text-align:left;">
+        <span style="font-size:14px;font-weight:700;color:var(--accent);white-space:nowrap;">2.</span>
+        <p style="font-size:15px;color:#ccc;">제품별 분석 <span style="color:#555;font-size:13px;">— 매출 규모, 이익률, 특이사항</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:10px 16px;background:#111;border-radius:8px;border:1px solid #1c1c1c;text-align:left;">
+        <span style="font-size:14px;font-weight:700;color:var(--accent);white-space:nowrap;">3.</span>
+        <p style="font-size:15px;color:#ccc;">지역별 분석 <span style="color:#555;font-size:13px;">— 상위·하위 지역 비교</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:10px 16px;background:#111;border-radius:8px;border:1px solid #1c1c1c;text-align:left;">
+        <span style="font-size:14px;font-weight:700;color:var(--accent);white-space:nowrap;">4.</span>
+        <p style="font-size:15px;color:#ccc;">월별 추이 분석 <span style="color:#555;font-size:13px;">— 성수기·비수기, 성장 추세</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding:10px 16px;background:#111;border-radius:8px;border:1px solid rgba(255,85,0,0.25);text-align:left;">
+        <span style="font-size:14px;font-weight:700;color:var(--accent);white-space:nowrap;">5.</span>
+        <p style="font-size:15px;color:#ccc;">종합 의견 및 제언 <span style="color:#555;font-size:13px;">— 다음 분기 집중 과제 2가지</span></p>
+      </div>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">조건: 전문 용어 없이 · <span style="color:var(--accent);font-weight:700;">수치를 반드시 포함</span>한 근거 있는 서술</p>
+    </div>
+  </div>
+  <div class="speaker-notes">숫자만 나열된 표와 달리 인사이트를 글로 전달. 팀장에게 바로 보고할 수 있는 수준으로 나옴. 수치 포함 조건 필수.</div>
+</section>
+
+<!-- ════════ SLIDE 5: 실습 3 — 통합 MD 파일 저장 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">💾</span>
+      <p class="eyebrow">실습 3</p>
+      <h2 class="heading" style="font-size:34px;">표 + 서술형 통합 파일 저장</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- MD 파일 구조 목업 -->
+    <div data-step="2" style="width:100%;background:#080808;border-radius:10px;padding:14px 18px;border:1px solid #222;font-family:monospace;font-size:13px;text-align:left;line-height:1.9;">
+      <div style="color:var(--accent);font-weight:700;"># 2024년 영업 실적 분석 보고서</div>
+      <div style="color:#444;font-size:11px;margin-bottom:8px;">작성일: 2024-12-31 &nbsp;·&nbsp; 분석 도구: Claude Code</div>
+      <div style="color:#666;">## 1. 전체 요약</div>
+      <div style="color:#666;">## 2. 제품별 실적 &nbsp;<span style="color:#333;">(표 + 서술)</span></div>
+      <div style="color:#666;">## 3. 지역별 실적 &nbsp;<span style="color:#333;">(표 + 서술)</span></div>
+      <div style="color:#666;">## 4. 월별 매출 추이 &nbsp;<span style="color:#333;">(표 + 서술)</span></div>
+      <div style="color:#666;">## 5. 종합 의견 및 제언</div>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:17px;color:#ccc;word-break:keep-all;">왼쪽 파일 목록에 <span style="color:var(--accent);font-weight:700;">sales-report.md</span> 생성 확인</p>
+    </div>
+  </div>
+  <div class="speaker-notes">표 3개 + 서술형 5섹션을 하나의 MD 파일로 통합. 프롬프트에 원하는 문서 구조를 직접 지정하면 그 형식대로 저장됨.</div>
+</section>
+
+<!-- ════════ SLIDE 6: 실습 4·5 — TXT 변환 + 섹션 업데이트 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🔧</span>
+      <p class="eyebrow">실습 4 · 5</p>
+      <h2 class="heading" style="font-size:34px;">TXT 변환 + 섹션 업데이트</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- TXT 변환 -->
+    <div data-step="2" class="prompt-block">
+      <span class="mention">sales-report.md</span>
+      <span class="cmd"> 마크다운 기호 없이 일반 텍스트로 변환해줘</span><br>
+      <span class="bullet">- # 헤더 기호 제거, 줄바꿈으로 섹션 구분</span><br>
+      <span class="bullet">- ** 굵은 글씨 기호 제거</span><br>
+      <span class="fmt">파일명: sales-report.txt</span>
+    </div>
+    <!-- 섹션 업데이트 -->
+    <div data-step="3" class="prompt-block">
+      <span class="mention">sales-report.md</span>
+      <span class="cmd">에서 '종합 의견 및 제언' 섹션만 다시 작성해줘</span><br>
+      <span class="bullet">- 가구·인테리어 납기 문제 개선 방안 포함</span><br>
+      <span class="bullet">- 4분기 중점 추진 과제 3가지로 마무리</span><br>
+      <span class="fmt">해당 섹션만 교체해서 같은 파일에 저장</span>
+    </div>
+  </div>
+  <div class="speaker-notes">MD는 마크다운 지원 도구용, TXT는 이메일·일반 문서 공유용. 섹션 업데이트는 전체를 다시 만들지 않고 필요한 부분만 수정 가능.</div>
+</section>
+
+<!-- ════════ SLIDE 7: 프롬프트 패턴 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="4">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:11px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:36px;line-height:1;">📌</span>
+      <h2 class="heading" style="font-size:32px;">보고서 생성 프롬프트 패턴</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="1" class="pattern-card">
+      <p class="pattern-step">표 생성</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span style="color:#555;"> 다음 항목을 마크다운 테이블로 정리해줘<br>
+        &nbsp;&nbsp;표 N: [제목] · 열 구성: [열 이름] · [정렬 기준]</span>
+      </div>
+    </div>
+    <div data-step="2" class="pattern-card">
+      <p class="pattern-step">서술형 보고서</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span style="color:#555;"> 서술형 분석 보고서를 작성해줘<br>
+        &nbsp;&nbsp;1. [섹션] ([분량]) · 2. [섹션] / 조건: 수치 포함·전문 용어 없이</span>
+      </div>
+    </div>
+    <div data-step="3" class="pattern-card">
+      <p class="pattern-step">파일 저장</p>
+      <div class="pattern-code">
+        <span style="color:#555;">지금까지 작성한 내용을 [파일명].md로 저장해줘<br>
+        &nbsp;&nbsp;형식: # 제목 / ## 섹션 / (표) / (서술)</span>
+      </div>
+    </div>
+    <div data-step="4" class="pattern-card">
+      <p class="pattern-step">섹션 업데이트</p>
+      <div class="pattern-code">
+        <span class="m">[파일명].md</span>
+        <span style="color:#555;">에서 '[섹션명]' 섹션만 다시 작성해줘<br>
+        &nbsp;&nbsp;추가 조건: [수정 방향] → 같은 파일에 교체 저장</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">4가지 패턴을 prompt-templates.md에 추가. 순서: 표 생성 → 서술형 → 파일 저장 → 필요 시 섹션 업데이트.</div>
+</section>
+
+<!-- ════════ SLIDE 8: 오늘 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">①</span>
+      <span class="indexed-content" style="font-size:19px;">마크다운 테이블로 핵심 수치 표 3개 정리</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">②</span>
+      <span class="indexed-content" style="font-size:19px;">5섹션 서술형 보고서 — 수치 기반 근거 있는 서술</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">③</span>
+      <span class="indexed-content" style="font-size:19px;">표 + 서술 통합 → <span style="color:var(--accent);">sales-report.md</span> 저장</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">④</span>
+      <span class="indexed-content" style="font-size:19px;">TXT 변환 + 특정 섹션만 업데이트</span>
+    </div>
+    <div style="width:100%;padding:14px 20px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.25);display:flex;align-items:center;gap:12px;">
+      <span style="font-size:18px;">▶</span>
+      <p style="font-size:16px;color:#888;word-break:keep-all;">다음 강의 — <span style="color:var(--accent);">3-7강:</span> 지금까지의 분석·시각화 흐름을 Skill로 저장해서 한 번에 실행</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{opacity:0},{opacity:1}], t),
+      cur.animate([{opacity:1},{opacity:0}], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({i:index}, '', `#slide-${index+1}`);
+    else      history.replaceState({i:index}, '', `#slide-${index+1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0, ty=0, tt=0;
+document.addEventListener('touchstart', e => { tx=e.touches[0].pageX; ty=e.touches[0].pageY; tt=Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX-tx) > Math.abs(e.touches[0].pageY-ty)) e.preventDefault();
+}, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now()-tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1]-1, slides.length-1) : 0;
+  state.current = start;
+  slides.forEach((s,i) => { s.classList.remove('active'); s.style.opacity = i===start?'1':'0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({i:start}, '', `#slide-${start+1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

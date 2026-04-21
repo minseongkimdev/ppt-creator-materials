@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4-2강. 오케스트레이션과 서브에이전트란?</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 320px; gap: 28px;
+  text-align: center; align-items: start; justify-items: center;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="narrative-split"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="narrative-split"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.quote-text { font-size: 36px; line-height: 1.55; word-break: keep-all; overflow-wrap: break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+.quote-cite { font-size: 22px; color: var(--muted); margin-top: 24px; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 26px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; overflow-wrap: break-word; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 텍스트 색상 ── */
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+.dimmed       { opacity: 0.3; }
+
+/* ── 장식 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin: 8px auto;
+}
+
+/* ── 인덱스 아이템 ── */
+.indexed-item {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  column-gap: 24px;
+  align-items: baseline;
+  text-align: left;
+}
+.indexed-num {
+  font-size: 28px; font-weight: 800; color: var(--accent);
+  flex-shrink: 0; text-align: right;
+}
+.indexed-content {
+  font-size: 28px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── UI ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 섹션 번호 ── */
+.section-num {
+  font-size: 18px; font-weight: 700; color: var(--accent);
+  letter-spacing: 0.15em; text-transform: uppercase;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 1 — 오프닝 후킹
+         ══════════════════════════════════════════ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.13) 0%, transparent 70%);pointer-events:none;"></div>
+      <svg width="480" height="480" viewBox="0 0 480 480" style="position:absolute;opacity:0.18;">
+        <g stroke="#FF5500" stroke-width="1">
+          <line x1="240" y1="240" x2="240" y2="20"/><line x1="240" y1="240" x2="240" y2="460"/>
+          <line x1="240" y1="240" x2="20" y2="240"/><line x1="240" y1="240" x2="460" y2="240"/>
+          <line x1="240" y1="240" x2="84" y2="84"/><line x1="240" y1="240" x2="396" y2="396"/>
+          <line x1="240" y1="240" x2="396" y2="84"/><line x1="240" y1="240" x2="84" y2="396"/>
+          <line x1="240" y1="240" x2="160" y2="38"/><line x1="240" y1="240" x2="320" y2="442"/>
+          <line x1="240" y1="240" x2="442" y2="160"/><line x1="240" y1="240" x2="38" y2="320"/>
+          <line x1="240" y1="240" x2="38" y2="160"/><line x1="240" y1="240" x2="442" y2="320"/>
+          <line x1="240" y1="240" x2="160" y2="442"/><line x1="240" y1="240" x2="320" y2="38"/>
+        </g>
+      </svg>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">4-2강 · 개념 강의 · 실습 없음</p>
+        <p class="impact-text" data-step="2" data-anim="pop" style="font-size:68px;line-height:1.15;">오케스트레이션과<br>서브에이전트</p>
+        <p class="subtitle" data-step="3" style="color:#888;">비유로 먼저 이해하기</p>
+      </div>
+      <div class="speaker-notes">안녕하세요. 이번 강의는 실습 없이 개념만 다룹니다. 대신 이 개념을 제대로 이해하고 나면 다음 강의 실습이 훨씬 명확하게 보입니다. 15분 투자할 가치가 충분히 있어요. 오늘 다룰 개념은 두 가지입니다. 오케스트레이션과 서브에이전트입니다. 이름이 낯설어도 괜찮아요. 비유로 설명해 드릴 테니 끝까지 따라오시면 됩니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 2 — 지금까지 방식
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+        <span style="font-size:52px;">🔁</span>
+        <h2 class="heading">지금까지 방식</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+        <!-- step 1: 한 사이클 -->
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;flex-wrap:nowrap;">
+          <div style="background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:12px 22px;font-size:22px;color:#fff;white-space:nowrap;">👤 내가 지시</div>
+          <span style="color:var(--accent);font-size:26px;font-weight:700;">→</span>
+          <div style="background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:12px 22px;font-size:22px;color:#fff;white-space:nowrap;">🤖 처리</div>
+          <span style="color:var(--accent);font-size:26px;font-weight:700;">→</span>
+          <div style="background:#1c1c1c;border:1px solid #333;border-radius:10px;padding:12px 22px;font-size:22px;color:#fff;white-space:nowrap;">✅ 결과</div>
+        </div>
+        <!-- step 2: 반복 구조 -->
+        <div data-step="2" style="display:flex;align-items:center;gap:10px;color:#666;font-size:22px;">
+          <span>다음 작업은?</span>
+          <span style="color:var(--accent);font-weight:700;">→ 앞 작업이 끝나야 시작</span>
+        </div>
+        <!-- step 3: 핵심 요약 -->
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:28px;font-weight:700;color:#fff;letter-spacing:0.04em;">A → B → C → D ···</p>
+          <p style="font-size:19px;color:#888;margin-top:8px;">항상 순서대로, 하나씩</p>
+        </div>
+      </div>
+      <div class="speaker-notes">챕터 1부터 3까지 항상 이런 방식으로 일했습니다. 내가 Claude Code에게 작업을 하나 시킵니다. Claude Code가 그 작업을 처리합니다. 결과가 나오면 내가 다음 작업을 시킵니다. 이런 식으로 하나씩 순서대로 진행했어요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 3 — 한계
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">이 방식의 한계</p>
+        <div data-step="2" style="display:flex;gap:20px;align-items:stretch;width:100%;">
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:center;">
+            <p style="font-size:17px;color:#666;">작업 1개</p>
+            <p style="font-size:36px;font-weight:800;color:#fff;">1시간</p>
+          </div>
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:center;">
+            <p style="font-size:17px;color:#666;">작업 5개</p>
+            <p style="font-size:36px;font-weight:800;color:#fff;">5시간</p>
+          </div>
+          <div style="flex:1;background:#1c1c1c;border:2px solid rgba(255,85,0,0.4);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:center;">
+            <p style="font-size:17px;color:#888;">작업 10개</p>
+            <p style="font-size:36px;font-weight:800;color:var(--accent);">10시간</p>
+          </div>
+        </div>
+        <div data-step="3" style="display:flex;align-items:center;gap:12px;">
+          <svg width="28" height="28" viewBox="0 0 40 40" fill="none">
+            <path d="M20 4 L38 36 H2 Z" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="20" y1="15" x2="20" y2="26" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="20" cy="31" r="1.8" fill="#FF5500"/>
+          </svg>
+          <p style="font-size:24px;color:#ccc;word-break:keep-all;">서로 독립적인 작업인데도 <span style="color:var(--accent);font-weight:700;">줄 세워서</span> 하나씩 처리</p>
+        </div>
+      </div>
+      <div class="speaker-notes">이 방식에는 한계가 있습니다. 작업이 많아질수록 시간이 그만큼 늘어납니다. 작업 A가 끝나야 B를 시작하고, B가 끝나야 C를 시작하는 방식이거든요. 서로 독립적인 작업인데도 줄을 세워서 하나씩 처리하고 있는 겁니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 4 — 오케스트라 비유
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <span style="font-size:72px;" data-step="1">🎼</span>
+        <p class="impact-text" data-step="2" data-anim="pop" style="font-size:60px;">오케스트라</p>
+        <p class="subtitle" data-step="3" style="font-size:26px;color:#aaa;max-width:560px;word-break:keep-all;">오케스트레이션을 이해하는<br>가장 쉬운 비유예요</p>
+      </div>
+      <div class="speaker-notes">오케스트레이션을 이해하는 가장 쉬운 비유는 오케스트라입니다. 오케스트라에는 지휘자가 있습니다. 지휘자는 직접 악기를 연주하지 않아요. 대신 바이올린 파트, 첼로 파트, 트럼펫 파트에 각자의 역할을 나눠주고, 언제 시작하고 언제 멈출지를 지시합니다. 각 연주자는 지휘자의 지시에 따라 자기 파트를 연주합니다. AI 세계에서 이 구조가 그대로 적용됩니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 5 — 오케스트레이터 = 지휘자
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+        <span style="font-size:52px;">🎵</span>
+        <h2 class="heading">오케스트레이터 <span style="color:var(--accent);">=</span> 지휘자</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%;align-items:center;">
+        <div data-step="1" style="display:flex;align-items:center;gap:16px;width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">🗺️</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;">전체 작업을 파악</p>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:16px;width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">📋</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;">어떤 AI에게 어떤 작업을 맡길지 <span style="color:var(--accent);font-weight:700;">결정</span></p>
+        </div>
+        <div data-step="3" style="display:flex;align-items:center;gap:16px;width:100%;background:#1c1c1c;border:1px solid rgba(255,85,0,0.3);border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">✅</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;">각 AI의 결과물 취합 → <span style="color:var(--accent);font-weight:700;">최종 결과</span> 생성</p>
+        </div>
+      </div>
+      <div class="speaker-notes">오케스트레이터는 지휘자입니다. 전체 작업을 파악하고, 어떤 AI에게 어떤 작업을 맡길지 결정하고, 각 AI의 결과물을 모아서 최종 결과를 만들어냅니다. 직접 악기를 연주하지 않는 지휘자처럼, 오케스트레이터는 직접 작업을 수행하지 않아요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 6 — 서브에이전트 = 연주자
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+        <span style="font-size:52px;">🎻</span>
+        <h2 class="heading">서브에이전트 <span style="color:var(--accent);">=</span> 연주자</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%;align-items:center;">
+        <div data-step="1" style="display:flex;align-items:center;gap:16px;width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">📌</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;">지시받은 작업을 <span style="color:var(--accent);font-weight:700;">독립적으로</span> 수행</p>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:16px;width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">🙈</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;">다른 서브에이전트가 뭘 하는지 <span style="color:#888;">신경 안 써요</span></p>
+        </div>
+        <div data-step="3" style="display:flex;align-items:center;gap:16px;width:100%;background:#1c1c1c;border:1px solid rgba(255,85,0,0.3);border-radius:12px;padding:18px 24px;">
+          <span style="font-size:32px;flex-shrink:0;">🎯</span>
+          <p style="font-size:24px;color:#fff;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">자기 역할</span>에만 집중</p>
+        </div>
+      </div>
+      <div class="speaker-notes">서브에이전트는 연주자입니다. 오케스트레이터가 지시한 작업을 독립적으로 수행합니다. 다른 서브에이전트가 뭘 하고 있는지 신경 쓰지 않고 자기 역할에만 집중해요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 7 — 오케스트레이션 vs 서브에이전트
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <p class="context-label" data-step="1">두 개념의 차이</p>
+      <div data-step="2" style="display:flex;gap:20px;width:100%;align-items:stretch;">
+        <!-- 오케스트레이션 -->
+        <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:26px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;">
+          <span style="font-size:44px;">🏛️</span>
+          <p style="font-size:16px;color:#666;letter-spacing:0.06em;font-weight:500;">오케스트레이션</p>
+          <p style="font-size:32px;font-weight:800;color:#fff;">구조</p>
+          <div style="height:1px;background:#2a2a2a;width:100%;"></div>
+          <div style="display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;">
+            <p style="font-size:19px;color:#aaa;display:flex;gap:10px;align-items:flex-start;word-break:keep-all;"><span style="color:#444;flex-shrink:0;">▸</span>여러 AI를 조율하는 전체 설계</p>
+            <p style="font-size:19px;color:#aaa;display:flex;gap:10px;align-items:flex-start;word-break:keep-all;"><span style="color:#444;flex-shrink:0;">▸</span>개발 지식 필요</p>
+          </div>
+        </div>
+        <!-- 서브에이전트 -->
+        <div style="flex:1;background:#111;border:2px solid rgba(255,85,0,0.4);border-radius:14px;padding:26px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;">
+          <span style="font-size:44px;">🤖</span>
+          <p style="font-size:16px;color:var(--accent);letter-spacing:0.06em;font-weight:500;">서브에이전트</p>
+          <p style="font-size:32px;font-weight:800;color:#fff;">실행 단위</p>
+          <div style="height:1px;background:#2a2a2a;width:100%;"></div>
+          <div style="display:flex;flex-direction:column;gap:10px;width:100%;text-align:left;">
+            <p style="font-size:19px;color:#aaa;display:flex;gap:10px;align-items:flex-start;word-break:keep-all;"><span style="color:var(--accent);flex-shrink:0;">▸</span>독립적으로 작업 수행</p>
+            <p style="font-size:19px;color:var(--accent);display:flex;gap:10px;align-items:flex-start;word-break:keep-all;"><span style="color:var(--accent);flex-shrink:0;">▸</span>프롬프트만으로 가능</p>
+          </div>
+        </div>
+      </div>
+      <p class="caption" data-step="3" style="font-size:18px;color:#666;">이 강의에서는 서브에이전트를 집중적으로 다룹니다</p>
+      <div class="speaker-notes">오케스트레이션은 구조입니다. 여러 AI에게 역할을 나눠주고 협업시키는 전체 설계예요. 구현하려면 개발 지식이 필요한 영역입니다. 서브에이전트는 실행 단위입니다. 오케스트레이터의 지시를 받아 독립적으로 작업을 수행하는 개별 AI예요. Claude Code에서는 별도 개발 없이 프롬프트만으로 서브에이전트를 실행할 수 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 8 — 이 강의 집중점
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">이 강의에서 집중할 것</p>
+        <p class="impact-text" data-step="2" data-anim="pop">서브에이전트</p>
+        <div data-step="3" class="highlight-box" style="max-width:520px;">
+          <p style="font-size:22px;color:#ccc;word-break:keep-all;">오케스트레이션은 개념 소개 수준으로만<br>서브에이전트는 다음 강의부터 <span style="color:var(--accent);font-weight:700;">직접 실습</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">이 강의에서 집중할 것은 서브에이전트입니다. 오케스트레이션은 "이런 개념이 있고, 기업 현장에서는 이렇게 활용된다"는 수준으로만 이해하면 충분합니다. 반면 서브에이전트는 여러분이 Claude Code에서 바로 실습할 수 있는 기능이에요. 다음 강의부터 직접 써볼 겁니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 9 — 서브에이전트 정의
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">서브에이전트란 정확히 무엇인가요?</p>
+        <div data-step="2" style="background:rgba(255,85,0,0.06);border:1px solid rgba(255,85,0,0.35);border-radius:16px;padding:32px 40px;text-align:center;width:100%;">
+          <p style="font-size:27px;line-height:1.7;color:#fff;word-break:keep-all;">
+            하나의 큰 작업을<br>
+            <span style="color:var(--accent);font-weight:700;">여러 개의 독립적인 작업</span>으로 나눠서<br>
+            <span style="color:var(--accent);font-weight:700;">동시에 실행</span>하는 병렬 작업자
+          </p>
+        </div>
+        <div data-step="3" style="display:flex;align-items:center;gap:14px;">
+          <span style="font-size:28px;">🤖</span>
+          <p style="font-size:22px;color:#888;word-break:keep-all;">Claude Code가 스스로 작업을 나눠서 동시에 처리</p>
+        </div>
+      </div>
+      <div class="speaker-notes">서브에이전트를 한 문장으로 정의하면 이렇습니다. "Claude Code가 하나의 큰 작업을 여러 개의 독립적인 작업으로 나눠서 동시에 실행하는 병렬 작업자" 지금까지 Claude Code는 작업을 하나씩 순서대로 처리했어요. 서브에이전트를 활용하면 Claude Code가 스스로 작업을 여러 개로 나눠서 동시에 처리합니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 10 — 택배 기사 비유
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <p class="context-label" data-step="1">이렇게 생각해보세요</p>
+        <div style="display:flex;gap:20px;width:100%;align-items:stretch;">
+          <!-- 기존 방식 -->
+          <div data-step="1" style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;">
+            <span style="font-size:48px;">🚚</span>
+            <p style="font-size:16px;color:#666;">기존 방식</p>
+            <p style="font-size:30px;font-weight:800;color:#fff;">1명</p>
+            <p style="font-size:18px;color:#aaa;line-height:1.6;">10곳을<br>순서대로</p>
+            <div style="margin-top:auto;padding:12px 20px;background:#1c1c1c;border-radius:8px;width:100%;">
+              <p style="font-size:20px;font-weight:700;color:#888;">⏱ 10단위</p>
+            </div>
+          </div>
+          <!-- 서브에이전트 -->
+          <div data-step="2" style="flex:1;background:#111;border:2px solid rgba(255,85,0,0.4);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;">
+            <span style="font-size:40px;">🚚🚚🚚</span>
+            <p style="font-size:16px;color:var(--accent);">서브에이전트</p>
+            <p style="font-size:30px;font-weight:800;color:#fff;">10명</p>
+            <p style="font-size:18px;color:#aaa;line-height:1.6;">각자 1곳씩<br>동시 출발</p>
+            <div style="margin-top:auto;padding:12px 20px;background:rgba(255,85,0,0.1);border-radius:8px;width:100%;">
+              <p style="font-size:20px;font-weight:700;color:var(--accent);">⏱ 1단위</p>
+            </div>
+          </div>
+        </div>
+        <p class="subtitle" data-step="3" style="font-size:24px;color:#ccc;word-break:keep-all;">결과는 같지만 시간이 <span style="color:var(--accent);font-weight:700;white-space:nowrap;">완전히 달라집니다</span></p>
+      </div>
+      <div class="speaker-notes">비유로 설명할게요. 택배 기사 한 명이 배송지 10곳을 한 번씩 순서대로 돌아다니는 것과, 택배 기사 10명이 각자 배송지 1곳씩 동시에 출발하는 것을 비교해보세요. 결과는 같지만 걸리는 시간이 완전히 달라집니다. 서브에이전트가 바로 이 두 번째 방식입니다. Claude Code가 여러 명의 AI 직원을 동시에 파견해서 각자 독립적으로 작업하게 만드는 거예요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 11 — 상황 1: 여러 버전 동시 비교
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:16px;color:var(--accent);font-weight:700;letter-spacing:0.1em;">상황 1</span>
+        </div>
+        <h2 class="heading"><span style="font-size:40px;margin-right:10px;">🎨</span>여러 버전 동시 비교</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%;">
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:#111;border:1px solid #2a2a2a;border-radius:10px;">
+          <span style="font-size:17px;color:#555;font-weight:600;flex-shrink:0;">기존</span>
+          <div style="display:flex;align-items:center;gap:8px;color:#666;font-size:20px;flex-wrap:nowrap;">
+            <span>A안 만들기</span>
+            <span style="color:#444;">→</span>
+            <span>검토</span>
+            <span style="color:#444;">→</span>
+            <span>마음에 안 들면</span>
+            <span style="color:#444;">→</span>
+            <span>B안 만들기</span>
+          </div>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:10px;">
+          <span style="font-size:17px;color:var(--accent);font-weight:600;flex-shrink:0;">서브에이전트</span>
+          <div style="display:flex;align-items:center;gap:10px;font-size:20px;color:#fff;flex-wrap:nowrap;">
+            <span>A안</span>
+            <span style="color:var(--accent);">+</span>
+            <span>B안</span>
+            <span style="color:var(--accent);">+</span>
+            <span>C안</span>
+            <span style="color:var(--accent);">동시 생성</span>
+          </div>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;">
+          <p style="font-size:22px;color:#ccc;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">다음 강의</span>에서 바로 이걸 실습해요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">발표자료를 만들 때 디자인 시안을 여러 개 비교하고 싶은 경우가 있죠. 기존 방식은 디자인 A를 만들고, 검토하고, 마음에 안 들면 B를 만드는 순서였습니다. 서브에이전트를 활용하면 A안, B안, C안을 동시에 만들어서 한꺼번에 비교할 수 있어요. 다음 강의에서 바로 이걸 실습할 거예요.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 12 — 상황 2: 여러 파일 동시 처리
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:16px;color:var(--accent);font-weight:700;letter-spacing:0.1em;">상황 2</span>
+        </div>
+        <h2 class="heading"><span style="font-size:40px;margin-right:10px;">📁</span>여러 파일 동시 처리</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px;width:100%;">
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:#111;border:1px solid #2a2a2a;border-radius:10px;">
+          <span style="font-size:17px;color:#555;font-weight:600;flex-shrink:0;">기존</span>
+          <div style="display:flex;align-items:center;gap:8px;color:#666;font-size:20px;flex-wrap:nowrap;">
+            <span>파일1</span><span style="color:#444;">→</span>
+            <span>파일2</span><span style="color:#444;">→</span>
+            <span>파일3</span><span style="color:#444;">→</span>
+            <span>파일4</span><span style="color:#444;">→</span>
+            <span>파일5</span>
+          </div>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:14px;padding:16px 20px;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:10px;">
+          <span style="font-size:17px;color:var(--accent);font-weight:600;flex-shrink:0;">서브에이전트</span>
+          <div style="display:flex;align-items:center;gap:10px;font-size:20px;color:#fff;flex-wrap:nowrap;">
+            <span>파일1~5</span>
+            <span style="color:var(--accent);font-weight:700;">동시 요약</span>
+          </div>
+        </div>
+        <div data-step="3" style="display:flex;gap:16px;width:100%;">
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:16px;text-align:center;">
+            <p style="font-size:17px;color:#666;margin-bottom:6px;">기존</p>
+            <p style="font-size:28px;font-weight:800;color:#888;">5배 시간</p>
+          </div>
+          <div style="flex:1;background:#1c1c1c;border:1px solid rgba(255,85,0,0.3);border-radius:10px;padding:16px;text-align:center;">
+            <p style="font-size:17px;color:var(--accent);margin-bottom:6px;">서브에이전트</p>
+            <p style="font-size:28px;font-weight:800;color:var(--accent);">동일 시간</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">부서별 보고서 파일이 5개 있고, 각각을 요약해야 한다고 가정해봅시다. 기존 방식은 파일 1을 요약하고, 파일 2를 요약하고, 순서대로 5번 반복해야 했어요. 서브에이전트를 활용하면 5개 파일을 동시에 요약할 수 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 13 — 상황 3: 독립 작업 동시 진행
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:16px;color:var(--accent);font-weight:700;letter-spacing:0.1em;">상황 3</span>
+        </div>
+        <h2 class="heading"><span style="font-size:40px;margin-right:10px;">📊</span>독립 작업 동시 진행</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;width:100%;">
+        <div data-step="1" style="display:flex;gap:12px;width:100%;">
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:16px;text-align:center;opacity:0.6;">
+            <p style="font-size:20px;color:#666;margin-bottom:4px;">1번</p>
+            <p style="font-size:18px;color:#aaa;">월간 보고서</p>
+          </div>
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:16px;text-align:center;opacity:0.6;">
+            <p style="font-size:20px;color:#666;margin-bottom:4px;">2번</p>
+            <p style="font-size:18px;color:#aaa;">경쟁사 분석</p>
+          </div>
+          <div style="flex:1;background:#111;border:1px solid #2a2a2a;border-radius:10px;padding:16px;text-align:center;opacity:0.6;">
+            <p style="font-size:20px;color:#666;margin-bottom:4px;">3번</p>
+            <p style="font-size:18px;color:#aaa;">캠페인 기획안</p>
+          </div>
+        </div>
+        <div data-step="2" style="display:flex;gap:12px;width:100%;">
+          <div style="flex:1;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:16px;text-align:center;">
+            <p style="font-size:20px;color:var(--accent);font-weight:700;margin-bottom:4px;">동시</p>
+            <p style="font-size:18px;color:#fff;">월간 보고서</p>
+          </div>
+          <div style="flex:1;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:16px;text-align:center;">
+            <p style="font-size:20px;color:var(--accent);font-weight:700;margin-bottom:4px;">동시</p>
+            <p style="font-size:18px;color:#fff;">경쟁사 분석</p>
+          </div>
+          <div style="flex:1;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:16px;text-align:center;">
+            <p style="font-size:20px;color:var(--accent);font-weight:700;margin-bottom:4px;">동시</p>
+            <p style="font-size:18px;color:#fff;">캠페인 기획안</p>
+          </div>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;">
+          <p style="font-size:22px;color:#ccc;word-break:keep-all;">세 작업은 서로 <span style="color:var(--accent);font-weight:700;">전혀 독립적</span> → 기다릴 이유가 없어요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">월간 보고서 작성, 경쟁사 분석, 다음 달 캠페인 기획안 초안 작성이 동시에 필요한 상황입니다. 이 세 가지는 서로 전혀 독립적인 작업이에요. 기존 방식은 하나씩 순서대로 했지만, 서브에이전트를 활용하면 세 가지를 동시에 진행할 수 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 14 — 판단 기준
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <p class="context-label" data-step="1">언제 서브에이전트를 쓸까요?</p>
+        <div data-step="2" class="highlight-box" style="width:100%;text-align:center;" data-anim="pop">
+          <p style="font-size:15px;color:#888;margin-bottom:10px;letter-spacing:0.08em;">판단 기준</p>
+          <p style="font-size:28px;font-weight:700;color:#fff;word-break:keep-all;">서로 <span style="color:var(--accent);">기다릴 필요가 없는</span><br>독립적인 작업</p>
+        </div>
+        <div data-step="3" style="width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:20px 24px;display:flex;gap:16px;align-items:flex-start;">
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" style="flex-shrink:0;margin-top:3px;">
+            <path d="M20 4 L38 36 H2 Z" stroke="#555" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="20" y1="15" x2="20" y2="26" stroke="#555" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="20" cy="31" r="1.8" fill="#555"/>
+          </svg>
+          <div style="text-align:left;">
+            <p style="font-size:17px;color:#666;margin-bottom:6px;">반대로 이런 경우는 병렬 불가</p>
+            <p style="font-size:20px;color:#aaa;word-break:keep-all;">데이터 정제 → 그 결과로 차트 생성<br><span style="color:#666;font-size:17px;">앞 작업 결과가 다음 작업의 입력이 되는 경우</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">세 상황의 공통점이 보이시나요? 모두 "서로 기다릴 필요가 없는 독립적인 작업"입니다. 이게 서브에이전트를 쓸 수 있는 판단 기준이에요. 반대로 앞 작업의 결과가 다음 작업의 입력이 되는 경우, 예를 들어 데이터를 정제한 뒤 그 결과로 차트를 만드는 경우는 순서가 있어야 하기 때문에 서브에이전트로 병렬 처리하기 어렵습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         슬라이드 15 — 정리
+         ══════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <!-- 제목 블록 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+          <span style="font-size:48px;">📝</span>
+          <p class="context-label">오늘 배운 것</p>
+        </div>
+        <!-- 항목 1 -->
+        <div class="indexed-item" style="width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;display:grid;grid-template-columns:100px 1fr;column-gap:20px;align-items:center;">
+          <span class="indexed-num" style="font-size:24px;text-align:right;">오케스트<br>레이션</span>
+          <div>
+            <p style="font-size:21px;color:#fff;font-weight:600;word-break:keep-all;">여러 AI를 조율하는 전체 구조</p>
+            <p style="font-size:17px;color:#666;margin-top:4px;word-break:keep-all;">개발 지식이 필요한 영역</p>
+          </div>
+        </div>
+        <!-- 항목 2 -->
+        <div class="indexed-item" style="width:100%;background:#1c1c1c;border:1px solid rgba(255,85,0,0.35);border-radius:12px;padding:18px 24px;display:grid;grid-template-columns:100px 1fr;column-gap:20px;align-items:center;">
+          <span class="indexed-num" style="font-size:24px;text-align:right;white-space:nowrap;">서브에이전트</span>
+          <div>
+            <p style="font-size:21px;color:#fff;font-weight:600;word-break:keep-all;">병렬 작업자 — <span style="color:var(--accent);">프롬프트만으로</span> 가능</p>
+            <p style="font-size:17px;color:#888;margin-top:4px;word-break:keep-all;">독립적 작업을 동시에 처리할 때 효과적</p>
+          </div>
+        </div>
+        <!-- 항목 3 -->
+        <div class="indexed-item" style="width:100%;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:18px 24px;display:grid;grid-template-columns:100px 1fr;column-gap:20px;align-items:center;">
+          <span class="indexed-num" style="font-size:24px;text-align:right;white-space:nowrap;">판단 기준</span>
+          <div>
+            <p style="font-size:21px;color:#fff;font-weight:600;word-break:keep-all;"><span style="color:var(--accent);">서로 기다릴 필요 없는</span> 독립 작업</p>
+            <p style="font-size:17px;color:#666;margin-top:4px;word-break:keep-all;">순서가 있는 작업은 병렬 처리 불가</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">정리하면, 오케스트레이션은 여러 AI를 역할에 따라 조율하는 전체 구조입니다. 구현에 개발 지식이 필요한 영역이에요. 서브에이전트는 Claude Code가 작업을 나눠서 동시에 실행하는 병렬 작업자입니다. 프롬프트만으로 바로 활용할 수 있고, 서로 독립적인 작업을 동시에 처리할 때 가장 효과적입니다. 다음 강의에서는 발표자료 디자인 3종을 서브에이전트로 동시에 생성하는 실습을 진행합니다. 그럼 다음 강의에서 만나요!</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

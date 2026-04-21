@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 구조 설계 — 9달러 vs 200달러</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --accent2: #FF5500; --green: #00FF87; --yellow: #FFE600; --red: #FF2D55;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden; font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text); overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:32px; text-align:center; }
+.slide[data-layout="two-column"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:32px; text-align:center; }
+.slide[data-layout="two-column"] .slide-body { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:start; }
+.slide[data-layout="quote"] { display:flex; align-items:center; justify-content:center; padding:80px 320px; text-align:center; }
+.slide[data-layout="section"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:16px; }
+.slide[data-layout="narrative"] { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:28px; }
+.slide[data-layout="narrative-split"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:32px; text-align:center; }
+.slide[data-layout="narrative-split"] .slide-body { display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:start; }
+
+.eyebrow { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888888; text-align:center; letter-spacing:0.02em; font-weight:400; }
+.title { font-size:64px; font-weight:700; line-height:1.15; color:var(--text); }
+.subtitle { font-size:30px; color:var(--subtext); line-height:1.5; }
+.heading { font-size:46px; font-weight:600; line-height:1.2; color:var(--text); }
+.body-text { font-size:26px; line-height:1.75; color:var(--subtext); }
+.caption { font-size:17px; color:var(--muted); }
+.quote-text { font-size:36px; line-height:1.55; word-break:keep-all; overflow-wrap:break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space:nowrap; }
+.quote-cite { font-size:22px; color:var(--muted); margin-top:24px; }
+.impact-text { font-size:96px; font-weight:800; color:var(--accent); line-height:1.05; text-align:center; word-break:keep-all; overflow-wrap:break-word; }
+.sub-impact { font-size:44px; font-weight:700; color:#ffffff; display:flex; align-items:center; gap:16px; justify-content:center; word-break:keep-all; }
+.sub-impact::before { content:'|'; color:var(--accent); }
+
+.bullet-list { list-style:none; display:flex; flex-direction:column; gap:18px; width:100%; }
+.bullet-list li { display:flex; align-items:flex-start; gap:14px; font-size:28px; line-height:1.6; color:var(--subtext); }
+.bullet-list li::before { content:'▸'; color:var(--accent); flex-shrink:0; margin-top:2px; }
+
+.card { background:var(--surface); border-radius:12px; padding:28px 32px; border:1px solid var(--surface2); }
+.card-title { font-size:22px; font-weight:600; color:var(--accent); margin-bottom:12px; word-break:keep-all; overflow-wrap:break-word; }
+.card-body { font-size:22px; color:var(--subtext); line-height:1.65; word-break:keep-all; overflow-wrap:break-word; }
+
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:28px 36px; }
+.pill-box { display:inline-flex; align-items:center; gap:14px; border:2px solid var(--accent); border-radius:50px; padding:16px 36px; font-size:28px; font-weight:700; color:#ffffff; }
+
+.icon-row { display:flex; align-items:flex-start; justify-content:center; gap:48px; }
+.icon-row-item { display:flex; flex-direction:column; align-items:center; gap:12px; font-size:18px; color:#cccccc; font-weight:500; }
+
+.accent-line { width:60px; height:4px; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:2px; margin:8px 0; }
+.big-number { font-size:96px; font-weight:800; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; line-height:1; }
+.accent-text { color:var(--accent); }
+.white-text { color:#ffffff; }
+.gray-text { color:#cccccc; }
+.dimmed { opacity:0.3; }
+
+.progress-bar-wrap { width:100%; height:20px; background:#1e1e1e; border-radius:10px; overflow:hidden; }
+.progress-bar-fill { height:100%; background:var(--accent); border-radius:10px; animation:_barGrow 1s cubic-bezier(0.25,0.46,0.45,0.94) both; }
+@keyframes _barGrow { from { width:0; } }
+.slide:not(.active) .progress-bar-fill { animation:none; width:0 !important; }
+
+.indexed-item { display:flex; align-items:baseline; gap:20px; }
+.indexed-num { font-size:32px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:28px; color:var(--text); line-height:1.5; word-break:keep-all; overflow-wrap:break-word; }
+
+.compare-table { display:grid; grid-template-columns:1fr auto 1fr; width:100%; align-items:start; }
+.compare-divider { width:1px; background:#2a2a2a; align-self:stretch; margin:0 40px; }
+.compare-col { display:flex; flex-direction:column; gap:28px; }
+.compare-col-title { font-size:40px; font-weight:800; color:var(--text); line-height:1.1; margin-bottom:4px; }
+.compare-col-title.positive { color:var(--green); }
+.compare-item { display:flex; align-items:center; gap:16px; font-size:28px; font-weight:600; color:var(--subtext); line-height:1.3; }
+.compare-item .xi { color:#444; flex-shrink:0; }
+.compare-item .check { color:var(--green); flex-shrink:0; }
+.compare-item.positive { color:var(--green); }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease,transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease,transform 0.22s ease; }
+[data-step][data-anim="drop"].visible { animation:_stepDrop 0.45s ease forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+@keyframes _stepDrop { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay:1060ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar { display:none; }
+#slide-counter { display:none; }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.88); color:var(--text); padding:14px 40px;
+  font-size:16px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; backdrop-filter:blur(8px); max-height:26vh; overflow-y:auto;
+}
+
+/* compare bar */
+.compare-chart { display:flex; flex-direction:column; gap:28px; width:100%; }
+.compare-row { display:flex; align-items:center; gap:28px; }
+.compare-lbl { font-size:32px; font-weight:700; min-width:90px; text-align:right; color:var(--subtext); flex-shrink:0; }
+.compare-track { flex:1; height:72px; background:#181818; border-radius:10px; overflow:hidden; border:1px solid #222; }
+.compare-fill { height:100%; border-radius:10px; width:0; transition:width 0s; }
+[data-step].visible .compare-fill { width:var(--fill-w,0%); transition:width 1.8s cubic-bezier(0.22,1,0.36,1) 0.15s; }
+.compare-val { font-size:28px; font-weight:800; min-width:110px; }
+
+/* agent flow */
+.agent-flow { display:flex; align-items:center; justify-content:center; gap:0; width:100%; }
+.agent-box { background:#111; border:2px solid var(--surface2); border-radius:12px; padding:20px 24px; text-align:center; min-width:150px; }
+.agent-box.active-agent { border-color:var(--accent); }
+.agent-name { font-size:22px; font-weight:700; color:var(--text); }
+.agent-sub { font-size:16px; color:var(--muted); margin-top:6px; }
+.agent-arrow { font-size:28px; color:var(--accent); margin:0 12px; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ─── 슬라이드 1: 첫 화면 (블랙 + starburst) ─── -->
+<!-- ─── 슬라이드 1: 후킹 ─── -->
+<section class="slide active" data-layout="narrative" data-total-steps="3" style="gap:0;background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%,rgba(255,85,0,0.12) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center;position:relative;">
+    <p class="context-label" data-step="1">앤트로픽 블로그를 읽다가</p>
+    <p class="impact-text" data-step="2" data-anim="pop" style="font-size:80px;line-height:1.2;">멘탈이<br>나가버렸습니다</p>
+    <p style="font-size:24px;color:#666;" data-step="3">실험 결과 하나가 공개됐어요</p>
+  </div>
+  <div class="speaker-notes">앤트로픽에서 쓴 블로그 글을 읽고 완전히 멘탈이 나가버렸습니다.
+[step 3] 거기서 정말 흥미로운 실험 결과를 공개했는데요.</div>
+</section>
+
+<!-- ─── 슬라이드 2: 같은 프롬프트, 다른 결과 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;width:100%;">
+    <div data-step="1">
+      <p class="context-label">같은 클로드 코드, 완전히 똑같은 프롬프트</p>
+      <p class="impact-text" style="font-size:52px;margin-top:12px;">"레트로 게임 만들어줘"</p>
+    </div>
+    <div style="display:flex;gap:40px;align-items:stretch;width:100%;max-width:640px;">
+      <div data-step="2" style="flex:1;background:#111;border-radius:16px;padding:28px 24px;border:1px solid #222;display:flex;flex-direction:column;gap:12px;align-items:center;">
+        <p style="font-size:20px;color:#888;">하나는</p>
+        <p style="font-size:64px;font-weight:900;color:#fff;">$9</p>
+        <p style="font-size:22px;color:#888;">20분</p>
+      </div>
+      <div data-step="3" style="flex:1;background:#1a0a00;border-radius:16px;padding:28px 24px;border:2px solid var(--accent);display:flex;flex-direction:column;gap:12px;align-items:center;">
+        <p style="font-size:20px;color:#888;">하나는</p>
+        <p style="font-size:64px;font-weight:900;color:var(--accent);">$200</p>
+        <p style="font-size:22px;color:#888;">6시간</p>
+      </div>
+    </div>
+    <p style="font-size:32px;font-weight:700;color:#fff;" data-step="4" data-anim="fast">왜 이렇게 차이가 날까요?</p>
+  </div>
+  <div class="speaker-notes">같은 클로드 코드에게 완전히 똑같은 걸 시켰어요. 레트로 게임 만들어줘.
+[step 2] 하나는 토큰이 9달러만 들었고 20분 걸렸어요.
+[step 3] 하나는 200달러 어치 토큰이 쓰이고 6시간 걸렸어요.
+[step 4] 왜 이렇게 차이가 날까요?</div>
+</section>
+
+<!-- ─── 슬라이드 3: 9달러 vs 200달러 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+    <p class="context-label">두 결과물</p>
+    <div class="compare-chart" style="max-width:640px;">
+      <div class="compare-row" data-step="1">
+        <span class="compare-lbl" style="font-size:24px;min-width:80px;">$9</span>
+        <div class="compare-track">
+          <div class="compare-fill" style="--fill-w:8%;background:#444;display:flex;align-items:center;padding-left:12px;">
+            <span style="font-size:18px;color:#888;white-space:nowrap;">20분</span>
+          </div>
+        </div>
+        <span class="compare-val" style="color:#555;font-size:22px;">게임 안 됨</span>
+      </div>
+      <div class="compare-row" data-step="2">
+        <span class="compare-lbl" style="font-size:24px;min-width:80px;color:var(--accent);">$200</span>
+        <div class="compare-track">
+          <div class="compare-fill" style="--fill-w:92%;background:var(--accent);display:flex;align-items:center;padding-left:12px;">
+            <span style="font-size:18px;color:#fff;white-space:nowrap;">6시간</span>
+          </div>
+        </div>
+        <span class="compare-val" style="color:var(--green);font-size:22px;">실제 플레이됨</span>
+      </div>
+    </div>
+    <div data-step="3" data-anim="pop">
+      <p style="font-size:22px;color:#888;">레벨 설계 · 스프라이트 · 실제로 캐릭터가 움직였어요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">하나는 토큰이 9달러만 들었고 20분 걸렸어요. 하나는 200달러 어치 토큰이 쓰이고 6시간 걸렸어요.
+[step 1] 9달러 - 게임이 안 돌아갔어요. 플레이 버튼 눌러도 캐릭터가 꼼짝을 안 해요.
+[step 2] 200달러 - 실제로 플레이가 됐어요. AI가 레벨도 짜줬고 스프라이트도 그렸어요.
+[step 3] 레벨 설계, 스프라이트, 실제로 캐릭터가 움직였어요.</div>
+</section>
+
+<!-- ─── 슬라이드 4: 다른 건 딱 하나 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="context-label" data-step="1">이게 단순히 비싼 모델 때문이 아니에요</p>
+    <p style="font-size:48px;font-weight:700;color:#fff;" data-step="1">정확히 똑같은 모델이었어요</p>
+    <p class="impact-text" style="font-size:80px;" data-step="2" data-anim="pop">다른 건 딱 하나</p>
+    <div data-step="3" data-anim="pop">
+      <div class="pill-box">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+          <rect x="4" y="4" width="24" height="24" rx="4" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="10" y1="16" x2="22" y2="16" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <line x1="16" y1="10" x2="16" y2="22" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        AI를 쓰는 구조가 달랐어요
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">그런데 이게 단순히 비싼 모델을 써서 그런 게 아니에요. 같은 AI 모델이에요. 정확히 똑같은 모델이었어요.
+[step 2] 다른 건 딱 하나.
+[step 3] AI한테 어떻게 일을 시켰냐, 그 구조가 달랐어요.</div>
+</section>
+
+<!-- ─── 슬라이드 5: 오늘의 세 가지 ─── -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+    <p class="context-label">이 영상 끝까지 보시면</p>
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+      <circle cx="26" cy="26" r="22" stroke="var(--accent)" stroke-width="2.5"/>
+      <polyline points="16,26 22,32 36,20" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:20px;width:100%;">
+    <div class="indexed-item">
+      <span class="indexed-num">①</span>
+      <span class="indexed-content">AI 결과물이 왜 기대보다 떨어지는지</span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">②</span>
+      <span class="indexed-content">앤트로픽이 어떤 구조로 이 문제를 해결했는지</span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">③</span>
+      <span class="indexed-content">이 구조를 여러분 작업에 바로 적용하는 법</span>
+    </div>
+  </div>
+  <div class="speaker-notes">이 영상 끝까지 보시면 세 가지가 명확해집니다. 지금 AI 결과물이 왜 기대보다 떨어지는지. 앤트로픽이 어떤 구조로 이 문제를 해결했는지. 그리고 이 구조를 이해하고 여러분의 작업에 바로 적용할 수 있습니다.</div>
+</section>
+
+<!-- ─── 슬라이드 6: SECTION - 지금 AI 쓰는 방식 ─── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p style="font-size:22px;color:var(--accent);letter-spacing:0.1em;font-weight:500;">PART 1</p>
+  <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.2;">지금 대부분의<br>AI 사용 방식</p>
+  <div class="speaker-notes">그 구조 이야기 하기 전에, 먼저 지금 대부분의 사람들이 AI 쓰는 방식부터 짚어볼게요.</div>
+</section>
+
+<!-- ─── 슬라이드 7: 창 하나 열고 요청 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <div data-step="1">
+      <div class="icon-row" style="gap:32px;">
+        <div class="icon-row-item">
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+            <rect x="8" y="8" width="44" height="44" rx="8" stroke="var(--accent)" stroke-width="2.5"/>
+            <line x1="18" y1="22" x2="42" y2="22" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <line x1="18" y1="30" x2="42" y2="30" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <line x1="18" y1="38" x2="34" y2="38" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>ChatGPT</span>
+        </div>
+        <div class="icon-row-item" style="color:var(--accent);">
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+            <rect x="8" y="8" width="44" height="44" rx="8" stroke="#FF5500" stroke-width="2.5"/>
+            <line x1="18" y1="22" x2="42" y2="22" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+            <line x1="18" y1="30" x2="42" y2="30" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+            <line x1="18" y1="38" x2="34" y2="38" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span>Claude</span>
+        </div>
+      </div>
+    </div>
+    <p class="body-text" data-step="2">창 하나 열고 → 요청 → 결과물 받고<br>마음에 안 들면 다시 요청하고</p>
+    <div data-step="3" data-anim="fast">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:26px;color:#fff;font-weight:600;">기획도 시키고 &nbsp;·&nbsp; 만들기도 시키고 &nbsp;·&nbsp; 검토도 다 시켜요</p>
+        <p style="font-size:20px;color:var(--accent);margin-top:12px;">한 AI에게 전부</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">챗GPT든 클로드든, 보통 창 하나 열고 요청 넣고 결과물 받죠. 마음에 안 들면 다시 요청하고. 한 AI한테 기획도 시키고, 만들기도 시키고, 검토도 다 시켜요.</div>
+</section>
+
+<!-- ─── 슬라이드 8: 신입 직원 비유 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="context-label" data-step="1">이건 AI 탓이 아닙니다</p>
+    <div data-step="2">
+      <svg width="80" height="80" viewBox="0 0 80 80" fill="none" style="margin-bottom:8px;">
+        <circle cx="40" cy="24" r="14" stroke="var(--accent)" stroke-width="2.5"/>
+        <path d="M16 72 C16 56 24 48 40 48 C56 48 64 56 64 72" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:34px;font-weight:700;color:#fff;">신입 직원 한 명한테</p>
+      <p style="font-size:26px;color:#cccccc;margin-top:8px;">기획서 + 개발 + QA + 발표 <span class="accent-text">혼자 다</span></p>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:28px;color:#888;">AI도 똑같아요.</p>
+    </div>
+  </div>
+  <div class="speaker-notes">솔직히 말씀드릴게요. 이건 AI 탓이 아닙니다.
+[step 2] 신입 직원 한 명한테 기획서 쓰고, 개발하고, QA하고, 발표까지 혼자 다 해오라고 하는 거예요.
+[step 3] 잘하는 사람도 있겠지만 대부분은 어느 하나가 무너져요. AI도 똑같아요.</div>
+</section>
+
+<!-- ─── 슬라이드 9: 두 가지 패턴 ─── -->
+<section class="slide" data-layout="title-content" data-total-steps="2">
+  <div style="text-align:center;">
+    <p class="eyebrow">앤트로픽 연구자들이 발견한</p>
+    <p class="heading" style="margin-top:8px;">두 가지 패턴</p>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:24px;width:100%;">
+    <div class="card" data-step="1">
+      <div class="card-title">패턴 ①  컨텍스트 불안</div>
+      <div class="card-body">대화가 길어질수록 AI가 지쳐요</div>
+    </div>
+    <div class="card" data-step="2">
+      <div class="card-title">패턴 ②  자기 평가 오류</div>
+      <div class="card-body">항상 잘됐다고 해요</div>
+    </div>
+  </div>
+  <div class="speaker-notes">앤트로픽 연구자들이 이 문제를 파고들었더니 두 가지 패턴이 보였어요.
+[step 1] 첫 번째. 대화가 길어질수록 AI가 지쳐요. 컨텍스트 불안이라고 불렀어요.
+[step 2] 두 번째가 더 심각해요. AI가 자기가 만든 걸 자기가 평가하면 항상 잘됐다고 해요.</div>
+</section>
+
+<!-- ─── 슬라이드 10: 컨텍스트 불안 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">패턴 ①</p>
+    <p class="impact-text" style="font-size:72px;" data-step="1" data-anim="pop">컨텍스트 불안</p>
+    <p class="body-text" data-step="2">맥락이 쌓이면 대충 마무리</p>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:24px;color:#666;">퇴근 직전 보고서 슬쩍 넘기는 직원처럼</p>
+    </div>
+  </div>
+  <div class="speaker-notes">앤트로픽은 이걸 컨텍스트 불안이라고 불렀어요.
+[step 2] 처음엔 꼼꼼하게 일하다가, 맥락이 쌓이면 슬슬 대충 마무리하려고 해요. 할 일이 남아 있는데 "이 정도면 됐습니다" 하고 정리해버리는 거예요.
+[step 3] 야근이 길어지는 직원이 퇴근 직전에 보고서를 슬쩍 넘기는 것처럼요.</div>
+</section>
+
+<!-- ─── 슬라이드 11: 자기 평가 오류 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">패턴 ② — 더 심각해요</p>
+    <div data-step="2">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none" style="margin-bottom:12px;">
+        <circle cx="36" cy="36" r="28" stroke="var(--accent)" stroke-width="2.5"/>
+        <line x1="36" y1="22" x2="36" y2="42" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="36" cy="50" r="3" fill="var(--accent)"/>
+      </svg>
+      <p style="font-size:36px;font-weight:700;color:#fff;">게임이 안 되는데<br><span class="accent-text">"완성됐습니다"</span></p>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:24px;color:#666;">제 눈엔 제 실수가 안 보여요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">두 번째가 더 심각해요. AI가 자기가 만든 걸 자기가 평가하면 항상 잘됐다고 해요.
+[step 2] 실제로 게임 플레이가 안 되는 걸 만들어 놓고도 "완성됐습니다"라고 하거든요.
+[step 3] 내가 쓴 글을 내가 읽으면 잘 쓴 것처럼 보이잖아요. 그거랑 같은 원리예요. 제 눈에 제 실수가 안 보이는 거예요.</div>
+</section>
+
+<!-- ─── 슬라이드 12: SECTION - 앤트로픽의 해결책 ─── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p style="font-size:22px;color:var(--accent);letter-spacing:0.1em;font-weight:500;">PART 2</p>
+  <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.2;">앤트로픽의<br>해결책</p>
+  <div class="speaker-notes">그래서 앤트로픽은 어떻게 풀었냐. 구조를 바꿨어요.</div>
+</section>
+
+<!-- ─── 슬라이드 13: 구조를 바꿨다 + GAN ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="context-label" data-step="1">AI를 잘 쓰는 게 아니라</p>
+    <p class="impact-text" style="font-size:80px;" data-step="2" data-anim="pop">구조를 설계했어요</p>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:26px;color:#888;"><span class="accent-text" style="font-weight:700;">GAN</span> — 만드는 쪽 + 평가하는 쪽 분리</p>
+      <p style="font-size:20px;color:#555;margin-top:10px;">섀도복싱 → 스파링 파트너</p>
+    </div>
+  </div>
+  <div class="speaker-notes">AI를 잘 쓰는 게 아니라, AI를 쓰는 방식 자체를 설계한 거예요.
+[step 2] 구조를 설계했어요.
+[step 3] 힌트는 GAN이라는 개념에서 가져왔어요. 만드는 쪽이랑 평가하는 쪽을 분리해요. 권투선수가 혼자 섀도복싱만 하는 것보다, 잘 치는 스파링 파트너랑 계속 붙는 게 실력이 더 빨리 느는 것처럼요.</div>
+</section>
+
+<!-- ─── 슬라이드 14: 웹디자인 실험 ─── -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="text-align:center;">
+    <p class="eyebrow">첫 번째 테스트 — 웹 디자인</p>
+    <p class="heading" style="margin-top:8px;">AI 두 개를 썼어요</p>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:28px;width:100%;">
+    <div style="display:flex;align-items:center;justify-content:center;gap:20px;" data-step="1">
+      <div class="card" style="flex:1;text-align:center;">
+        <div class="card-title">제너레이터</div>
+        <div class="card-body">만드는 역할</div>
+      </div>
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+        <path d="M8 16 L24 16 M18 10 L24 16 L18 22" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="card" style="flex:1;text-align:center;border-color:var(--accent);">
+        <div class="card-title">이밸류에이터</div>
+        <div class="card-body">평가하는 역할</div>
+      </div>
+    </div>
+    <div data-step="2" style="text-align:center;">
+      <p style="font-size:22px;color:#888;margin-bottom:12px;">평가 기준 4가지</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <span class="tag">디자인 품질</span>
+        <span class="tag">독창성</span>
+        <span class="tag">완성도</span>
+        <span class="tag">기능성</span>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast" style="text-align:center;">
+      <p style="font-size:22px;color:#888;">평가 AI에게 <span class="accent-text">직접 클릭·스크롤·버튼 눌러보는 도구</span>를 줬어요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">앤트로픽이 처음 테스트한 건 웹 디자인이었어요. 그래서 AI 두 개를 썼어요.
+[step 1] 하나는 만드는 역할, 하나는 평가하는 역할.
+[step 2] 그냥 "잘됐어?" 묻는 게 아니라 평가 기준을 네 가지로 명확하게 줬어요. 디자인 품질, 독창성, 완성도, 기능성.
+[step 3] 그리고 평가하는 AI한테 도구를 줬어요. 직접 웹사이트를 클릭하고 스크롤하고 버튼 눌러보는 도구요.</div>
+</section>
+
+<!-- ─── 슬라이드 15: 15번 반복 → 10번째 반전 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">이걸 최대 15번 반복했어요</p>
+    <div data-step="2">
+      <div class="progress-bar-wrap" style="width:500px;height:28px;position:relative;">
+        <div class="progress-bar-fill" style="width:60%;"></div>
+        <div style="position:absolute;top:0;left:60%;width:1px;height:100%;background:var(--accent);"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;width:500px;margin-top:8px;">
+        <span style="font-size:16px;color:#555;">1번째</span>
+        <span style="font-size:16px;color:var(--accent);font-weight:700;">10번째 — 방향 전환</span>
+        <span style="font-size:16px;color:#555;">15번째</span>
+      </div>
+      <p style="font-size:24px;color:#888;margin-top:16px;">1~9번 — 예상 가능한 디자인</p>
+    </div>
+    <div data-step="3" data-anim="pop">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:28px;font-weight:700;color:#fff;">10번째 — 3D 공간 미술관</p>
+        <p style="font-size:22px;color:#888;margin-top:8px;">체크무늬 바닥 · 벽화 · 갤러리 이동 — <span class="accent-text">미술관을 걷는 경험</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">이걸 최대 15번 반복했어요.
+[step 2] 처음 아홉 번은 예상 가능한 디자인이 나왔어요. 깔끔하고 예쁜데, 어디서 본 것 같은 느낌.
+[step 3] 근데 열 번째에서 갑자기 AI가 방향을 틀었어요. 기존 걸 통째로 버리고 3D 공간으로 바꿔버렸어요. CSS로 체크무늬 바닥 깔고, 벽에 그림 걸고, 문으로 다른 갤러리로 이동하는 구조. 앤트로픽도 예상 못했던 결과래요.</div>
+</section>
+
+<!-- ─── 슬라이드 16: SECTION - 진짜 본 게임 ─── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p style="font-size:22px;color:var(--accent);letter-spacing:0.1em;font-weight:500;">PART 3</p>
+  <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.2;">진짜 본 게임</p>
+  <p style="font-size:26px;color:#666;margin-top:8px;">앱을 통째로 만들다</p>
+  <div class="speaker-notes">여기까지가 워밍업이에요. 이제부터가 진짜 본 게임입니다. 디자인에서 효과를 확인했으니까, 다음은 진짜 앱을 통째로 만드는 실험을 했어요.</div>
+</section>
+
+<!-- ─── 슬라이드 17: 에이전트 3개 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;width:100%;">
+    <p class="context-label" data-step="1">에이전트가 두 개에서 세 개로 늘었어요</p>
+    <div data-step="2" style="display:flex;align-items:center;justify-content:center;gap:0;width:100%;">
+      <div class="agent-box active-agent" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:6px;">📋</div>
+        <div class="agent-name">플래너</div>
+        <div class="agent-sub">기획 · 스펙 설계</div>
+      </div>
+      <span class="agent-arrow">→</span>
+      <div class="agent-box" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:6px;">⚙️</div>
+        <div class="agent-name">제너레이터</div>
+        <div class="agent-sub">구현 · 제작</div>
+      </div>
+      <span class="agent-arrow">⇄</span>
+      <div class="agent-box active-agent" style="text-align:center;border-color:var(--green);">
+        <div style="font-size:28px;margin-bottom:6px;">🔍</div>
+        <div class="agent-name" style="color:var(--green);">이밸류에이터</div>
+        <div class="agent-sub">평가 · 검증</div>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast" style="text-align:center;">
+      <p style="font-size:22px;color:#555;">냄비부터 올리는 요리사</p>
+    </div>
+  </div>
+  <div class="speaker-notes">여기서 에이전트가 두 개에서 세 개로 늘었어요.
+[step 2] 추가된 건 플래너, 기획자예요. 플래너 → 제너레이터 ⇄ 이밸류에이터.
+[step 3] AI한테 "레트로 게임 만들어줘"라고 하면 바로 코드부터 짜거든요. 레시피 구상은 건너뛰고 바로 냄비부터 올리는 요리사랑 같아요.</div>
+</section>
+
+<!-- ─── 슬라이드 18: 플래너 역할 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <div data-step="1">
+      <p class="context-label">플래너가 하는 일</p>
+      <p style="font-size:36px;font-weight:700;color:#fff;margin-top:8px;">한 줄짜리 요청<br>→ 전체 제품 스펙</p>
+    </div>
+    <div data-step="2" style="width:100%;">
+      <div class="highlight-box" style="text-align:left;">
+        <p style="font-size:20px;color:var(--accent);font-weight:600;margin-bottom:12px;">"레트로 게임 만들어줘" 입력 시</p>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="font-size:20px;color:#ccc;">▸ 레벨 에디터 기능은 뭐가 필요한지</li>
+          <li style="font-size:20px;color:#ccc;">▸ 스프라이트 에디터 도구는 무엇이 있어야 하는지</li>
+          <li style="font-size:20px;color:#ccc;">▸ AI 기능은 어디에 붙일지</li>
+        </ul>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:24px;color:#666;"><span class="accent-text">뭘 만들지</span> ○ &nbsp;·&nbsp; <span style="color:#444;">어떻게 만들지</span> ×</p>
+    </div>
+  </div>
+  <div class="speaker-notes">플래너는 한 줄짜리 요청을 받아서 전체 제품 스펙으로 풀어내요.
+[step 2] "레트로 게임 만들어줘"를 받으면 레벨 에디터 기능은 뭐가 있어야 하고, 스프라이트 에디터는 어떤 도구가 필요하고, AI 기능은 어디에 붙일지까지 설계해요.
+[step 3] 근데 여기서 중요한 포인트가 있어요. 플래너한테 기술 구현 방법까지 정하라고 안 했어요. 뭘 만들지만 정하고, 어떻게 만들지는 만드는 에이전트한테 위임했어요.</div>
+</section>
+
+<!-- ─── 슬라이드 19: 이밸류에이터 사전 계약 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="context-label" data-step="1">이밸류에이터 — 이 친구가 핵심이에요</p>
+    <div data-step="2">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none" style="margin-bottom:12px;">
+        <rect x="12" y="16" width="48" height="40" rx="6" stroke="var(--accent)" stroke-width="2.5"/>
+        <line x1="22" y1="28" x2="50" y2="28" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <line x1="22" y1="36" x2="50" y2="36" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <polyline points="22,44 28,50 36,38" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p style="font-size:30px;font-weight:700;color:#fff;">스프린트 시작 전 — 사전 계약</p>
+      <p style="font-size:22px;color:#888;margin-top:8px;">"이번에 이거 만들 건데, 완료 기준은 이거다"</p>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:24px;color:#666;">목표 명확 · 기준 명확</p>
+    </div>
+  </div>
+  <div class="speaker-notes">마지막으로 이밸류에이터, 평가자예요. 이 친구가 핵심이에요.
+[step 2] 직접 앱을 써보면서 테스트해요. 그냥 "잘됐어?"가 아니라, 각 스프린트 시작 전에 만드는 쪽이랑 계약을 해요. "이번에 이거 만들 건데, 완료 기준은 이거다."
+[step 3] 만드는 쪽도 목표가 명확해지고, 평가하는 쪽도 기준이 생기거든요.</div>
+</section>
+
+<!-- ─── 슬라이드 20: 이밸류에이터 로그 ─── -->
+<section class="slide" data-layout="quote" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <div>
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="24" r="20" stroke="var(--accent)" stroke-width="2.5"/>
+        <path d="M14 30 C14 24 18 20 24 20 C30 20 34 24 34 30" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="18" cy="18" r="2.5" fill="var(--accent)"/>
+        <circle cx="30" cy="18" r="2.5" fill="var(--accent)"/>
+      </svg>
+    </div>
+    <p class="quote-text" style="color:#fff;font-style:normal;font-size:26px;line-height:1.8;max-width:600px;">
+      "사각형 채우기 도구가 드래그로 영역을 채워야 한다 —
+      <span class="accent-text" style="font-weight:700;">실패.</span>
+      시작점과 끝점에만 타일이 찍히고<br>가운데가 안 채워진다."
+    </p>
+    <p class="quote-cite">실제 이밸류에이터 로그</p>
+  </div>
+  <div class="speaker-notes">실제로 이밸류에이터 로그를 보면 이런 식이에요. "사각형 채우기 도구가 드래그로 영역을 채워야 한다 — 실패. 시작점과 끝점에만 타일이 찍히고 가운데가 안 채워진다." 이렇게 구체적으로 버그를 짚어줘요.</div>
+</section>
+
+<!-- ─── 슬라이드 21: 결과 비교 ─── -->
+<section class="slide" data-layout="narrative-split" data-total-steps="2">
+  <p class="heading">결과 비교</p>
+  <div class="slide-body">
+    <div data-step="1">
+      <p style="font-size:36px;font-weight:800;color:#555;margin-bottom:16px;">$9 · 20분</p>
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" style="margin-bottom:12px;">
+        <path d="M28 6 L50 50 H6 Z" stroke="#444" stroke-width="2.5" stroke-linejoin="round"/>
+        <line x1="28" y1="20" x2="28" y2="36" stroke="#444" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="28" cy="43" r="2" fill="#444"/>
+      </svg>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:10px;text-align:left;">
+        <li style="font-size:22px;color:#555;">✗ 레벨 에디터 — 있어요</li>
+        <li style="font-size:22px;color:#555;">✗ 스프라이트 에디터 — 있어요</li>
+        <li style="font-size:22px;color:var(--red);font-weight:700;">✗ 게임 실행 → 캐릭터 안 움직여요</li>
+        <li style="font-size:20px;color:#444;">핵심이 고장 났어요</li>
+      </ul>
+    </div>
+    <div data-step="2">
+      <p style="font-size:36px;font-weight:800;color:var(--accent);margin-bottom:16px;">$200 · 6시간</p>
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" style="margin-bottom:12px;">
+        <circle cx="28" cy="28" r="22" stroke="var(--green)" stroke-width="2.5"/>
+        <polyline points="16,28 22,34 40,18" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:10px;text-align:left;">
+        <li style="font-size:22px;color:var(--green);">✓ 16개 기능 · 10개+ 스프린트</li>
+        <li style="font-size:22px;color:var(--green);">✓ 애니메이션 · 사운드 이펙트</li>
+        <li style="font-size:22px;color:var(--green);">✓ AI 스프라이트 · AI 레벨 디자이너</li>
+        <li style="font-size:22px;color:var(--green);font-weight:700;">✓ 캐릭터가 움직이고 점프했어요</li>
+      </ul>
+    </div>
+  </div>
+  <div class="speaker-notes">그래서 결과가 어땠냐.
+[step 1] 9달러짜리. 레벨 에디터도 있고 스프라이트 에디터도 있어요. 근데 막상 게임을 실행하면 캐릭터가 안 움직여요. 핵심이 고장 난 거예요.
+[step 2] 200달러짜리. 16개 기능이 10개 이상의 스프린트로 만들어졌어요. 레벨 에디터, 스프라이트 에디터는 기본이고 애니메이션 시스템, 사운드 이펙트, AI 스프라이트 생성, AI 레벨 디자이너까지 들어갔어요. 그리고 게임이 실제로 플레이됐어요.</div>
+</section>
+
+<!-- ─── 슬라이드 22: 같은 AI, 다른 구조 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p style="font-size:36px;color:#888;" data-step="1">다시 한번.</p>
+    <p class="impact-text" style="font-size:72px;" data-step="1">같은 AI예요.</p>
+    <div data-step="2" data-anim="pop">
+      <p style="font-size:48px;font-weight:800;color:#fff;">다른 건 <span class="accent-text">구조</span>뿐이었어요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">다시 한번. 같은 AI예요. 모델이 같아요. 다른 건 구조뿐이었어요.</div>
+</section>
+
+<!-- ─── 슬라이드 23: SECTION - 모델이 좋아지면? ─── -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p style="font-size:22px;color:var(--accent);letter-spacing:0.1em;font-weight:500;">PART 4</p>
+  <p style="font-size:64px;font-weight:800;color:#fff;line-height:1.2;">모델이 좋아지면<br>구조가 필요 없어질까요?</p>
+  <div class="speaker-notes">여기서 잠깐. 중요한 이야기가 있어요. 이 실험 이후에 더 좋은 모델이 나왔어요. 그럼 이 복잡한 구조가 필요 없어지는 거 아닐까요?</div>
+</section>
+
+<!-- ─── 슬라이드 24: 반반이에요 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="impact-text" style="font-size:80px;" data-step="1" data-anim="pop">반반이에요</p>
+    <div data-step="2" style="display:flex;gap:20px;justify-content:center;">
+      <div class="card" style="flex:1;text-align:center;">
+        <div class="card-title">사라진 것</div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:6px;align-items:center;">
+          <div style="white-space:nowrap;">컨텍스트 불안 ✓</div>
+          <div style="white-space:nowrap;">스프린트 분할 구조 ✓</div>
+          <div style="font-size:16px;color:#666;margin-top:4px;">2시간+ 일관 작업 가능</div>
+        </div>
+      </div>
+      <div class="card" style="flex:1;text-align:center;border-color:var(--accent);">
+        <div class="card-title">유지된 것</div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:6px;align-items:center;">
+          <div style="white-space:nowrap;">에이전트 3개 구조 ✓</div>
+          <div style="white-space:nowrap;">이밸류에이터 ✓</div>
+          <div style="font-size:16px;color:#666;margin-top:4px;">더 단순해진 형태로</div>
+        </div>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:20px;color:#666;">음악 제작 툴 — 프롬프트 한 줄 · 3시간 50분 · <span class="accent-text" style="font-weight:700;">$124</span><br>멜로디 · 드럼 트랙 · 믹싱 — 실제로 작동했어요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">반반이에요.
+[step 2] 더 좋은 모델은 컨텍스트 불안이 거의 사라졌어요. 그래서 스프린트로 쪼개는 구조는 빠졌어요. 에이전트 세 개는 유지하되 더 단순해진 거예요.
+[step 3] 이 단순해진 구조로 이번엔 브라우저에서 돌아가는 음악 제작 툴을 만들었어요. 프롬프트는 딱 한 줄. 3시간 50분에 124달러. 결과물은 실제로 멜로디를 만들고, 드럼 트랙을 깔고, 믹싱까지 되는 프로그램이었어요.</div>
+</section>
+
+<!-- ─── 슬라이드 25: 이밸류에이터는 여전히 필요 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="context-label" data-step="1">근데 여기서도 이밸류에이터가 빠진 걸 잡아냈어요</p>
+    <div data-step="1" style="display:flex;gap:16px;justify-content:center;">
+      <div style="background:#111;border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:16px 24px;font-size:16px;color:#ccc;white-space:nowrap;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="display:inline;margin-right:8px;vertical-align:middle;">
+          <path d="M12 2 L22 20 H2 Z" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="12" y1="9" x2="12" y2="15" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="12" cy="18" r="1.2" fill="var(--accent)"/>
+        </svg>
+        오디오 녹음 버튼 — 실제로 안 됨
+      </div>
+      <div style="background:#111;border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:16px 24px;font-size:16px;color:#ccc;white-space:nowrap;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="display:inline;margin-right:8px;vertical-align:middle;">
+          <path d="M12 2 L22 20 H2 Z" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="12" y1="9" x2="12" y2="15" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="12" cy="18" r="1.2" fill="var(--accent)"/>
+        </svg>
+        클립 드래그 이동 — 안 됨
+      </div>
+    </div>
+    <div data-step="2" data-anim="fast">
+      <p style="font-size:22px;color:#ccc;">모델이 좋아져도<br><span style="color:var(--accent);font-weight:700;">마지막 디테일을 놓치는 건 여전해요</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">근데 여기서도 이밸류에이터가 빠진 걸 잡아냈어요.
+[step 1] 오디오 녹음 버튼이 있는데 실제로 안 된다. 클립을 드래그로 이동할 수 없다.
+[step 2] 모델이 좋아져도 마지막 디테일을 놓치는 건 여전하더라는 거예요.</div>
+</section>
+
+<!-- ─── 슬라이드 26: 한계는 이동할 뿐이다 ─── -->
+<section class="slide" data-layout="quote" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+      <path d="M26 4 L48 48 H4 Z" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="26" y1="18" x2="26" y2="34" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="26" cy="41" r="2.5" fill="var(--accent)"/>
+    </svg>
+    <p class="quote-text">"모델이 좋아져도<br>한계와 조합의 가능성은<br>줄어들지 않는다.<br><span class="accent-text" style="font-style:normal;font-weight:700;">이동할 뿐이다."</span></p>
+    <p class="quote-cite">— 앤트로픽 연구자</p>
+  </div>
+  <div class="speaker-notes">앤트로픽 연구자가 이렇게 말했어요. "모델이 좋아져도 한계와 조합의 가능성은 줄어들지 않는다. 이동할 뿐이다." 등산에서 쉬운 코스가 열리면 더 높은 봉우리로 가는 것처럼요.</div>
+</section>
+
+<!-- ─── 슬라이드 27: 개발자만의 이야기 아님 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+    <p class="impact-text" style="font-size:60px;" data-step="1" data-anim="pop">개발자만의 이야기일까요?</p>
+    <div data-step="2" style="display:flex;gap:20px;justify-content:center;width:100%;">
+      <div class="card" style="flex:1;text-align:left;border-color:#333;">
+        <div class="card-title" style="color:#555;">구조 없이 시작</div>
+        <div class="card-body" style="font-size:18px;">"이거 해줘" → AI가 일반적으로 뱉고<br>→ 1시간 수정 루프<br><span style="color:#444;">"우리 팀은 이렇게 안 해"</span></div>
+      </div>
+      <div class="card" style="flex:1;text-align:left;border-color:var(--accent);">
+        <div class="card-title">구조를 먼저 설계</div>
+        <div class="card-body" style="font-size:18px;">컨벤션 · 규칙 · 패턴 먼저 설계<br>→ 결과물이 처음부터 팀 기준에 맞아요</div>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:26px;font-weight:700;color:#fff;">이 격차는 코딩 실력이 아니에요</p>
+      <p style="font-size:22px;color:var(--accent);margin-top:8px;">구조를 설계하는 능력의 차이예요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">이게 개발자만의 이야기일까요? 아니에요.
+[step 2] 어떤 사람은 작업 전에 맥락을 먼저 설계하고 AI를 써요. 어떤 사람은 "이거 해줘"로 시작해요.
+[step 3] 이 격차는 코딩 실력이 아니에요. 구조를 설계하는 능력의 차이예요. 디자이너도, 마케터도, 기획자도 똑같아요.</div>
+</section>
+
+<!-- ─── 슬라이드 28: 정리 ─── -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+      <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+        <rect x="10" y="8" width="32" height="36" rx="5" stroke="var(--accent)" stroke-width="2.5"/>
+        <polyline points="18,20 22,26 34,16" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="18,32 22,38 34,28" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p class="context-label">정리하면 이렇습니다</p>
+    </div>
+    <!-- 그리드: 첫 컬럼 고정폭으로 레이블 너비 통일 -->
+    <div style="display:grid;grid-template-columns:90px 1fr;row-gap:20px;column-gap:24px;align-items:baseline;width:100%;">
+      <span class="indexed-num" style="font-size:32px;text-align:right;">$9</span>
+      <span class="indexed-content" style="font-size:26px;">AI 하나한테 다 시키면 → 고장 난 결과물</span>
+      <span class="indexed-num" style="font-size:32px;text-align:right;">$200</span>
+      <span class="indexed-content" style="font-size:26px;">기획 · 제작 · 평가를 나누면 → 실제로 작동하는 결과물</span>
+      <span class="indexed-num" style="font-size:28px;text-align:right;line-height:1.3;">모델<br><span style="font-size:22px;">↑</span></span>
+      <span class="indexed-content" style="font-size:26px;">모델이 좋아질수록 → 구조 설계 능력의 더 큰 가치</span>
+    </div>
+  </div>
+  <div class="speaker-notes">정리하면 이렇습니다. AI 하나한테 다 시키면 9달러짜리 고장 난 결과물이 나와요. 기획하는 쪽, 만드는 쪽, 평가하는 쪽을 나누면 200달러짜리 실제로 작동하는 결과물이 나와요. 같은 AI예요. 다른 건 구조뿐이에요. 그리고 모델이 좋아질수록 이 구조를 설계하는 능력의 가치는 더 올라가요.</div>
+</section>
+
+<!-- ─── 슬라이드 29: 마무리 질문 ─── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+    <p class="impact-text" style="font-size:56px;line-height:1.3;" data-step="1">지금 AI를<br>어떤 구조로 쓰고 계세요?</p>
+    <div data-step="2" style="display:flex;gap:16px;justify-content:center;">
+      <div class="pill-box" style="font-size:22px;padding:12px 28px;border-color:#444;color:#888;">
+        AI 하나한테 다 시키는 편이다
+      </div>
+      <div class="pill-box" style="font-size:22px;padding:12px 28px;">
+        역할을 나눠서 쓰고 있다
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:20px;color:#666;">좋아요 · 구독 · 댓글 · 알림설정</p>
+    </div>
+  </div>
+  <div class="speaker-notes">지금 AI를 어떤 구조로 쓰고 계세요? 댓글에 한 마디만 남겨주세요. AI 하나한테 다 시키는 편이다, 아니면 역할을 나눠서 쓰고 있다. 개발자든 비개발자든 상관없어요. 좋아요 구독 댓글 알림설정 하시면 더 좋은 AI 관련 정보로 돌아오겠습니다. 감사합니다.</div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT = 'fade';
+const DURATION = 630;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides = [...document.querySelectorAll('.slide')];
+const state = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]') ? [el] : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => { fillEl.style.strokeDashoffset = circ * (1 - pct / 100); });
+    }
+    if (numEl) {
+      const dur = 1600, t0 = performance.now();
+      (function tick(now) {
+        const p = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [nxt.animate([{opacity:0},{opacity:1}],t), cur.animate([{opacity:1},{opacity:0}],t)];
+    }
+    if (anims.length) { await Promise.all(anims.map(a => a.finished)); anims.forEach(a => a.cancel()); }
+  }
+  cur.style.opacity = '0'; cur.style.transform = ''; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({i: index}, '', `#slide-${index + 1}`);
+    else history.replaceState({i: index}, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault(); }, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx, dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+window.addEventListener('popstate', e => { goTo(e.state?.i ?? 0, false); });
+
+(function init() {
+  console.log('[init] location.hash:', location.hash);
+  console.log('[init] slides.length:', slides.length);
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  console.log('[init] hash match:', m);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  console.log('[init] start index:', start);
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  console.log('[init] active slide classes:', slides[start].className);
+  initSteps(slides[start]);
+  try { history.replaceState({i: start}, '', `#slide-${start + 1}`); } catch(e) { console.warn('[init] replaceState failed:', e); }
+  updateUI();
+})();
+</script>
+</body>
+</html>

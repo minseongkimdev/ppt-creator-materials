@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 시대, 개발자는 사라질까?</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #aaaaaa;
+  --muted:    #555555;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 28px;
+}
+
+/* ── 타이포그래피 ── */
+.context-label { font-size: 20px; color: #555555; text-align: center; letter-spacing: 0.02em; font-weight: 400; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); }
+.caption  { font-size: 17px; color: var(--muted); }
+.impact-text { font-size: 88px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 26px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before { content: '▸'; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 14px; padding: 28px 28px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 20px; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+.card-body  { font-size: 20px; color: var(--subtext); line-height: 1.65; }
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px; padding: 24px 36px;
+}
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 36px;
+  font-size: 26px; font-weight: 700; color: #ffffff;
+}
+
+/* ── 아이콘 행 ── */
+.icon-row {
+  display: flex; align-items: flex-start; justify-content: center; gap: 48px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 18px; color: #aaaaaa; font-weight: 500;
+}
+
+/* ── 딤 처리 ── */
+.dimmed { opacity: 0.3; }
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 ── */
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px; background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: var(--muted); font-size: 13px;
+  z-index: 9999; font-family: monospace; user-select: none;
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.9);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998;
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 장식 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: var(--accent);
+  border-radius: 2px; margin: 8px auto;
+}
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #aaaaaa; }
+
+/* ── 인덱스 아이템 ── */
+.indexed-item {
+  display: flex; align-items: center; gap: 28px;
+  background: #0d0d0d; border-left: 5px solid var(--accent);
+  border-radius: 10px; padding: 18px 28px;
+}
+.indexed-num {
+  font-size: 34px; font-weight: 800; color: var(--accent);
+  min-width: 52px; text-align: center; flex-shrink: 0;
+}
+.indexed-content { font-size: 26px; color: var(--text); line-height: 1.4; }
+
+/* ── 비교 테이블 ── */
+.compare-table {
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  width: 100%; align-items: start;
+}
+.compare-divider {
+  width: 1px; background: #2a2a2a;
+  align-self: stretch; margin: 0 44px;
+}
+.compare-col { display: flex; flex-direction: column; gap: 24px; }
+.compare-col-title {
+  font-size: 38px; font-weight: 800; color: var(--text); line-height: 1.1; margin-bottom: 4px;
+}
+.compare-col-title.positive { color: var(--green); }
+.compare-item {
+  display: flex; align-items: center; gap: 18px;
+  font-size: 30px; font-weight: 600; color: var(--subtext); line-height: 1.3;
+}
+.compare-item .xi    { color: #444; flex-shrink: 0; }
+.compare-item .check { color: var(--green); flex-shrink: 0; }
+.compare-item.positive { color: var(--green); }
+
+/* ── 타임라인 ── */
+.timeline { display: flex; flex-direction: column; }
+.tl-item {
+  display: flex; gap: 24px;
+  padding: 16px 0 16px 28px;
+  border-left: 2px solid #222;
+  position: relative;
+}
+.tl-item::before {
+  content: '';
+  position: absolute; left: -7px; top: 24px;
+  width: 12px; height: 12px;
+  border-radius: 50%; background: var(--accent);
+}
+.tl-item.accent-line-item { border-left-color: var(--accent); }
+.tl-era { font-size: 15px; color: var(--accent); font-weight: 600; min-width: 130px; flex-shrink: 0; margin-top: 4px; }
+.tl-event { font-size: 24px; color: var(--text); font-weight: 600; }
+.tl-quote { font-size: 18px; color: var(--muted); font-style: italic; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ========== 슬라이드 1: 오프닝 ========== -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+      <svg width="440" height="440" viewBox="0 0 440 440" style="position:absolute;">
+        <g stroke="var(--accent)" stroke-width="1" opacity="0.22">
+          <line x1="220" y1="220" x2="220" y2="30"/><line x1="220" y1="220" x2="220" y2="410"/>
+          <line x1="220" y1="220" x2="30" y2="220"/><line x1="220" y1="220" x2="410" y2="220"/>
+          <line x1="220" y1="220" x2="87" y2="87"/><line x1="220" y1="220" x2="353" y2="353"/>
+          <line x1="220" y1="220" x2="353" y2="87"/><line x1="220" y1="220" x2="87" y2="353"/>
+          <line x1="220" y1="220" x2="153" y2="44"/><line x1="220" y1="220" x2="287" y2="396"/>
+          <line x1="220" y1="220" x2="396" y2="153"/><line x1="220" y1="220" x2="44" y2="287"/>
+          <line x1="220" y1="220" x2="44" y2="153"/><line x1="220" y1="220" x2="396" y2="287"/>
+          <line x1="220" y1="220" x2="153" y2="396"/><line x1="220" y1="220" x2="287" y2="44"/>
+        </g>
+      </svg>
+    </section>
+
+    <!-- ========== 슬라이드 2: 제목 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:28px; text-align:center;">
+        <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+          <p class="context-label">요즘 개발자들의 공통된 고민</p>
+        </div>
+        <p style="font-size:68px; font-weight:800; color:#ffffff; line-height:1.1;" data-step="2">
+          AI 시대,<br><span style="color:var(--accent);">개발자</span>는 사라질까?
+        </p>
+        <div data-step="3" style="display:flex; gap:14px; flex-wrap:wrap; justify-content:center;">
+          <span style="background:#0d0d0d; border:1px solid #2a2a2a; border-radius:24px; padding:10px 22px; font-size:18px; color:#666;">메타 대규모 레이오프</span>
+          <span style="background:#0d0d0d; border:1px solid #2a2a2a; border-radius:24px; padding:10px 22px; font-size:18px; color:#666;">개발자의 종말</span>
+          <span style="background:#0d0d0d; border:1px solid #2a2a2a; border-radius:24px; padding:10px 22px; font-size:18px; color:#666;">AI 대체 논란</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        요즘 이런 고민 한 번쯤 해봤을 겁니다. "이제 코딩은 그냥 버튼 몇 번 누르면 되는 시대가 오는 거 아닐까?" "정말 개발자는 사라지게 될까?" 이런 정보는 계속 쏟아지고, 우리는 계속 불안해집니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 3: 하지만 처음이 아님 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:32px; text-align:center;">
+        <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:14px;">
+          <!-- 시계 SVG -->
+          <svg width="120" height="120" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="32" stroke="var(--accent)" stroke-width="2.5"/>
+            <line x1="40" y1="40" x2="40" y2="16" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="40" y1="40" x2="56" y2="48" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="40" cy="40" r="3" fill="var(--accent)"/>
+            <line x1="40" y1="10" x2="40" y2="16" stroke="var(--accent)" stroke-width="2"/>
+            <line x1="40" y1="64" x2="40" y2="70" stroke="var(--accent)" stroke-width="2"/>
+            <line x1="10" y1="40" x2="16" y2="40" stroke="var(--accent)" stroke-width="2"/>
+            <line x1="64" y1="40" x2="70" y2="40" stroke="var(--accent)" stroke-width="2"/>
+          </svg>
+          <p class="context-label">하지만 조금만 멈춰서 생각해 보면</p>
+        </div>
+        <p style="font-size:60px; font-weight:800; color:#ffffff;" data-step="2">이 분위기,</p>
+        <p class="sub-impact" data-step="3" style="font-size:46px;">처음 보는 풍경이 아닙니다</p>
+      </div>
+      <div class="speaker-notes">
+        하지만 조금만 멈춰서 생각해 보면, 이런 분위기는 사실 처음 보는 풍경이 아닙니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 4: 섹션 01 ========== -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:16px; color:var(--accent); letter-spacing:0.12em; font-weight:600;">SECTION 01</p>
+        <h2 style="font-size:54px; font-weight:700; color:#ffffff; line-height:1.2; text-align:center;">
+          기술은 항상<br><span style="color:var(--accent);">'쉬워지게'</span> 발전되어 왔다
+        </h2>
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 5: 과거의 개발 방식 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:24px; text-align:center;">
+        <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:14px;">
+          <!-- 구형 터미널 SVG -->
+          <svg width="160" height="130" viewBox="0 0 120 90" fill="none">
+            <rect x="8" y="6" width="104" height="66" rx="5" stroke="var(--accent)" stroke-width="2.5"/>
+            <rect x="16" y="14" width="88" height="50" rx="2" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="22" y="32" font-size="9" fill="#FF5500" font-family="monospace">&gt; _</text>
+            <text x="22" y="44" font-size="7" fill="#444" font-family="monospace">0110 1010 1001</text>
+            <text x="22" y="54" font-size="7" fill="#444" font-family="monospace">1001 0101 0110</text>
+            <line x1="60" y1="72" x2="60" y2="82" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            <line x1="40" y1="82" x2="80" y2="82" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">과거에는 프로그램 하나를 실행하기 위해</p>
+        </div>
+        <div data-step="2" style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+          <p style="font-size:32px; color:#ffffff; font-weight:600;">메모리를 직접 계산하고</p>
+          <p style="font-size:32px; color:#ffffff; font-weight:600;">기계어로 명령을 입력하고</p>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;">
+          <p style="font-size:32px; color:var(--accent); font-weight:700;">실수 하나면 모든 것이 멈췄습니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        과거에는 프로그램 하나를 실행하기 위해 컴퓨터와 사람이 거의 씨름을 해야 했습니다. 메모리를 직접 계산하고, 기계어에 가까운 언어로 명령을 입력하고, 실수 하나면 모든 것이 멈췄습니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 6: 도구의 진화 타임라인 ========== -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+          <circle cx="22" cy="22" r="18" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="22" y1="8" x2="22" y2="14" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="22" y1="30" x2="22" y2="36" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="8" y1="22" x2="14" y2="22" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="30" y1="22" x2="36" y2="22" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="22" y1="22" x2="30" y2="16" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="22" cy="22" r="2.5" fill="var(--accent)"/>
+        </svg>
+        <h2 class="heading" style="font-size:38px;">그리고 역사는 계속 반복됩니다</h2>
+      </div>
+      <div class="timeline">
+        <div class="tl-item" data-step="1">
+          <span class="tl-era">고급 언어</span>
+          <div>
+            <p class="tl-event">컴파일러가 대신 많은 일을 해주기 시작</p>
+            <p class="tl-quote">"이제 진짜 아무나 개발하겠네."</p>
+          </div>
+        </div>
+        <div class="tl-item" data-step="2">
+          <span class="tl-era">라이브러리 · 프레임워크</span>
+          <div>
+            <p class="tl-event">반복 작업이 자동화되기 시작</p>
+            <p class="tl-quote">"이제 개발자는 필요 없겠네."</p>
+          </div>
+        </div>
+        <div class="tl-item" data-step="3">
+          <span class="tl-era">IDE · SO · GitHub</span>
+          <div>
+            <p class="tl-event">생산성이 폭발적으로 향상</p>
+            <p class="tl-quote">"또 개발자 없어진다고?"</p>
+          </div>
+        </div>
+        <div class="tl-item accent-line-item" data-step="4" style="border-left-color:var(--accent);">
+          <span class="tl-era" style="font-size:18px; font-weight:700;">AI — 지금</span>
+          <div>
+            <p style="font-size:30px; font-weight:800; color:var(--accent);">역사는 다시 반복됩니다</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        고급 언어 등장 시 "이제 아무나 개발하겠네", 라이브러리·프레임워크 때도 "개발자 필요없겠네", IDE·스택오버플로우·깃허브가 생기면서도 같은 말이 반복됐습니다. 그리고 지금은 AI가 등장했습니다. 역사는 반복됩니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 7: 섹션 02 ========== -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:16px; color:var(--accent); letter-spacing:0.12em; font-weight:600;">SECTION 02</p>
+        <h2 style="font-size:52px; font-weight:700; color:#ffffff; line-height:1.2; text-align:center;">
+          사라진 것은 직업이 아니라<br><span style="color:var(--accent);">'방식'</span>이었다
+        </h2>
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 8: 방식의 변화 (compare-table) ========== -->
+    <section class="slide" data-layout="title" data-total-steps="3" style="padding:52px 80px; gap:36px; align-items:stretch;">
+      <div style="display:flex; align-items:center; gap:16px; justify-content:center;">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+          <polyline points="4,20 14,10 24,20 34,10" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="4,30 14,20 24,30 34,20" stroke="#333" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2 class="heading" style="font-size:38px; text-align:center;">일하는 방식이 진화한 것입니다</h2>
+      </div>
+      <div class="compare-table">
+        <div class="compare-col">
+          <p class="compare-col-title" style="color:#444;">과거</p>
+          <div class="compare-item" data-step="1" style="color:#444;">
+            <span class="xi">✗</span>메모리 직접 관리
+          </div>
+          <div class="compare-item" data-step="2" style="color:#444;">
+            <span class="xi">✗</span>코드 작성 속도가 경쟁력
+          </div>
+          <div class="compare-item" data-step="3" style="color:#444;">
+            <span class="xi">✗</span>직접 노동 중심
+          </div>
+        </div>
+        <div class="compare-divider"></div>
+        <div class="compare-col">
+          <p class="compare-col-title positive">지금</p>
+          <div class="compare-item positive" data-step="1">
+            <span class="check">✓</span>시스템 구조 설계
+          </div>
+          <div class="compare-item positive" data-step="2">
+            <span class="check">✓</span>문제를 정의하는 능력
+          </div>
+          <div class="compare-item positive" data-step="3">
+            <span class="check">✓</span>지식 노동 중심
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        기술이 발전할 때마다 사라진 것은 개발자라는 직업이 아니라 개발자가 일하던 방식이었습니다. 도구가 발전할수록 코딩을 하는 직접 노동은 줄어들고 머리로 시스템을 설계하는 지식 노동의 비중이 늘어났습니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 9: 섹션 03 ========== -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:16px; color:var(--accent); letter-spacing:0.12em; font-weight:600;">SECTION 03</p>
+        <h2 style="font-size:48px; font-weight:700; color:#ffffff; line-height:1.3; text-align:center;">
+          AI는 코드를 쓰지만<br><span style="color:var(--accent);">문제를 선택하지는 못한다</span>
+        </h2>
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 10: AI가 못하는 것 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:22px; text-align:center; width:100%;">
+        <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+          <!-- 번개 (AI 속도) -->
+          <svg width="90" height="90" viewBox="0 0 60 80" fill="none">
+            <polygon points="34,5 10,42 27,42 24,75 50,36 33,36" stroke="var(--accent)" stroke-width="2" fill="rgba(255,85,0,0.08)" stroke-linejoin="round"/>
+          </svg>
+          <p class="context-label">AI는 놀라운 속도로 코드를 만들어냅니다</p>
+        </div>
+        <div data-step="2" style="background:#0d0d0d; border:1px solid #1e1e1e; border-radius:12px; padding:20px 36px; text-align:left; width:100%; max-width:720px;">
+          <p style="font-size:16px; color:var(--accent); margin-bottom:12px; font-weight:600;">하지만 AI가 판단하지 못하는 것</p>
+          <p style="font-size:22px; color:#888; padding:8px 0; border-bottom:1px solid #1a1a1a;">어떤 기능이 진짜 필요한지</p>
+          <p style="font-size:22px; color:#888; padding:8px 0; border-bottom:1px solid #1a1a1a;">어떤 구조가 장기적으로 살아남을지</p>
+          <p style="font-size:22px; color:#888; padding:8px 0;">어디까지가 기술 문제이고 어디부터가 비즈니스 문제인지</p>
+        </div>
+        <p data-step="3" style="font-size:28px; color:#aaa;">이걸 판단하는 건 결국 <span style="color:#fff; font-weight:700;">사람</span>입니다</p>
+        <div data-step="4" class="pill-box" data-anim="pop">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+            <circle cx="13" cy="13" r="11" stroke="#FF5500" stroke-width="2"/>
+            <line x1="13" y1="8" x2="13" y2="14" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="13" cy="18" r="1.5" fill="#FF5500"/>
+          </svg>
+          질문을 설계하는 능력은 인간의 영역
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI는 놀라운 속도로 코드를 만들어냅니다. 하지만 "어떤 기능이 진짜 필요한지", "어떤 구조가 장기적으로 살아남을지", "어디까지가 기술 문제이고 어디부터가 비즈니스 문제인지" 이걸 판단하는 건 결국 사람입니다. AI는 답을 생성합니다. 하지만 질문을 설계하는 능력은 여전히 인간의 영역입니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 11: 경쟁력의 변화 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:36px; text-align:center;">
+        <p class="context-label" data-step="1">그래서 앞으로 개발자의 경쟁력은</p>
+        <div data-step="2" style="display:flex; align-items:center; gap:48px; justify-content:center;">
+          <!-- 키보드 (과거) -->
+          <div style="text-align:center; opacity:0.35;">
+            <svg width="90" height="90" viewBox="0 0 80 60" fill="none">
+              <rect x="6" y="10" width="68" height="42" rx="6" stroke="#555" stroke-width="2"/>
+              <rect x="14" y="18" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="26" y="18" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="38" y="18" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="50" y="18" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="18" y="30" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="30" y="30" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="42" y="30" width="8" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+              <rect x="20" y="42" width="40" height="6" rx="1" stroke="#555" stroke-width="1.5"/>
+            </svg>
+            <p style="font-size:28px; font-weight:700; color:#444; margin-top:8px; text-decoration:line-through;">타이핑 속도</p>
+          </div>
+          <!-- 화살표 -->
+          <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+            <line x1="8" y1="28" x2="42" y2="28" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+            <polyline points="30,16 44,28 30,40" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <!-- 뇌 (미래) -->
+          <div style="text-align:center;">
+            <svg width="90" height="90" viewBox="0 0 80 80" fill="none">
+              <circle cx="40" cy="34" r="22" stroke="var(--accent)" stroke-width="2.5"/>
+              <line x1="28" y1="28" x2="52" y2="28" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="25" y1="36" x2="55" y2="36" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="30" y1="44" x2="50" y2="44" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="40" y1="56" x2="40" y2="68" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:28px; font-weight:700; color:#ffffff; margin-top:8px;">사고의 깊이</p>
+          </div>
+        </div>
+        <div data-step="3" data-anim="pop">
+          <p style="font-size:52px; font-weight:900; color:var(--accent);">사고의 깊이</p>
+          <p style="font-size:22px; color:#555; margin-top:8px;">가 될 가능성이 매우 큽니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        그래서 앞으로 개발자의 경쟁력은 타이핑 속도가 아니라 사고의 깊이가 될 가능성이 매우 큽니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 12: 섹션 04 ========== -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:16px; color:var(--accent); letter-spacing:0.12em; font-weight:600;">SECTION 04</p>
+        <h2 style="font-size:52px; font-weight:700; color:#ffffff; line-height:1.2; text-align:center;">
+          기술은 항상<br><span style="color:var(--accent);">'진입 장벽'</span>을 낮춘다
+        </h2>
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 13: 역사적 사례 ========== -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+          <circle cx="21" cy="21" r="17" stroke="var(--accent)" stroke-width="2"/>
+          <ellipse cx="21" cy="21" rx="7" ry="17" stroke="var(--accent)" stroke-width="1.5"/>
+          <line x1="4" y1="21" x2="38" y2="21" stroke="var(--accent)" stroke-width="1.5"/>
+          <line x1="5" y1="13" x2="37" y2="13" stroke="var(--accent)" stroke-width="1"/>
+          <line x1="5" y1="29" x2="37" y2="29" stroke="var(--accent)" stroke-width="1"/>
+        </svg>
+        <h2 class="heading" style="font-size:36px;">새 기술이 등장해도, 일은 사라지지 않았습니다</h2>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:28px; align-items:start;">
+        <!-- 카드 1: 사진기술/화가 -->
+        <div class="card" data-step="1" style="text-align:center;">
+          <div style="display:flex; justify-content:center; margin-bottom:14px;">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+              <rect x="6" y="18" width="52" height="36" rx="6" stroke="var(--accent)" stroke-width="2.5"/>
+              <circle cx="32" cy="36" r="11" stroke="var(--accent)" stroke-width="2.5"/>
+              <circle cx="32" cy="36" r="5" stroke="var(--accent)" stroke-width="2"/>
+              <rect x="20" y="10" width="14" height="10" rx="3" stroke="var(--accent)" stroke-width="2"/>
+              <circle cx="50" cy="26" r="3" fill="var(--accent)"/>
+            </svg>
+          </div>
+          <p class="card-title">사진 기술 발전</p>
+          <p class="card-body">화가는 사라지지 않았고<br>예술의 영역이 오히려 넓어졌습니다</p>
+        </div>
+        <!-- 카드 2: 자동차/운송업 -->
+        <div class="card" data-step="2" style="text-align:center;">
+          <div style="display:flex; justify-content:center; margin-bottom:14px;">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+              <rect x="6" y="28" width="52" height="22" rx="4" stroke="var(--accent)" stroke-width="2.5"/>
+              <path d="M14 28 L22 16 H42 L50 28" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cx="18" cy="50" r="7" stroke="var(--accent)" stroke-width="2.5"/>
+              <circle cx="46" cy="50" r="7" stroke="var(--accent)" stroke-width="2.5"/>
+              <circle cx="18" cy="50" r="2.5" fill="var(--accent)"/>
+              <circle cx="46" cy="50" r="2.5" fill="var(--accent)"/>
+            </svg>
+          </div>
+          <p class="card-title">자동차 등장</p>
+          <p class="card-body">운송업은 사라지지 않았고<br>물류 산업이 폭발적으로 성장했습니다</p>
+        </div>
+        <!-- 카드 3: 인터넷/새직업 -->
+        <div class="card" data-step="3" style="text-align:center;">
+          <div style="display:flex; justify-content:center; margin-bottom:14px;">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="48" r="4" fill="var(--accent)"/>
+              <path d="M20 36 Q32 22 44 36" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M12 28 Q32 8 52 28" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round"/>
+              <path d="M6 20 Q32 -4 58 20" stroke="var(--accent)" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.4"/>
+            </svg>
+          </div>
+          <p class="card-title">인터넷 보급</p>
+          <p class="card-body">새로운 직업이<br>폭발적으로 생겨났습니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        사진 기술이 발전했을 때 화가가 사라지지 않았고, 자동차가 등장했을 때 운송업이 사라지지 않았으며, 인터넷이 보급되었을 때 오히려 새로운 직업이 폭발적으로 생겨났습니다. 코딩이 쉬워질수록 더 큰 문제를 해결할 기회가 생깁니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 14: 섹션 05 ========== -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:16px; color:var(--accent); letter-spacing:0.12em; font-weight:600;">SECTION 05</p>
+        <h2 style="font-size:52px; font-weight:700; color:#ffffff; line-height:1.2; text-align:center;">
+          그래서<br><span style="color:var(--accent);">개발자의 본질</span>은 무엇일까
+        </h2>
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 15: 본질 — 도구 vs 문제 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:32px; text-align:center;">
+        <p class="context-label" data-step="1">결국 중요한 것은</p>
+        <div data-step="2" style="display:flex; align-items:center; gap:48px; justify-content:center;">
+          <div style="text-align:center;">
+            <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+              <!-- 렌치 -->
+              <path d="M18 62 L48 32" stroke="#333" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="54" cy="26" r="12" stroke="#333" stroke-width="2.5" fill="none"/>
+              <circle cx="54" cy="26" r="5" fill="#333"/>
+            </svg>
+            <p style="font-size:22px; color:#444; margin-top:8px; text-decoration:line-through;">도구를 많이 아는 것</p>
+          </div>
+          <p style="font-size:56px; font-weight:900; color:var(--accent);">&lt;</p>
+          <div style="text-align:center;">
+            <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+              <!-- 전구 -->
+              <circle cx="40" cy="30" r="20" stroke="var(--accent)" stroke-width="2.5"/>
+              <line x1="33" y1="50" x2="47" y2="50" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="35" y1="57" x2="45" y2="57" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="37" y1="63" x2="43" y2="63" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+              <line x1="40" y1="10" x2="40" y2="4" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+              <line x1="22" y1="16" x2="17" y2="11" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+              <line x1="58" y1="16" x2="63" y2="11" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:22px; color:#fff; font-weight:700; margin-top:8px;">문제를 깊이 이해하는 것</p>
+          </div>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center; max-width:820px;">
+          <p style="font-size:26px; color:#fff; line-height:1.7;">
+            AI 시대에는<br>
+            <span style="color:#555;">"무엇을 만들 수 있는가"</span>보다<br>
+            <span style="color:var(--accent); font-weight:700;">"왜 만들어야 하는가"</span>를<br>
+            설명할 수 있는 개발자가 점점 중요해집니다
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        결국 중요한 것은 도구를 얼마나 많이 아느냐가 아니라 문제를 얼마나 깊이 이해하느냐입니다. AI 시대에는 "무엇을 만들 수 있는가"보다 "왜 만들어야 하는가"를 설명할 수 있는 개발자가 점점 중요해질 것입니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 16: 핵심 역량 정리 (auto-reveal) ========== -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex; flex-direction:column; gap:13px;">
+        <!-- 제목 블록: nth-child(1) → 100ms에 등장 -->
+        <div style="display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; padding-bottom:4px;">
+          <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+            <polygon points="26,5 31,19 46,19 34,29 39,44 26,35 13,44 18,29 6,19 21,19" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linejoin="round"/>
+          </svg>
+          <p class="context-label">도구는 바뀌어도, 본질은 변하지 않습니다</p>
+          <h2 class="heading" style="font-size:40px;">좋은 개발자로 성장하는 5가지 핵심</h2>
+        </div>
+        <!-- 항목들: nth-child(2~6) → 260ms, 420ms, 580ms, 740ms, 900ms에 순차 등장 -->
+        <div class="indexed-item">
+          <span class="indexed-num">01</span>
+          <span class="indexed-content">배우는 속도 — 변화를 두려워하지 않는 학습력</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">02</span>
+          <span class="indexed-content">커뮤니케이션 &amp; 협업 능력</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">03</span>
+          <span class="indexed-content">문제를 보는 시야 — 본질을 꿰뚫는 사고력</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">04</span>
+          <span class="indexed-content">구조를 설계하는 감각</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">05</span>
+          <span class="indexed-content">책임감 — 오래 살아남는 시스템을 만드는 자세</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        배우는 속도. 커뮤니케이션 및 협업 능력. 문제를 보는 시야. 구조를 설계하는 감각. 그리고 책임감. 이것이 AI 시대에도 변하지 않는 좋은 개발자의 핵심입니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 17: 결론 ========== -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex; flex-direction:column; align-items:center; gap:32px; text-align:center;">
+        <div data-step="1" style="display:flex; flex-direction:column; align-items:center; gap:14px;">
+          <svg width="130" height="130" viewBox="0 0 90 90" fill="none">
+            <!-- 렌치 (도구 상징) -->
+            <path d="M16 74 L50 40" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="57" cy="33" r="14" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
+            <circle cx="57" cy="33" r="6" fill="var(--accent)"/>
+            <!-- 사람 (오른쪽 위) -->
+            <circle cx="76" cy="14" r="7" stroke="#555" stroke-width="2"/>
+            <line x1="76" y1="21" x2="76" y2="38" stroke="#555" stroke-width="2" stroke-linecap="round"/>
+            <line x1="66" y1="28" x2="86" y2="28" stroke="#555" stroke-width="2" stroke-linecap="round"/>
+            <line x1="76" y1="38" x2="68" y2="50" stroke="#555" stroke-width="2" stroke-linecap="round"/>
+            <line x1="76" y1="38" x2="84" y2="50" stroke="#555" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">AI는 분명 강력한 도구입니다</p>
+        </div>
+        <p style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.3;" data-step="2">
+          하지만 도구의 가치는<br>
+          <span style="color:var(--accent);">사용하는 사람의 수준</span>에 따라<br>
+          결정됩니다
+        </p>
+        <div data-step="3" class="pill-box" data-anim="pop">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <polyline points="4,12 10,18 20,6" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          지금 할 일: 본질을 이해하고 실력을 날카롭게
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI는 분명 강력한 도구입니다. 하지만 도구의 가치는 결국 사용하는 사람의 수준에 따라 결정됩니다. 그래서 지금 우리가 해야 할 일은 불안에 떨면서 새로운 도구에 집착하는 것이 아니라, 좋은 개발자로 성장하기 위해 본질을 이해하고 실력을 더 날카롭게 만드는 것입니다.
+      </div>
+    </section>
+
+    <!-- ========== 슬라이드 18: 엔딩 ========== -->
+    <section class="slide" data-layout="title" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+        <p style="font-size:20px; color:#333; letter-spacing:0.15em; font-weight:500;">THANK YOU</p>
+        <div class="accent-line"></div>
+        <p style="font-size:46px; font-weight:700; color:#ffffff; line-height:1.3;">
+          AI 시대,<br>좋은 개발자는 사라지지 않습니다
+        </p>
+        <p style="font-size:22px; color:#444;">도구는 계속 바뀌어도, 본질은 변하지 않습니다</p>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

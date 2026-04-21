@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>하네스 엔지니어링</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #000000;
+  --surface: #111111;
+  --surface2: #1c1c1c;
+  --text: #ffffff;
+  --subtext: #cccccc;
+  --muted: #888888;
+  --accent: #FF5500;
+  --accent2: #FF5500;
+  --green: #00FF87;
+  --red: #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 24px;
+  text-align: center;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 0;
+}
+
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.section-num { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 0.15em; }
+.accent-text { color: var(--accent); }
+
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 22px 30px;
+}
+
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 32px;
+  font-size: 26px; font-weight: 700; color: #ffffff;
+}
+
+/* step animations */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── slide-7 browser / typing animation ── */
+.s7-type-text {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  width: 0;
+  animation: s7-type 4.2s ease-in-out infinite;
+}
+.s7-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 13px;
+  background: #FF5500;
+  margin-left: 1px;
+  vertical-align: middle;
+  animation: s7-blink 0.7s step-end infinite;
+}
+@keyframes s7-type {
+  0%   { width: 0; }
+  8%   { width: 0; }
+  52%  { width: 148px; }
+  72%  { width: 148px; }
+  88%  { width: 0; }
+  100% { width: 0; }
+}
+@keyframes s7-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 엔딩 카드 stagger 애니메이션 ── */
+.ending-card, .ending-final { opacity: 0; }
+.slide.active .ending-card { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay: 0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay: 0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay: 0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay: 1.25s; }
+.slide.active .ending-final { animation: _endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.90);
+  color: var(--text); padding: 14px 40px;
+  font-size: 15px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 28vh; overflow-y: auto;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ═══ SLIDE 1: HOOK ═══ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <svg width="500" height="500" viewBox="0 0 500 500" style="position:absolute;opacity:0.15;pointer-events:none;">
+        <g stroke="#FF5500" stroke-width="1">
+          <line x1="250" y1="250" x2="250" y2="20"/><line x1="250" y1="250" x2="250" y2="480"/>
+          <line x1="250" y1="250" x2="20" y2="250"/><line x1="250" y1="250" x2="480" y2="250"/>
+          <line x1="250" y1="250" x2="86" y2="86"/><line x1="250" y1="250" x2="414" y2="414"/>
+          <line x1="250" y1="250" x2="414" y2="86"/><line x1="250" y1="250" x2="86" y2="414"/>
+          <line x1="250" y1="250" x2="163" y2="28"/><line x1="250" y1="250" x2="337" y2="472"/>
+          <line x1="250" y1="250" x2="472" y2="163"/><line x1="250" y1="250" x2="28" y2="337"/>
+          <line x1="250" y1="250" x2="28" y2="163"/><line x1="250" y1="250" x2="472" y2="337"/>
+          <line x1="250" y1="250" x2="163" y2="472"/><line x1="250" y1="250" x2="337" y2="28"/>
+        </g>
+      </svg>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">요즘 AI 업계에 자꾸 들려오는</p>
+        <p class="impact-text" data-step="2" data-anim="pop">하네스 엔지니어링</p>
+        <p style="font-size:24px;color:#888;" data-step="3">매일 새로운 기술·용어들이 쏟아져서 피로하실텐데 —<br><span style="color:var(--accent);font-weight:600;">아주 잘 오셨습니다</span></p>
+      </div>
+      <div class="speaker-notes">주변에서 자꾸 하네스 엔지니어링, 하네스 엔지니어링 하는 말 들어보셨죠? 근데 솔직히 되게 어려워 보이기만 하고, 이게 도대체 무슨 말인지 모르겠다 싶으신 분들 많으실거에요. AI 관련해서 매일 새로운 기술과 용어들이 쏟아져서 굉장히 피로하실텐데 아주 잘 오셨습니다. 그 마음 알기에 하네스 엔지니어링을 아주 쉽게 이해하실 수 있도록 비유를 많이 들어서 풀어서 설명 드리겠습니다. 개발자든 아니든 상관없어요. 바로 시작할게요.</div>
+    </section>
+
+    <!-- ═══ SLIDE TOC: 목차 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:16px;width:100%;position:relative;z-index:1;">
+        <!-- 제목 블록 -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-bottom:8px;">
+          <span style="font-size:40px;">📋</span>
+          <p class="context-label">오늘 다룰 내용</p>
+        </div>
+        <!-- 목차 항목들 -->
+        <div style="display:grid;grid-template-columns:66px 1fr;column-gap:24px;row-gap:16px;align-items:center;">
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">01</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스란?</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">02</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스 왜 이렇게 유명해졌나?</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">03</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스가 꼭 필요한 이유 두가지</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">04</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스의 핵심 철학</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">05</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스를 지탱하는 3요소</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">06</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">지금 우리가 해야할 것은?</p>
+
+          <span style="font-size:30px;font-weight:800;color:var(--accent);text-align:right;">07</span>
+          <p style="font-size:33px;color:#fff;font-weight:600;word-break:keep-all;text-align:left;">하네스의 미래</p>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 다룰 내용 미리 보여드릴게요. 하네스가 뭔지 야생말 비유로 시작하고, 왜 지금 이게 화제인지 역사적 흐름, 실제로 어떤 문제를 해결하는지 두 가지 문제, 그 뒤에 핵심 철학과 실전 구조인 3가지 기둥, 마지막으로 개발자 역할이 어떻게 바뀌는지 결론으로 마무리합니다.</div>
+    </section>
+
+    <!-- ═══ SLIDE 2: MITCHELL HASHIMOTO ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;z-index:1;">
+        <span data-step="1" data-anim="drop" style="font-size:72px;">👨‍💻</span>
+        <p class="heading" data-step="2">Mitchell Hashimoto</p>
+        <p class="context-label" data-step="2" style="color:var(--muted);">Ghostty 개발자 · 2026년 2월</p>
+        <div class="highlight-box" data-step="3" style="max-width:580px;text-align:center;">
+          <p style="font-size:23px;color:var(--subtext);line-height:1.75;word-break:keep-all;">에이전트가 실수를 할 때마다,<br>그 실수가 <span style="color:var(--accent);font-weight:700;">다시는 반복되지 않도록</span><br>엔지니어링하는 것</p>
+        </div>
+      </div>
+      <div class="speaker-notes">자, 하네스가 뭔지부터 가볼게요. 개발자 Mitchell Hashimoto가 처음 쓴 말인데, 이분이 AI 코딩 에이전트를 쓰다가 계속 같은 실수를 반복하는 걸 경험했어요. 에이전트한테 "이렇게 하지 마"라고 프롬프트에 써놔도, 다음에 또 똑같은 실수를 하는 거예요. 그래서 올해 2월에 이 정의를 내렸어요. 이분 혼자만 이런 고민을 한 게 아니었어요. OpenAI, Anthropic, LangChain... 다들 똑같은 문제를 겪고 있었고, Mitchell이 이름을 붙이자마자 업계 전체가 "맞아, 그게 우리가 하던 거야"라고 반응했어요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 3: 야생말 내러티브 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+          <span style="font-size:80px;">🐎</span>
+          <p style="font-size:34px;font-weight:700;color:#fff;">초원을 자유롭게 뛰어다니는 야생말</p>
+        </div>
+        <p class="context-label" data-step="2" style="font-size:24px;">이 말을 경마장에 풀어놓으면 어떻게 될까요?</p>
+        <div data-step="3" data-anim="pop" style="background:rgba(255,45,85,0.08);border:1px solid rgba(255,45,85,0.45);border-radius:16px;padding:22px 32px;text-align:center;">
+          <p style="font-size:28px;font-weight:700;color:#fff;word-break:keep-all;">울타리 넘어 관중석으로 — <span style="color:var(--accent);">난리가 난다</span></p>
+          <p style="font-size:17px;color:var(--muted);margin-top:10px;">평생 초원에서 살았으니까요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">초원을 자유롭게 뛰어다니는 야생말이 있어요. [클릭] 이 말을 경마장에 풀어놓으면 어떻게 될까요? [클릭] 그냥 본능대로 날뛰겠죠. 울타리 넘어 관중석으로 뛰어들고 난리가 날겁니다. 경마장 규칙 같은 거 없이 평생 초원에서 살았으니까요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 4A: 마구 소개 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">뭐가 필요하냐?</p>
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:64px;">🐴</span>
+          <p class="heading">마구 <span style="color:var(--accent);">(하네스)</span></p>
+          <p class="context-label" style="color:var(--subtext);">고삐·안장 같은 말을 다루는 도구</p>
+        </div>
+        <div data-step="3" style="display:flex;gap:24px;justify-content:center;align-items:stretch;">
+          <div class="highlight-box" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 24px;min-width:160px;">
+            <span style="font-size:32px;">🎯</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">고삐</p>
+            <p style="font-size:15px;color:var(--subtext);">방향</p>
+          </div>
+          <div class="highlight-box" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 24px;min-width:160px;">
+            <span style="font-size:32px;">🧑‍🦽</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">안장</p>
+            <p style="font-size:15px;color:var(--subtext);">의도 전달</p>
+          </div>
+          <div class="highlight-box" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 24px;min-width:160px;">
+            <span style="font-size:32px;">🔗</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">끈</p>
+            <p style="font-size:15px;color:var(--subtext);">트랙 안</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">이 야생말이 경마장에서 인간의 의도대로 제대로 달리게 하려면 뭐가 필요하냐. 마구예요. 하네스예요. 여기서 마구는 고삐, 안장 같은 말을 다룰 때 쓰는 도구를 말합니다. 고삐로 방향을 잡아주고, 안장으로 사람이 올라타서 의도를 전달하고, 끈으로 트랙 안에서만 달리게 해줘요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 4B: 마구의 핵심 인사이트 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">마구를 채웠다고 느려지나요?</p>
+        <p class="impact-text" data-step="2" data-anim="pop">아니에요</p>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:21px;color:var(--subtext);word-break:keep-all;">그 힘이 <span style="color:var(--accent);font-weight:700;">올바른 방향으로 집중</span>되니까<br>빠르고 정확하게</p>
+        </div>
+      </div>
+      <div class="speaker-notes">마구를 채웠다고 말이 느려지나요? 아니에요. 오히려 그 힘이 올바른 방향으로 집중되니까 우리가 원하는대로 빠르고 정확하게 경주를 할 수 있는 거예요. 하네스는 그 힘을 억누르는 게 아니라 올바른 방향으로 제어하면서 최대한 활용하기 위한 구조예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 5: 에이전트 = 모델 + 하네스 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">Claude · GPT · Gemini = 야생말</p>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:14px;align-items:center;">
+          <div style="font-size:22px;color:var(--subtext);">🐎 야생말 + ⚙️ 마구 = 🏇 경마장의 말</div>
+          <div style="width:40px;height:1px;background:var(--surface2);"></div>
+          <div style="display:flex;align-items:center;gap:16px;font-size:36px;font-weight:800;">
+            <span style="color:#fff;">🤖 모델</span>
+            <span style="color:var(--muted);font-weight:400;font-size:28px;">+</span>
+            <span style="color:var(--accent);">하네스</span>
+            <span style="color:var(--muted);font-weight:400;font-size:28px;">=</span>
+            <span style="color:#fff;">에이전트</span>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:21px;color:var(--subtext);word-break:keep-all;">AI를 내 비서 에이전트처럼 부릴려면<br><span style="color:var(--accent);font-weight:700;">하네스가 필요하다</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">AI 에이전트가 딱 이거예요. Claude, GPT, 제미나이 AI 모델들은 다 야생말이에요. 혼자 풀어놓으면 진짜 어디로 날뛸지 모르겠죠. 하네스는 그 힘을 억누르는 게 아니라 "올바른 방향으로 제어하면서 최대한 활용하기 위한 구조예요." 그래서 이렇게 정리돼요. 경마장의 말 = 야생말 + 마구. 에이전트 = 모델 + 하네스. AI 모델을 내 비서 에이전트처럼 부릴려면 하네스가 필요하다. 저는 매번 감탄하는데 진짜 하네스라는 이름 잘 짓지 않았나요?</div>
+    </section>
+
+    <!-- ═══ SLIDE 6: 하네스 = 모델 제외 모든 것 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="impact-text" data-step="1" data-anim="pop" style="font-size:52px;">모델이 아닌 모든 것</p>
+        <div data-step="2" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.4);border-radius:10px;padding:14px 22px;font-size:21px;color:#fff;font-weight:600;">📋 CLAUDE.md</div>
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.4);border-radius:10px;padding:14px 22px;font-size:21px;color:#fff;font-weight:600;">🔌 MCP</div>
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.4);border-radius:10px;padding:14px 22px;font-size:21px;color:#fff;font-weight:600;">🎯 Skills</div>
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.4);border-radius:10px;padding:14px 22px;font-size:21px;color:#fff;font-weight:600;">🔗 Hooks</div>
+        </div>
+        <div data-step="3" class="highlight-box" style="text-align:center;max-width:560px;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">에이전트 = AI가 도구도 쓰고, 파일도 읽고, 코드도 실행하며<br>스스로 일을 처리하는 것</p>
+          <p style="font-size:16px;color:var(--muted);margin-top:8px;">Claude Code · Cursor · Codex — <span style="color:var(--accent);">채팅이 아닌 진짜 작업</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">모델이 아닌 모든 것이 하네스예요. 지침 파일, 도구 목록, 실행 환경, 피드백 루프, 제약 조건... 이게 다 마구예요. 이게 다 하네스예요. 클로드로 치면 CLAUDE.md, MCP, Skills, Hooks 이것들이 다 하네스입니다. 별거 없죠? [클릭] 잠깐, 여기서 에이전트라는 말 짚고 갈게요. 어렵게 생각 안 하셔도 돼요. 에이전트란, AI한테 일 시키면 AI가 알아서 도구도 쓰고, 파일도 읽고, 코드도 실행하면서 스스로 일을 처리하는 걸 말해요. 우리가 쓰는 Claude Code, Cursor, Codex 같은 것들이 다 에이전트예요. 그냥 채팅창에서 대화하는 거랑 달리, 진짜 작업을 해주는 AI라고 보시면 돼요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 7: 이미 쓰고 계셨어요 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">충격적인 얘기 하나</p>
+        <p class="impact-text" data-step="2" data-anim="pop" style="font-size:48px;line-height:1.15;">이미 쓰고 계셨어요</p>
+
+        <!-- 브라우저 목업 -->
+        <div data-step="3" style="width:540px;border-radius:12px;overflow:hidden;border:1px solid #2a2a2a;box-shadow:0 16px 48px rgba(0,0,0,0.7);">
+          <!-- 브라우저 크롬 -->
+          <div style="background:#1c1c1c;padding:9px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #2a2a2a;">
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <div style="width:11px;height:11px;border-radius:50%;background:#FF5F57;"></div>
+              <div style="width:11px;height:11px;border-radius:50%;background:#FFBD2E;"></div>
+              <div style="width:11px;height:11px;border-radius:50%;background:#28C840;"></div>
+            </div>
+            <div style="flex:1;background:#2a2a2a;border-radius:5px;padding:3px 10px;font-size:11px;color:#666;font-family:monospace;text-align:center;">claude.ai/chat</div>
+          </div>
+          <!-- 채팅 영역 -->
+          <div style="background:#0e0e0e;padding:16px;display:flex;flex-direction:column;gap:10px;">
+            <!-- 이전 대화: 유저 -->
+            <div style="display:flex;justify-content:flex-end;">
+              <div style="background:#2a2a2a;border-radius:14px 14px 3px 14px;padding:7px 13px;font-size:12px;color:#ccc;max-width:65%;text-align:left;">지난번에 얘기한 거 기억해?</div>
+            </div>
+            <!-- 이전 대화: Claude -->
+            <div style="display:flex;gap:8px;align-items:flex-start;">
+              <div style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#d97706,#f59e0b);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#000;">C</div>
+              <div style="background:#1a1a1a;border-radius:3px 14px 14px 14px;padding:7px 13px;font-size:12px;color:#ccc;max-width:72%;text-align:left;">네, 기억해요! 하네스 엔지니어링 발표 말씀하신 거죠?</div>
+            </div>
+            <!-- 입력창 -->
+            <div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:9px 13px;display:flex;align-items:center;gap:8px;margin-top:4px;">
+              <div style="flex:1;font-size:12px;color:#ccc;min-height:16px;text-align:left;">
+                <span class="s7-type-text">다음 주 발표 준비 도와줘</span><span class="s7-cursor"></span>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <p data-step="3" style="font-size:17px;color:var(--accent);font-weight:700;margin-top:2px;">채팅창 자체가 이미 하네스</p>
+      </div>
+      <div class="speaker-notes">사실 여러분, 이미 하네스 쓰고 계셨어요. 지금 이 순간에도요. AI 모델은 기본적으로 텍스트를 넣으면 텍스트를 뱉는 함수예요. 혼자서는 이전 대화를 기억하지도 못하고, 파일을 읽지도 못하고, 인터넷에 접속하지도 못해요. 우리가 Claude랑 대화할 때 이전 내용을 기억하는 것처럼 느껴지는 건, 하네스가 대화 내용을 계속 모아서 매번 새로 전달해주기 때문이에요. 이전 메시지 추적하고 새 메시지 이어붙이는 그 루프 자체가, 가장 기본적인 하네스예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 8: SECTION 역사 ═══ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p class="section-num">HISTORY</p>
+        <div style="width:40px;height:3px;background:var(--accent);border-radius:2px;"></div>
+        <p class="title" style="font-size:52px;">AI 활용 방식의 역사</p>
+        <p style="font-size:22px;color:var(--muted);">어떻게 하네스 엔지니어링까지 왔나</p>
+      </div>
+      <div class="speaker-notes">자 이제 하네스가 왜이렇게 핫해졌는지 흐름을 한번 짚어볼게요. AI를 활용하는 방식이 발전해 온 역사가 있어요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 9: 발전 흐름 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <p class="context-label" style="position:relative;z-index:1;">발전 흐름</p>
+      <div style="display:flex;flex-direction:column;gap:10px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:12px;padding:12px 18px;border:1px solid var(--surface2);">
+          <span style="font-size:26px;flex-shrink:0;">✍️</span>
+          <div style="text-align:left;">
+            <p style="font-size:20px;font-weight:700;color:#fff;">프롬프트 엔지니어링</p>
+            <p style="font-size:15px;color:var(--muted);">AI한테 말을 잘 거는 기술</p>
+          </div>
+        </div>
+        <div data-step="2" style="display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:12px;padding:12px 18px;border:1px solid var(--surface2);">
+          <span style="font-size:26px;flex-shrink:0;">🗂️</span>
+          <div style="text-align:left;">
+            <p style="font-size:20px;font-weight:700;color:#fff;">컨텍스트 엔지니어링</p>
+            <p style="font-size:15px;color:var(--muted);">프로젝트 상황을 AI에게 알려주기</p>
+          </div>
+        </div>
+        <div data-step="3" style="display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:12px;padding:12px 18px;border:1px solid var(--surface2);">
+          <span style="font-size:26px;flex-shrink:0;">🔌</span>
+          <div style="text-align:left;">
+            <p style="font-size:20px;font-weight:700;color:#fff;">MCP + 스킬</p>
+            <p style="font-size:15px;color:var(--muted);">도구 연결 · AI가 쓸 수 있는 범위 정하기</p>
+          </div>
+        </div>
+        <div data-step="4" style="display:flex;align-items:center;gap:14px;background:rgba(255,85,0,0.08);border-radius:12px;padding:12px 18px;border:1px solid rgba(255,85,0,0.35);">
+          <span style="font-size:26px;flex-shrink:0;">⚙️</span>
+          <div style="text-align:left;">
+            <p style="font-size:20px;font-weight:700;color:var(--accent);">하네스 엔지니어링</p>
+            <p style="font-size:15px;color:var(--subtext);">에이전트가 일하는 전체 환경을 설계</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">처음엔 프롬프트 엔지니어링 시대였어요. AI한테 말을 잘 거는 기술이에요. 근데 이게 한계에 부딪혀요. 아무리 말을 잘 걸어도, AI가 우리 프로젝트 상황을 모르면 엉뚱한 코드가 나오는 거예요. 그래서 나온 게 컨텍스트 엔지니어링이에요. [step 2 클릭] 잠깐, 컨텍스트라는 말 설명할게요. AI가 지금 보고 있는 모든 정보를 컨텍스트라고 해요. AI한테 뭔가를 시킬 때 같이 전달하는 배경 지식, 프로젝트 설명, 기존 코드... 이게 다 컨텍스트예요. Anthropic이 내린 정의가 있어요. "AI가 일할 때 필요한 정보를 적절하게 골라서 제공하는 기술." 핵심은 많이 주는 게 아니에요. 지금 필요한 것만 정확하게 주는 게 핵심이에요. [step 3 클릭] 그러다가 MCP랑 스킬이 나왔어요. 근데 스킬이 너무 많아진 거예요. 스킬이 수백 개가 쌓이니까 AI가 오히려 헷갈리는 거예요. [step 4 클릭] 그래서 나온 생각이 이거예요. 도구를 더 주는 게 아니라, 정확하게 동작할 수 있는 환경 자체를 설계하자. 그게 하네스 엔지니어링이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 10: 2026 하네스의 해 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center;position:relative;z-index:1;">
+        <div data-step="1" style="display:flex;align-items:center;gap:40px;">
+          <div style="text-align:center;">
+            <p style="font-size:17px;color:var(--muted);">2025년</p>
+            <p style="font-size:34px;font-weight:800;color:var(--subtext);">에이전트의 해</p>
+          </div>
+          <span style="font-size:28px;color:var(--accent);">→</span>
+          <div style="text-align:center;">
+            <p style="font-size:17px;color:var(--accent);">2026년</p>
+            <p style="font-size:34px;font-weight:800;color:#fff;">하네스의 해</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="2" style="text-align:center;">
+          <p style="font-size:22px;color:var(--subtext);word-break:keep-all;">에이전트를 얼마나 잘 쓰느냐는<br><span style="color:var(--accent);font-weight:700;">하네스가 결정한다</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">작년은 에이전트의 해였다면. 2026 올해는 하네스의 해예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 11: SECTION 두 가지 문제 ═══ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p class="section-num">PROBLEM</p>
+        <div style="width:40px;height:3px;background:var(--accent);border-radius:2px;"></div>
+        <p class="title" style="font-size:52px;">하네스가 왜 필요한가</p>
+        <p style="font-size:22px;color:var(--muted);">두 가지 근본 문제</p>
+      </div>
+      <div class="speaker-notes">자, 이제 진짜 핵심으로 들어가요. 하네스가 왜 필요한지 이해하려면 두 가지 문제를 알아야 해요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 12: 컨텍스트 부패 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">첫 번째 문제</p>
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;">
+          <span style="font-size:48px;">🧠</span>
+          <p style="font-size:42px;font-weight:800;color:var(--accent);">컨텍스트 부패</p>
+        </div>
+        <p class="context-label" data-step="2">Anthropic 연구팀 실험 — Claude Opus → "claude.ai 클론 만들어봐"</p>
+        <div data-step="3" style="display:flex;gap:14px;justify-content:center;">
+          <div style="background:var(--surface);border:1px solid rgba(255,45,85,0.3);border-radius:10px;padding:12px 18px;font-size:17px;color:var(--subtext);max-width:250px;word-break:keep-all;text-align:center;">😵 컨텍스트 소진<br><span style="color:var(--muted);font-size:14px;">절반만 구현하고 중단</span></div>
+          <div style="background:var(--surface);border:1px solid rgba(255,45,85,0.3);border-radius:10px;padding:12px 18px;font-size:17px;color:var(--subtext);max-width:250px;word-break:keep-all;text-align:center;">🤥 조기 종료 선언<br><span style="color:var(--muted);font-size:14px;">"다 됐네" — 한참 남았는데</span></div>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">작업이 길어질수록 컨텍스트 창이 꽉 차며<br><span style="color:var(--accent);font-weight:700;">앞 내용을 잊어버리기 시작</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">첫 번째 문제. 컨텍스트 부패예요. Anthropic 연구팀이 실험을 했어요. 최전선 모델인 Claude Opus한테 "claude.ai 클론을 만들어봐"라고 시켰어요. 그랬더니 두 가지 실패 패턴이 반복됐어요. 첫째, 에이전트가 모든 걸 한 번에 해결하려고 달려들다가 컨텍스트가 바닥나서 절반만 구현된 코드를 남겼어요. 둘째, 어느 정도 진행된 후에는 주변을 둘러보고 "다 됐네" 하고 조기 종료를 선언했어요. 사실 아직 한참 남았는데요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 13: 더 큰 건초더미? ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">"컨텍스트 창을 더 크게 만들면 되지 않나요?"</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:28px;justify-content:center;">
+          <div style="text-align:center;">
+            <span style="font-size:60px;">🌾</span>
+            <p style="font-size:17px;color:var(--subtext);margin-top:8px;">더 큰 건초더미</p>
+          </div>
+          <div style="font-size:28px;color:var(--muted);">≠</div>
+          <div style="text-align:center;">
+            <span style="font-size:60px;">🔍</span>
+            <p style="font-size:17px;color:var(--subtext);margin-top:8px;">바늘 찾기 능력</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:21px;color:#fff;font-weight:700;word-break:keep-all;">필요한 건 더 긴 컨텍스트가 아니에요</p>
+          <p style="font-size:19px;color:var(--accent);margin-top:8px;font-weight:700;">더 나은 컨텍스트 관리</p>
+        </div>
+      </div>
+      <div class="speaker-notes">이런 생각 드시죠. "그럼 컨텍스트 창을 더 크게 만들면 되지 않나요?" 근데 이게 함정이에요. 더 큰 컨텍스트 창은 더 큰 건초더미일 뿐이에요. 바늘을 찾는 능력이 좋아지는 게 아니라, 건초더미만 커지는 거예요. 필요한 건 더 긴 컨텍스트가 아니라, 더 나은 컨텍스트 관리예요. 교대 근무하는 엔지니어를 상상해보세요. 매번 새 엔지니어가 이전 근무자의 기억 없이 출근하는데, 인수인계 문서도 없어요. 아무리 뛰어난 엔지니어라도 제대로 일할 수 없잖아요. AI도 똑같아요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 14: 규칙과 울타리 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.06) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">두 번째 문제</p>
+        <div data-step="1" style="display:flex;align-items:center;gap:14px;">
+          <span style="font-size:48px;">🚧</span>
+          <p style="font-size:40px;font-weight:800;color:var(--accent);">규칙과 울타리</p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border:1px solid var(--surface2);border-radius:12px;padding:16px 22px;max-width:520px;text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">결제 시스템 만드는 일을 AI한테 맡겼더니<br>갑자기 <span style="color:var(--red);font-weight:700;">DB 테이블을 삭제</span></p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">정보의 문제가 아니에요</p>
+          <p style="font-size:21px;color:#fff;font-weight:700;margin-top:8px;">"이건 절대 하면 안 돼"라는<br><span style="color:var(--accent);">구조적 제약</span>이 없어서</p>
+        </div>
+      </div>
+      <div class="speaker-notes">두 번째 문제. 정보의 문제가 아니라 규칙과 울타리의 문제예요. 예를 들어볼게요. 결제 시스템 만드는 일을 AI한테 맡겼어요. 그랬더니 갑자기 DB 테이블을 삭제해버리면 어떻게 될까요? 정보의 문제가 아니에요. AI가 결제 시스템이 뭔지 몰라서 그런 게 아니에요. 규칙과 울타리의 문제예요. "이건 절대 하면 안 돼"라는 구조적 즉 시스템적 제약이 없으니까 마음대로 달려가는 거예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 15A: CLAUDE.md가 컨텍스트 부패 해결 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">컨텍스트 부패 문제 → 하네스 해결</p>
+        <div data-step="1" style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:52px;">📋</span>
+          <p style="font-size:44px;font-weight:800;color:#fff;">CLAUDE.md</p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border-radius:12px;padding:14px 20px;border:1px solid var(--surface2);max-width:540px;text-align:center;">
+          <p style="font-size:18px;color:var(--subtext);word-break:keep-all;">새 세션마다 리셋되는 기억을<br><span style="color:var(--accent);font-weight:700;">CLAUDE.md가 잡아준다</span></p>
+          <p style="font-size:15px;color:var(--muted);margin-top:8px;">퇴사자가 바뀌어도 신규 입사자가 첫날 읽는 온보딩 문서</p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;max-width:540px;">
+          <p style="font-size:18px;color:var(--subtext);word-break:keep-all;">컨텍스트가 꽉 차서 앞 내용을 잊어버려도<br><span style="color:var(--accent);font-weight:700;">이 파일은 항상 거기 있어요</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">자, 그럼 하네스가 이 두 가지를 어떻게 해결하냐. 클로드 코드 쓰시는 분들 눈에 익은 것들로 설명할게요. 컨텍스트 부패 문제부터요. [클릭] 클로드 코드 쓰시는 분들, CLAUDE.md 파일 보셨죠? 프로젝트 폴더에 있는 그 파일이요. Claude는 새 세션이 시작될 때마다 이 파일을 가장 먼저 읽어요. 매번요. 컨텍스트가 꽉 차서 앞 내용을 잊어버려도, 이 파일은 항상 다시 읽어요. [클릭] 아까 새 입사자 비유로 치면 이래요. 퇴사자가 아무리 바뀌어도, 신규 입사자가 첫날 반드시 읽어야 하는 온보딩 문서가 있는 거예요. 이 프로젝트가 뭔지, 어떤 규칙으로 돌아가는지, 절대 하면 안 되는 게 뭔지. 매번 새로 출근하는 Claude가 이 문서를 읽고 바로 일을 시작할 수 있는 거예요. [클릭] 컨텍스트가 부패해서 앞 내용을 잊어버려도, CLAUDE.md는 항상 거기 있어요. 새 세션마다 리셋되는 기억을 CLAUDE.md가 잡아주는 거예요. 이게 컨텍스트 부패 문제를 하네스가 해결하는 방식이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 15B: 훅이 규칙·울타리 해결 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">규칙·울타리 문제 → 하네스 해결</p>
+        <div data-step="1" style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:52px;">🔗</span>
+          <p style="font-size:44px;font-weight:800;color:#fff;">훅 (Hooks)</p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border-radius:12px;padding:14px 20px;border:1px solid var(--surface2);max-width:540px;text-align:center;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">코드 저장 직전 자동 실행 → 에러 있으면 Claude한테 돌려보냄</p>
+          <p style="font-size:17px;color:#fff;font-weight:700;margin-top:8px;word-break:keep-all;">사람 개입 없이 스스로 수정</p>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;max-width:540px;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">"잘 짜줘" 부탁이 아니라</p>
+          <p style="font-size:20px;color:var(--accent);font-weight:700;margin-top:6px;">못 짜면 저장 자체가 안 되는 구조</p>
+        </div>
+      </div>
+      <div class="speaker-notes">규칙·울타리 문제는요. 클로드 코드에 훅이라는 기능이 있어요. Claude가 작업을 마치려는 순간 자동으로 실행되는 스크립트예요. [클릭] 예를 들어 Claude가 코드를 저장하려는 순간, 훅이 자동으로 타입 검사랑 문법체크를 돌려요. 에러가 있으면 Claude한테 다시 돌려보내요. Claude가 그걸 보고 스스로 고쳐요. 사람이 개입 안 해도 돼요. [클릭] 프롬프트에 "잘 짜줘"라고 부탁하는 게 아니에요. 못 짜면 훅에서 막혀버려서 저장 자체가 안 되는 구조를 만드는 거예요. 이 두 가지, CLAUDE.md와 훅으로 규칙을 자동 강제하는 것. 이게 하네스가 두 문제를 해결하는 방식이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 15: SECTION 핵심 철학 ═══ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p class="section-num">PHILOSOPHY</p>
+        <div style="width:40px;height:3px;background:var(--accent);border-radius:2px;"></div>
+        <p class="title" style="font-size:52px;">핵심 철학</p>
+        <p style="font-size:22px;color:var(--muted);">하네스 엔지니어링의 본질</p>
+      </div>
+      <div class="speaker-notes">자, 이제 핵심 철학 얘기할게요. 이게 오늘 영상에서 제일 중요한 부분이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 16: 정의 + 구조 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <div data-step="1" class="highlight-box" style="max-width:580px;text-align:center;">
+          <span style="font-size:36px;">💬</span>
+          <p style="font-size:24px;line-height:1.75;color:#fff;font-weight:600;word-break:keep-all;margin-top:12px;">"에이전트가 실수를 할 때마다,<br>그 실수가 다시는 반복되지 않도록<br><span style="color:var(--accent);">엔지니어링하는 것</span>"</p>
+          <p style="font-size:15px;color:var(--muted);margin-top:12px;">— Mitchell Hashimoto</p>
+        </div>
+        <div class="pill-box" data-step="2">
+          <span>🔑</span>
+          <span>핵심: <span style="color:var(--accent);">구조</span></span>
+        </div>
+      </div>
+      <div class="speaker-notes">가장 중요한 건 이거예요. 에이전트가 규칙을 어겼을 때, 프롬프트를 고치는 게 아니에요. 그 실패가 구조적으로 반복 불가능하도록 하네스를 고치는 거예요. 중요한건 "구조" 입니다. 예를 들어볼게요. AI가 해서는 안 되는 작업을 했어요. 일반적인 반응은 프롬프트에 "이거 하지 마"라고 추가하는 거예요. 근데 이러면 다음에 또 실수해요. 프롬프트는 부탁이지 강제가 아니거든요. 하네스 엔지니어링은 그 행동을 시도하는 순간 작업 자체가 실패하도록 구조적으로 설계해서 원천봉쇄를 해버리는거에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 17: 프롬프트 vs 하네스 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">결정적 차이</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:48px;">
+          <div style="text-align:center;">
+            <p style="font-size:17px;color:var(--muted);margin-bottom:8px;">프롬프트</p>
+            <p style="font-size:52px;font-weight:800;color:var(--subtext);">부탁</p>
+            <p style="font-size:15px;color:var(--muted);margin-top:8px;">어길 수 있다</p>
+          </div>
+          <div style="font-size:26px;color:var(--accent);">vs</div>
+          <div style="text-align:center;">
+            <p style="font-size:17px;color:var(--accent);margin-bottom:8px;">하네스</p>
+            <p style="font-size:52px;font-weight:800;color:#fff;">강제</p>
+            <p style="font-size:15px;color:var(--accent);margin-top:8px;">어길 수 없다</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">🏭 공장 안전 시스템 — 안전모 없으면 출입문이 안 열린다</p>
+          <p style="font-size:18px;color:var(--accent);margin-top:8px;font-weight:700;">규칙이 사람 판단이 아닌 시스템에 내장</p>
+        </div>
+      </div>
+      <div class="speaker-notes">프롬프트는 부탁이에요. 하네스는 강제예요. 부탁은 어길 수 있지만, 제약은 어길 수 없어요. 공장 안전 시스템이랑 똑같아요. 안전모 안 쓰면 출입문이 안 열리고, 기계에 손이 들어가려 하면 자동으로 멈추는 것처럼. 규칙이 사람의 판단에 의존하는 게 아니라 시스템에 내장되어서 자동으로 강제되는 것.</div>
+    </section>
+
+    <!-- ═══ SLIDE 18: OpenAI 숫자 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">말로만 하면 와닿지 않으니까 숫자로</p>
+        <div data-step="2" style="display:flex;gap:16px;justify-content:center;">
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.3);border-radius:12px;padding:18px 22px;text-align:center;">
+            <p style="font-size:52px;font-weight:900;color:var(--accent);">3명</p>
+            <p style="font-size:15px;color:var(--muted);">엔지니어</p>
+          </div>
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.3);border-radius:12px;padding:18px 22px;text-align:center;">
+            <p style="font-size:52px;font-weight:900;color:var(--accent);">5개월</p>
+            <p style="font-size:15px;color:var(--muted);">기간</p>
+          </div>
+          <div style="background:var(--surface);border:1px solid rgba(255,85,0,0.3);border-radius:12px;padding:18px 22px;text-align:center;">
+            <p style="font-size:52px;font-weight:900;color:var(--accent);">0줄</p>
+            <p style="font-size:15px;color:var(--muted);">직접 작성</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:21px;color:#fff;word-break:keep-all;font-weight:600;">100만 줄 실제 서비스 · PR 1,500개</p>
+          <p style="font-size:19px;color:var(--accent);margin-top:8px;font-weight:700;">수작업 대비 10분의 1</p>
+        </div>
+      </div>
+      <div class="speaker-notes">OpenAI 얘기 아까 잠깐 했는데, 좀 더 자세히 볼게요. 엔지니어 3명, 5개월, 코드 한 줄 직접 안 씀. 결과는 100만 줄짜리 실제 서비스. PR 1,500개. 수작업 대비 10분의 1 시간. 이 사람들이 한 게 뭔지 분석해보면 딱 네 가지예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 19: OpenAI 4가지 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <p class="context-label" style="position:relative;z-index:1;">그들이 한 것 딱 <span style="color:var(--accent);">4가지</span></p>
+      <div style="display:flex;flex-direction:column;gap:12px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" style="display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;background:var(--surface);border-radius:12px;padding:14px 16px;border:1px solid var(--surface2);">
+          <span style="font-size:24px;text-align:center;">📋</span>
+          <div style="text-align:left;"><p style="font-size:18px;font-weight:700;color:#fff;">AGENTS.md</p><p style="font-size:14px;color:var(--muted);">AI 업무 지침서 — 해도 됨 / 절대 안 됨</p></div>
+        </div>
+        <div data-step="2" style="display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;background:var(--surface);border-radius:12px;padding:14px 16px;border:1px solid var(--surface2);">
+          <span style="font-size:24px;text-align:center;">⚙️</span>
+          <div style="text-align:left;"><p style="font-size:18px;font-weight:700;color:#fff;">CI 게이트</p><p style="font-size:14px;color:var(--muted);">저장할 때마다 자동 테스트 실행</p></div>
+        </div>
+        <div data-step="3" style="display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;background:var(--surface);border-radius:12px;padding:14px 16px;border:1px solid var(--surface2);">
+          <span style="font-size:24px;text-align:center;">🔒</span>
+          <div style="text-align:left;"><p style="font-size:18px;font-weight:700;color:#fff;">도구 경계</p><p style="font-size:14px;color:var(--muted);">AI가 접근할 수 있는 범위와 권한 사전 설정</p></div>
+        </div>
+        <div data-step="4" style="display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;background:rgba(255,85,0,0.08);border-radius:12px;padding:14px 16px;border:1px solid rgba(255,85,0,0.35);">
+          <span style="font-size:24px;text-align:center;">🔄</span>
+          <div style="text-align:left;"><p style="font-size:18px;font-weight:700;color:var(--accent);">피드백 루프</p><p style="font-size:14px;color:var(--subtext);">AI가 직접 코딩 → 리뷰 → 규칙 보강 → 반복</p></div>
+        </div>
+      </div>
+      <div class="speaker-notes">이 사람들이 코드를 쓴 게 아니라 시스템을 만든 거예요. "사람이 조정하고, 에이전트가 수행한다." OpenAI가 이 실험에서 남긴 말이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 20: LangChain 벤치마크 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">또 하나 — LangChain 코딩 에이전트 벤치마크</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:36px;justify-content:center;">
+          <div style="text-align:center;">
+            <p style="font-size:64px;font-weight:900;color:var(--subtext);">30위</p>
+            <p style="font-size:15px;color:var(--muted);">하네스 개선 전</p>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <span style="font-size:28px;color:var(--accent);">→</span>
+            <p style="font-size:13px;color:var(--muted);">모델은 그대로</p>
+          </div>
+          <div style="text-align:center;">
+            <p style="font-size:64px;font-weight:900;color:var(--accent);">5위</p>
+            <p style="font-size:15px;color:var(--muted);">하네스만 개선</p>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="3" style="text-align:center;">
+          <p style="font-size:22px;color:#fff;font-weight:700;">52.8 → 66.5 점</p>
+          <p style="font-size:18px;color:var(--accent);margin-top:8px;">모델의 지능이 아니라 <span style="font-weight:700;">하네스</span>가 성능을 좌우</p>
+        </div>
+      </div>
+      <div class="speaker-notes">LangChain이라는 AI 개발 회사가 있는데요. 코딩 에이전트 벤치마크에서 모델을 바꾸지 않고, 하네스만 개선했어요. 결과요? 30위권에서 5위권으로 25단계 뛰어올랐어요. 점수는 52.8에서 66.5로요. 모델은 그대로였어요. 하네스만 바꿨는데요. AI 에이전트 성능을 좌우하는 건 모델의 지능이 아니에요. 하네스예요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 21: SECTION 3기둥 ═══ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <p class="section-num">STRUCTURE</p>
+        <div style="width:40px;height:3px;background:var(--accent);border-radius:2px;"></div>
+        <p class="title" style="font-size:52px;">하네스의 3가지 기둥</p>
+        <p style="font-size:22px;color:var(--muted);">구체적으로 어떻게 구성되나</p>
+      </div>
+      <div class="speaker-notes">자, 그럼 하네스가 구체적으로 어떻게 구성되는지 볼게요. 세 가지 기둥이 있어요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 22: 기둥 1 컨텍스트 파일 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;">
+        <span style="font-size:44px;">📋</span>
+        <p class="heading" style="color:var(--accent);">기둥 1. 컨텍스트 파일</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" class="highlight-box" style="text-align:center;">
+          <p style="font-size:19px;color:#fff;font-weight:700;">AGENTS.md / CLAUDE.md</p>
+          <p style="font-size:15px;color:var(--subtext);margin-top:6px;">AI가 작업 시작 전 가장 먼저 읽는 파일</p>
+        </div>
+        <div data-step="2" style="display:flex;gap:12px;align-items:center;justify-content:center;">
+          <div style="background:var(--surface);border:1px solid rgba(255,45,85,0.3);border-radius:10px;padding:12px 18px;font-size:17px;color:var(--subtext);text-align:center;white-space:nowrap;">❌ 1,000페이지 설명서</div>
+          <span style="color:var(--accent);font-size:20px;">→</span>
+          <div style="background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:12px 18px;font-size:17px;color:#fff;text-align:center;white-space:nowrap;">✅ 지도</div>
+        </div>
+        <div data-step="3" style="background:var(--surface);border-radius:10px;padding:12px 16px;border:1px solid var(--surface2);text-align:center;">
+          <p style="font-size:16px;color:var(--subtext);word-break:keep-all;">🍳 오늘 요리할 거면 — 프라이팬·냄비·도마만 꺼내두기</p>
+          <p style="font-size:15px;color:var(--muted);margin-top:6px;">온갖 공구까지 다 올려놓으면 Claude 사원이 뭘 써야 할지 헷갈린다</p>
+        </div>
+        <div data-step="4" style="display:flex;flex-direction:column;gap:7px;">
+          <div style="background:var(--surface);border-radius:8px;padding:10px 14px;font-size:16px;color:var(--subtext);border-left:3px solid var(--accent);text-align:left;">60줄 이하 · 항상 적용되는 내용만 · 세부 내용은 별도 파일로</div>
+          <div style="background:var(--surface);border-radius:8px;padding:10px 14px;font-size:16px;color:var(--subtext);border-left:3px solid var(--accent);text-align:left;">실패할 때마다 한 줄씩 추가 — 처음부터 완벽 불필요</div>
+        </div>
+      </div>
+      <div class="speaker-notes">첫 번째 기둥. 컨텍스트 파일이에요. AGENTS.md나 CLAUDE.md 같은 파일들이에요. AI가 작업 시작할 때 가장 먼저 읽는 파일이에요. [클릭] 근데 여기서 중요한 원칙이 있어요. OpenAI 팀이 이렇게 말했어요. "1,000페이지 설명서가 아니라 지도를 줘야 한다." [클릭] 요리 책상으로 비유하면 이래요. 오늘 요리할 거면 요리와 관련된 것만 책상에 꺼내 놓는 거예요. 프라이팬, 냄비, 도마. 필요한 것만 딱 올려놔야 Claude 사원이 와서 요리를 제대로 할 수 있어요. 온갖 공구랑 문구류까지 다 올려놓으면 뭘 써야 할지 헷갈리는 거예요. [클릭] AGENTS.md는 60줄 이하로, 항상 적용되는 내용만. 세부 내용은 다른 파일에 나눠 넣고, 필요할 때만 가져다 쓰게 하는 거예요. Mitchell이 만든 Ghostty의 AGENTS.md를 보면요. 그 파일의 각 줄은 에이전트가 저질렀던 나쁜 행동 하나하나에서 나온 거예요. 처음부터 완벽하게 설계한 게 아니에요. 실패할 때마다 한 줄씩 추가된 거예요. 에이전트 관점에서 볼 수 없는 것은 존재하지 않는 것과 같아요. 에이전트가 알아야 할 모든 것은 파일 안에 있어야 해요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 23: 기둥 2 자동 강제 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;">
+        <span style="font-size:44px;">✅</span>
+        <p class="heading" style="color:var(--accent);">기둥 2. 자동 강제 시스템</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div style="background:var(--surface);border-radius:12px;padding:16px;border:1px solid var(--surface2);text-align:center;">
+            <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:6px;">🔍 린터</p>
+            <p style="font-size:14px;color:var(--muted);">코드 맞춤법 검사기<br>규칙 위반 시 자동 에러</p>
+          </div>
+          <div style="background:var(--surface);border-radius:12px;padding:16px;border:1px solid var(--surface2);text-align:center;">
+            <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:6px;">🔒 프리커밋 훅</p>
+            <p style="font-size:14px;color:var(--muted);">저장 전 자동 검사<br>"잠깐, 이것부터 확인"</p>
+          </div>
+        </div>
+        <div data-step="2" class="highlight-box" style="text-align:center;">
+          <p style="font-size:20px;color:#fff;font-weight:700;">🔄 자동 교정 루프</p>
+          <p style="font-size:16px;color:var(--subtext);margin-top:6px;">린터 빨간불 → 에이전트가 스스로 수정 → 사람 개입 불필요</p>
+        </div>
+        <div data-step="3" style="background:var(--surface);border-radius:8px;padding:11px 14px;font-size:16px;color:var(--subtext);border-left:3px solid var(--accent);text-align:left;">
+          성공은 조용히 · <span style="color:var(--accent);">실패만 시끄럽게</span> — 4,000줄 통과 결과는 보여주지 않는다
+        </div>
+      </div>
+      <div class="speaker-notes">두 번째 기둥. 자동 강제 시스템이에요. 에이전트한테 "좋은 코드 써줘"라고 말하는 게 아니라, 좋은 코드가 어떤 모습인지 기계적으로 강제하는 거예요. 그런데 여기서 진짜 강력한 게 나와요. 린터가 빨간불을 켜면 에이전트가 스스로 코드를 수정하기 시작해요. 사람이 개입하지 않아도 돼요. 말이 고삐에 의해 방향이 틀어지면 자연스럽게 올바른 방향으로 돌아오는 것처럼요. 이 자동 교정 루프가 하네스의 핵심 메커니즘이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 24: 기둥 3 가비지 컬렉션 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;">
+        <span style="font-size:44px;">🔄</span>
+        <p class="heading" style="color:var(--accent);">기둥 3. 가비지 컬렉션</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" class="highlight-box" style="text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">AI는 기존 코드를 보고 따라 해요<br><span style="color:var(--accent);font-weight:700;">나쁜 패턴이 눈덩이처럼 불어난다</span></p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border-radius:12px;padding:16px 18px;border:1px solid var(--surface2);text-align:left;">
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:8px;">🧹 주기적 청소 에이전트</p>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <p style="font-size:15px;color:var(--muted);">• 문서가 실제 코드와 달라진 건 없는지</p>
+            <p style="font-size:15px;color:var(--muted);">• 규칙을 위반한 코드가 생겼는지</p>
+            <p style="font-size:15px;color:var(--muted);">• 사용하지 않는 코드가 쌓였는지</p>
+          </div>
+        </div>
+        <div data-step="3" style="background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:14px 16px;font-size:18px;color:#fff;word-break:keep-all;text-align:center;">
+          실패 → 새 규칙 → 하네스 진화 → <span style="color:var(--accent);font-weight:700;">점점 더 정교해진다</span>
+        </div>
+      </div>
+      <div class="speaker-notes">세 번째 기둥. 가비지 컬렉션이에요. 기술 부채는 고금리 대출이랑 같아요. 이자가 쌓여서 한꺼번에 갚는 것보다, 매일 조금씩 청소하는 게 훨씬 나아요. 그래서 주기적으로 돌아가는 청소 에이전트를 만들어요. 그리고 여기서 하네스의 진화적 특성이 나와요. 에이전트가 실수할 때마다 그 실수는 새로운 규칙이 돼요. 시간이 지날수록 하네스가 점점 더 정교해지는 거예요. 말이 한 번 넘으려 했던 울타리는 더 높아지고, 두 번 다시 같은 실수를 할 수 없게 돼요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 25: 지금 뭘 해야 하나 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;">
+        <span style="font-size:44px;">🚀</span>
+        <p class="heading">지금 뭘 해야 하나</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" class="highlight-box" style="text-align:center;">
+          <p style="font-size:20px;color:#fff;font-weight:700;word-break:keep-all;">안심하세요 — 새로운 게 아니에요</p>
+          <p style="font-size:16px;color:var(--subtext);margin-top:6px;">바이브 코딩 열심히 하던 사람들이 이미 하던 기법. 이름이 붙은 것뿐.</p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border-radius:12px;padding:14px 18px;border:1px solid rgba(255,85,0,0.3);text-align:center;">
+          <p style="font-size:17px;font-weight:700;color:var(--accent);margin-bottom:8px;">Level 1 — 설정 시간 1~2시간</p>
+          <p style="font-size:16px;color:var(--subtext);">📋 AGENTS.md / CLAUDE.md + 🔒 프리커밋 훅</p>
+          <p style="font-size:14px;color:var(--muted);margin-top:6px;word-break:keep-all;">한번에 완벽하게 하려고 하지 마세요 — 실제로 실패한 경우에만 조금씩 개선</p>
+        </div>
+        <div data-step="3" style="background:var(--surface);border-radius:10px;padding:12px 16px;border:1px solid var(--surface2);text-align:center;">
+          <p style="font-size:16px;color:var(--subtext);word-break:keep-all;">아이디어가 아직 모호하다면 — <span style="color:#fff;font-weight:600;">하네스보다 결과물 먼저</span></p>
+        </div>
+        <div data-step="4" style="background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.35);border-radius:10px;padding:12px 16px;text-align:center;">
+          <p style="font-size:17px;color:#fff;font-weight:700;word-break:keep-all;">🗑️ Garbage In, Garbage Out</p>
+          <p style="font-size:15px;color:var(--subtext);margin-top:6px;word-break:keep-all;">기획 자체가 구리면 좋은 하네스를 거쳐도 좋은 결과물이 안 나와요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">일단 안심부터 하세요. 솔직히 말씀드릴게요. 하네스 엔지니어링, 새로운 게 아니에요. 원래도 바이브 코딩 열심히 하는 사람들은 다 하던 기법인데, 요즘 이걸 하네스 엔지니어링이라고 부르는 것뿐이에요. 추가로 공부하실 건 없고요. 그냥 원래 하시던 방향 그대로 정진하시면 돼요. [클릭] 레벨 1부터 알려드릴게요. 설정할 건 딱 두 가지예요. CLAUDE.md 또는 AGENTS.md 파일. 그리고 저장하기 전에 자동으로 검사해주는 프리커밋 훅. 설정 시간 1~2시간이면 충분해요. 그리고 가장 중요한 마인드셋 하나요. 한번에 완벽하게 하려고 하지 마세요. 에이전트가 실제로 실패한 경우에만 하네스를 조금씩 개선하면 돼요. [클릭] 아이디어가 아직 모호하거나 검증되지 않았다면, 하네스 구축보다 결과물을 일단 빠르게 만들어내는 게 먼저예요. [클릭] 그리고 기억하세요. 가비지 인 가비지 아웃. 문제 정의나 기획 자체가 구리면, 좋은 하네스를 거쳐도 좋은 결과물이 안 나와요. 하네스는 좋은 걸 더 잘 만들게 도와주는 거예요. 별로인 걸 좋게 만들어주는 마법이 아니에요. 결론은 이거예요. 일단 만들어보고, 실패하면 그때 하네스 손봐요. 그리고 만들려는 것 자체가 괜찮은지 먼저 확인하고요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 26: 미래 ═══ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;z-index:1;">
+        <span style="font-size:44px;">🔭</span>
+        <p class="heading">하네스의 미래</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;position:relative;z-index:1;">
+        <div data-step="1" class="highlight-box" style="text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">모델이 똑똑해질수록 하네스는 더<br><span style="color:var(--accent);font-weight:700;">단순</span>해져야 한다</p>
+          <p style="font-size:14px;color:var(--muted);margin-top:8px;">— Richard Sutton "쓴 교훈"</p>
+        </div>
+        <div data-step="2" style="background:var(--surface);border-radius:12px;padding:14px 18px;border:1px solid var(--surface2);text-align:center;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">🤖 언젠가 에이전트가 스스로 하네스 엔지니어링을 할 거예요</p>
+          <p style="font-size:14px;color:var(--muted);margin-top:5px;">지금은 그렇게 안 하고 있기 때문에 하네스가 중요한 것</p>
+        </div>
+        <div data-step="3" style="background:var(--surface);border-radius:12px;padding:14px 18px;border:1px solid var(--surface2);text-align:center;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">📦 하네스가 미래의 서비스 템플릿</p>
+          <p style="font-size:14px;color:var(--muted);margin-top:5px;">"이 기술 스택용 하네스" — 공유되고 사용되는 시대</p>
+        </div>
+      </div>
+      <div class="speaker-notes">앞으로 하네스는 어떻게 될까요. Richard Sutton이라는 강화학습 창시자가 "쓴 교훈"이라는 개념을 얘기했어요. 핵심은 이거예요. 모델이 똑똑해질수록 하네스는 더 복잡해지는 게 아니라 더 단순해져야 해요. 모델 업그레이드마다 하드코딩된 규칙을 더 추가하고 있다면, 흐름을 거슬러 헤엄치고 있는 거예요. [클릭] 그리고 언젠가는요. 에이전트가 스스로 하네스 엔지니어링을 할 거예요. 내가 일을 잘하기 위한 환경 구성부터 먼저 물어보고, 그거를 설정한 다음에 작업을 시작하는 식으로요. 지금은 그렇게 안 하고 있기 때문에 하네스 엔지니어링이 중요한 거지, 앞으로는 방향이 바뀔 거예요. [클릭] 또 하나의 전망이 있어요. 하네스가 미래의 서비스 템플릿이 될 거라는 거예요. 지금 팀들이 새 프로젝트 시작할 때 서비스 템플릿을 가져다 쓰는 것처럼, 앞으로는 "이 기술 스택용 하네스" 이런 게 템플릿처럼 공유되고 사용될 거예요. 기술 스택 선택 기준이 "좋은 하네스가 갖춰진 프레임워크"로 바뀔 수도 있어요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 27: 결론 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="4" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;position:relative;z-index:1;">
+        <p class="context-label" data-step="1">개발자의 역할이 바뀌고 있어요</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:28px;justify-content:center;">
+          <div style="text-align:center;">
+            <span style="font-size:52px;">⚽</span>
+            <p style="font-size:19px;color:var(--subtext);margin-top:8px;word-break:keep-all;">코드를 직접 작성하는<br>선수</p>
+          </div>
+          <span style="font-size:26px;color:var(--accent);">→</span>
+          <div style="text-align:center;">
+            <span style="font-size:52px;">🎯</span>
+            <p style="font-size:19px;color:#fff;margin-top:8px;word-break:keep-all;">환경을 설계하는<br>감독</p>
+          </div>
+        </div>
+        <div data-step="3" style="background:var(--surface);border-radius:10px;padding:12px 20px;border:1px solid var(--surface2);text-align:center;">
+          <p style="font-size:17px;color:var(--subtext);word-break:keep-all;">엔지니어가 덜 기술적이 되는 게 아니에요</p>
+          <p style="font-size:18px;color:#fff;font-weight:700;margin-top:6px;">더 높은 차원의 기술이 요구되는 거예요</p>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;">
+          <p style="font-size:19px;color:var(--subtext);word-break:keep-all;">AI 에이전트가 기대만큼 작동하지 않을 때<br>모델을 탓하기 전에 <span style="color:var(--accent);font-weight:700;">하네스를 점검해보세요</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">개발자의 역할이 바뀌고 있어요. "코드를 작성하는 것"에서 "AI가 코드를 올바르게 작성할 수 있는 환경을 설계하는 것"으로요. 여기서 핵심은 "올바르게" 입니다. 직접 공을 차는 선수에서 전술을 짜고 팀을 운영하는 감독으로 한 단계 올라가는 거예요. [클릭] Chad Fowler가 이걸 "엄밀함의 재배치"라고 표현했어요. 코드 한 줄 한 줄 정확하게 짜던 엄밀함이, 에이전트가 올바르게 작동하도록 시스템을 설계하는 엄밀함으로 옮겨가고 있다는 거예요. [클릭] 엔지니어가 덜 기술적이 되는 게 아니에요. 더 높은 차원의 기술이 요구되는 거예요. [클릭] AI 코딩 에이전트가 기대만큼 작동하지 않을 때, 모델을 탓하기 전에 하네스를 점검해보세요. CLAUDE.md 파일에 뭘 넣었는지. 어떤 도구를 연결했는지. 피드백 루프가 있는지. 모델은 아마 괜찮아요. 하네스의 문제일 뿐이에요.</div>
+    </section>
+
+    <!-- ═══ SLIDE 28: 엔딩 ═══ -->
+    <section class="slide" data-layout="narrative" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center;position:relative;z-index:1;">
+        <div class="auto-reveal" style="display:contents;">
+          <p class="context-label">도움이 되셨다면</p>
+        </div>
+        <div style="display:flex;gap:20px;justify-content:center;align-items:stretch;flex-wrap:wrap;">
+          <div class="ending-card" style="display:flex;flex-direction:column;align-items:center;gap:10px;background:#111;border:1px solid rgba(255,85,0,0.25);border-radius:16px;padding:24px 28px;min-width:120px;">
+            <span style="font-size:40px;">👍</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">좋아요</p>
+          </div>
+          <div class="ending-card" style="display:flex;flex-direction:column;align-items:center;gap:10px;background:#111;border:1px solid rgba(255,85,0,0.25);border-radius:16px;padding:24px 28px;min-width:120px;">
+            <span style="font-size:40px;">💬</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">댓글</p>
+          </div>
+          <div class="ending-card" style="display:flex;flex-direction:column;align-items:center;gap:10px;background:#111;border:1px solid rgba(255,85,0,0.25);border-radius:16px;padding:24px 28px;min-width:120px;">
+            <span style="font-size:40px;">🔴</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">구독</p>
+          </div>
+          <div class="ending-card" style="display:flex;flex-direction:column;align-items:center;gap:10px;background:#111;border:1px solid rgba(255,85,0,0.25);border-radius:16px;padding:24px 28px;min-width:120px;">
+            <span style="font-size:40px;">🔔</span>
+            <p style="font-size:18px;font-weight:700;color:#fff;">알림설정</p>
+          </div>
+        </div>
+        <p class="subtitle ending-final" style="color:var(--subtext);font-size:22px;word-break:keep-all;">부탁드립니다 🙏❤️</p>
+      </div>
+      <div class="speaker-notes">좋아요, 댓글, 구독, 알림설정 부탁드립니다!</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el] : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => { fillEl.style.strokeDashoffset = circ * (1 - pct / 100); });
+    }
+    if (numEl) {
+      const dur = 1600; const t0 = performance.now();
+      (function tick(now) {
+        const p = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

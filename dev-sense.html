@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>개발 감각 — 판단력을 키우는 법</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #1e1e2e;
+  --surface:  #313244;
+  --surface2: #45475a;
+  --text:     #cdd6f4;
+  --subtext:  #a6adc8;
+  --muted:    #585b70;
+  --accent:   #89b4fa;   /* 파랑 */
+  --accent2:  #cba6f7;   /* 보라 */
+  --green:    #a6e3a1;
+  --yellow:   #f9e2af;
+  --red:      #f38ba8;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #0d0d1a;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 100px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="two-column"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px; align-items: start;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 28px;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 140px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 16px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); }
+.caption  { font-size: 17px; color: var(--muted); }
+.quote-text { font-size: 36px; font-style: italic; line-height: 1.55; }
+.quote-cite { font-size: 22px; color: var(--muted); margin-top: 24px; }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+/* ── 코드 블록 ── */
+.code-block {
+  background: #13131f;
+  border-radius: 12px;
+  padding: 28px 36px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 20px; line-height: 1.8;
+  overflow: hidden; height: 100%;
+  border: 1px solid var(--surface);
+}
+.code-block .line {
+  display: block; padding: 1px 10px; margin: 0 -10px;
+  border-left: 3px solid transparent;
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+  color: #a9b1d6; white-space: pre;
+}
+.code-block.has-highlight .line { opacity: 0.3; }
+.code-block .line.hl {
+  opacity: 1 !important;
+  background: rgba(122,162,247,0.1);
+  border-left-color: var(--accent);
+  color: #e0e7ff;
+}
+.tok-keyword { color: #bb9af7; }
+.tok-string  { color: #9ece6a; }
+.tok-comment { color: #565f89; font-style: italic; }
+.tok-number  { color: #ff9e64; }
+.tok-fn      { color: #7aa2f7; }
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; }
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: linear-gradient(135deg, rgba(137,180,250,0.08), rgba(203,166,247,0.08));
+  border: 1px solid rgba(137,180,250,0.25);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 0.4s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 50ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 130ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 210ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 290ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 370ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 450ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 ── */
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px; background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: var(--muted); font-size: 13px;
+  z-index: 9999; font-family: monospace;
+  user-select: none;
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.divider {
+  height: 1px; background: var(--surface2);
+  margin: 20px 0;
+}
+.big-number {
+  font-size: 96px; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; line-height: 1;
+}
+
+/* ── 추가 커스텀 ── */
+.slide-header { }
+.slide-header .heading { margin-bottom: 4px; }
+
+.col-label {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--surface2);
+}
+.col-label.bad  { color: var(--red); border-color: var(--red); }
+.col-label.good { color: var(--green); border-color: var(--green); }
+
+.col-body {
+  font-size: 24px;
+  line-height: 1.75;
+  color: var(--subtext);
+}
+
+.quote-inner {
+  display: flex; flex-direction: column; align-items: center; gap: 20px;
+  max-width: 900px;
+}
+
+.title-large {
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1.12;
+  color: var(--text);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ============================================================
+         슬라이드 1 — 후킹 (title)
+         ============================================================ -->
+    <section class="slide active" data-layout="title" data-total-steps="0">
+      <div class="auto-reveal">
+        <div class="eyebrow">개발자의 성장</div>
+        <h1 class="title-large">열심히 하는데,<br>왜 몸값은 그대로일까?</h1>
+        <div class="accent-line" style="margin: 16px auto;"></div>
+        <p class="subtitle">노력이 부족한 게 아니다</p>
+      </div>
+      <aside class="speaker-notes">요즘도 늦게까지 일하고, 새 기술 나오면 바로 찾아보고, 주말에도 아티클 챙겨봅니다. 그런데 어느 순간 이런 생각이 드죠. 나는 이렇게 달리는데, 왜 더 중요한 사람이 되고 있다는 느낌이 없을까?</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 2 — 문제 제기 (title-content)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="slide-header">
+        <h2 class="heading">문제는 노력이 아니다</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body" style="display: flex; flex-direction: column; justify-content: center; gap: 28px;">
+        <div class="highlight-box">
+          <p class="body-text" style="color: var(--text); font-size: 30px; font-weight: 600;">'개발을 잘한다'의 뜻을 잘못 알고 있는 것이다</p>
+        </div>
+        <p class="body-text">대부분의 경우, 문제는 노력 부족이 아닙니다.<br>개발 역량의 본질 자체를 다르게 이해하고 있기 때문입니다.</p>
+      </div>
+      <aside class="speaker-notes">대부분의 경우, 문제는 노력 부족이 아닙니다. '개발을 잘한다'는 말의 의미 자체를 잘못 이해하고 있기 때문입니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 3 — 흔한 착각 (title-content)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="slide-header">
+        <h2 class="heading">코딩 실력 = 개발 역량?</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body" style="display: flex; flex-direction: column; justify-content: center; gap: 28px;">
+        <p class="body-text">문제 풀이, 프레임워크 숙련도… 그건 일부일 뿐이다</p>
+        <div class="highlight-box">
+          <p class="body-text" style="color: var(--accent2); font-size: 28px;">오늘 이야기할 것은 코딩 실력과는 결이 다른 능력,<br>바로 <strong style="color: var(--accent);">개발 감각</strong>입니다.</p>
+        </div>
+      </div>
+      <aside class="speaker-notes">많은 개발자들이 알고리즘 실력이나 프레임워크를 빠르게 익히는 능력을 개발 역량의 본질로 생각합니다. 하지만 그건 일부일 뿐입니다. 오늘 이야기할 건 코딩 실력과는 결이 다른 능력, 바로 개발 감각입니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 4 — 본질 정의 (quote)
+         ============================================================ -->
+    <section class="slide" data-layout="quote" data-total-steps="0">
+      <div class="quote-inner auto-reveal">
+        <div class="eyebrow">개발 감각이란</div>
+        <p class="quote-text" style="font-size: 42px; font-weight: 700; font-style: normal; color: var(--text);">개발 감각은 <span class="gradient-text">판단력</span>이다</p>
+        <div class="accent-line" style="margin: 4px auto;"></div>
+        <p class="quote-text" style="font-size: 26px; color: var(--subtext); font-style: normal;">지금 진짜 중요한 문제를 골라,<br>가장 현실적인 방식으로 해결하는 힘</p>
+      </div>
+      <aside class="speaker-notes">개발 감각은 코드를 아름답게 정리하는 재주가 아닙니다. 수많은 과제 중 무엇을 먼저 풀어야 하는지 가려내고, 그 핵심을 가장 현실적인 방법으로 해결하는 판단력에 가깝습니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 5 — 사용자가 진짜 원하는 것 (quote)
+         ============================================================ -->
+    <section class="slide" data-layout="quote" data-total-steps="0">
+      <div class="quote-inner auto-reveal">
+        <div class="eyebrow">핵심 질문</div>
+        <p class="quote-text" style="font-size: 48px; font-weight: 700; font-style: normal; color: var(--text);">"그래서, 문제를 <span class="gradient-text">해결했는가</span>?"</p>
+        <div class="accent-line" style="margin: 4px auto;"></div>
+        <p class="quote-text" style="font-size: 26px; color: var(--subtext); font-style: normal;">구조가 얼마나 우아한지는 아무도 묻지 않는다</p>
+      </div>
+      <aside class="speaker-notes">당신이 얼마나 정교한 구조를 만들었는지는 대부분의 사용자에게 중요하지 않습니다. 그들이 진짜로 묻는 건 단 하나입니다. "그래서 이게 문제를 해결했는가?"</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 6 — 사례: 감각 없는 접근 (two-column)
+         ============================================================ -->
+    <section class="slide" data-layout="two-column" data-total-steps="0">
+      <div class="slide-header">
+        <h2 class="heading">사례로 보는 개발 감각</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body">
+        <div>
+          <div class="col-label bad">감각 없는 접근</div>
+          <div class="card" style="border-color: rgba(243,139,168,0.3);">
+            <p class="card-body" style="font-size: 26px; line-height: 1.8;">
+              "웹소켓, 메시지 브로커,<br>프론트 구조…"
+            </p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px;">전문가처럼 보이지만,<br>정작 중요한 질문이 빠져 있다</p>
+        </div>
+        <div>
+          <div class="col-label" style="color: var(--muted); border-color: var(--muted);">빠진 질문</div>
+          <div class="highlight-box">
+            <p class="body-text" style="font-size: 24px; line-height: 1.8;">실시간이니까 웹소켓은 필수고,<br>트래픽 대비해서 메시지 브로커도<br>넣어야겠네.</p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px; color: var(--red);">이 채팅에서 정말 중요한 게 무엇인지<br>아직 묻지 않았다</p>
+        </div>
+      </div>
+      <aside class="speaker-notes">갑자기 실시간 채팅 기능을 만들자는 요청이 들어왔습니다. 감각이 부족한 개발자는 이렇게 출발합니다. "실시간이니까 웹소켓은 필수고, 트래픽 대비해서 메시지 브로커도 넣어야겠네." 겉으로는 전문가 같아 보이지만, 정작 더 중요한 질문이 빠져 있습니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 7 — 사례: 감각 있는 접근 (two-column)
+         ============================================================ -->
+    <section class="slide" data-layout="two-column" data-total-steps="0">
+      <div class="slide-header">
+        <h2 class="heading">감각 있는 접근은 다르다</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body">
+        <div>
+          <div class="col-label good">먼저 묻는 것</div>
+          <div class="card" style="border-color: rgba(166,227,161,0.3);">
+            <p class="card-body" style="font-size: 26px; line-height: 1.8;">
+              "이 기능에서 정말 중요한 건 뭘까?"
+            </p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px;">실시간 느낌인가,<br>아니면 메시지 안정적 전달인가?</p>
+        </div>
+        <div>
+          <div class="col-label good">감각 있는 판단</div>
+          <div class="highlight-box" style="border-color: rgba(166,227,161,0.25);">
+            <p class="body-text" style="font-size: 24px; line-height: 1.8; color: var(--green);">"처음엔 단순하게 갑시다.<br>메시지가 확실히 전달되는 구조부터<br>빠르게 검증해보죠."</p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px;">화려함보다 안정성이 핵심이라면,<br>단순하게 먼저 검증한다</p>
+        </div>
+      </div>
+      <aside class="speaker-notes">감각 있는 개발자는 다르게 묻습니다. "이 채팅에서 정말 중요한 게 실시간 느낌인가, 아니면 메시지가 빠짐없이 전달되는 안정성인가?" 만약 후자라면 이렇게 말할 수 있습니다. "처음엔 단순하게 갑시다. 메시지가 확실히 전달되는 구조부터 빠르게 검증해보죠."</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 8 — 감각 없는 팀 vs 감각 있는 팀 (two-column)
+         ============================================================ -->
+    <section class="slide" data-layout="two-column" data-total-steps="0">
+      <div class="slide-header">
+        <h2 class="heading">팀 단위에서도 같다</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body">
+        <div>
+          <div class="col-label bad">감각 없는 팀</div>
+          <div class="card" style="border-color: rgba(243,139,168,0.3);">
+            <p class="card-body" style="font-size: 23px; line-height: 1.8;">며칠, 몇 주가 지나도<br>겉보기에 복잡한 구조만<br>쌓여간다</p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px; color: var(--red);">기술은 쌓이는데,<br>핵심은 여전히 불안정하다</p>
+        </div>
+        <div>
+          <div class="col-label good">감각 있는 팀</div>
+          <div class="card" style="border-color: rgba(166,227,161,0.3);">
+            <p class="card-body" style="font-size: 23px; line-height: 1.8;">가장 중요한 한 가지를<br>먼저 확실하게 만들고,<br>나머지는 그다음에 붙인다</p>
+          </div>
+          <p class="body-text" style="margin-top: 20px; font-size: 22px; color: var(--green);">우선순위가 곧 전략이다</p>
+        </div>
+      </div>
+      <aside class="speaker-notes">감각이 부족한 팀은 며칠, 몇 주가 지나도 겉보기에 복잡한 구조만 쌓여 갑니다. 반면 감각 있는 팀은 가장 중요한 한 가지를 먼저 확실하게 만들고, 나머지는 그다음에 붙입니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 9 — 훈련법 1: 의사결정 과정 읽기 (title-content, step)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div class="slide-header">
+        <div class="eyebrow">훈련법 1</div>
+        <h2 class="heading">사용법 말고, 왜 이렇게 만들었는지를 읽어라</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body" style="display: flex; flex-direction: column; justify-content: center; gap: 22px;">
+        <ul class="bullet-list">
+          <li data-step="1">초기 설계 문서에는 무엇을 포기했는지가 담겨 있다</li>
+          <li data-step="2">이슈 토론과 PR 논의에서 트레이드오프의 흔적을 찾아라</li>
+          <li data-step="3">좋은 기술은 항상 무언가를 얻는 대신 다른 무언가를 포기한 결과다 — 그 타협을 읽는 것이 개발 감각 훈련이다</li>
+        </ul>
+      </div>
+      <aside class="speaker-notes">잘 만든 오픈소스를 볼 때, 사용법만 익히고 끝내지 마세요. 초기 설계 문서, 이슈 토론, PR 논의를 보세요. 좋은 기술은 항상 무언가를 얻는 대신 다른 무언가를 포기한 결과입니다. 그 타협의 흔적을 읽는 훈련이 곧 개발 감각을 키우는 훈련입니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 10 — 훈련법 2: 장애 회고 읽기 (title-content, step)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div class="slide-header">
+        <div class="eyebrow">훈련법 2</div>
+        <h2 class="heading">예쁜 코드보다 망가지지 않는 시스템</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body" style="display: flex; flex-direction: column; justify-content: center; gap: 22px;">
+        <ul class="bullet-list">
+          <li data-step="1">장애 회고는 그 자체로 훌륭한 교재다</li>
+          <li data-step="2">어떤 작은 판단이 큰 문제로 번졌는가?</li>
+          <li data-step="3">같은 상황이 우리 팀에서 벌어지면 우리는 버틸 수 있는가?</li>
+        </ul>
+      </div>
+      <aside class="speaker-notes">실무에서 중요한 건 예쁜 코드가 아니라 망가지지 않는 시스템입니다. 장애 회고를 읽을 때 이렇게 질문해보세요. 어떤 작은 판단이 큰 문제로 번졌는가? 같은 상황이 우리 팀에서 벌어지면 우리는 버틸 수 있는가?</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 11 — 훈련법 3: 빼는 연습 (title-content, step)
+         ============================================================ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div class="slide-header">
+        <div class="eyebrow">훈련법 3</div>
+        <h2 class="heading">"무엇을 더 넣을까?"보다 "무엇을 포기할까?"</h2>
+        <div class="accent-line"></div>
+      </div>
+      <div class="slide-body" style="display: flex; flex-direction: column; justify-content: center; gap: 22px;">
+        <ul class="bullet-list">
+          <li data-step="1">기능도, 구조도, 일정도 — 모두 한정된 자원 안의 선택이다</li>
+          <li data-step="2">좋은 개발자는 추가하는 사람이라기보다 <strong style="color: var(--accent);">선별하는 사람</strong>에 가깝다</li>
+          <li data-step="3">항상 무엇을 빼야 할지를 먼저 고민하라</li>
+        </ul>
+      </div>
+      <aside class="speaker-notes">항상 "무엇을 더 넣을까?"보다 "무엇을 빼야 할까?"를 먼저 고민하세요. 좋은 개발자는 추가하는 사람이라기보다 선별하는 사람에 가깝습니다.</aside>
+    </section>
+
+    <!-- ============================================================
+         슬라이드 12 — 결론 (title)
+         ============================================================ -->
+    <section class="slide" data-layout="title" data-total-steps="0">
+      <div class="auto-reveal">
+        <div class="eyebrow">결론</div>
+        <h1 class="title" style="font-size: 52px; line-height: 1.25;">어떻게 만들지보다,<br><span class="gradient-text">무엇을 포기할지</span>를 먼저 생각하라</h1>
+        <div class="accent-line" style="margin: 16px auto;"></div>
+        <p class="subtitle" style="font-size: 24px; max-width: 760px;">그 질문이 쌓이기 시작할 때,<br>당신의 개발은 노동에서 판단의 영역으로 옮겨간다</p>
+      </div>
+      <aside class="speaker-notes">개발 감각은 정답을 많이 아는 능력이 아닙니다. 복잡한 상황에서 무엇이 본질이고 무엇이 과한 욕심인지 구분하는 힘입니다. 그 질문이 쌓이기 시작하면, 당신의 개발은 단순한 노동에서 점점 더 가치 있는 판단의 영역으로 옮겨가게 될 겁니다.</aside>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'slide'; // 'fade' | 'slide' | 'zoom' | 'none'
+const DURATION = 420;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el =>
+    el.classList.toggle('visible', +el.dataset.step <= n)
+  );
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    } else if (EFFECT === 'zoom') {
+      const es = dir === 'forward' ? 'scale(1.07)' : 'scale(0.93)';
+      const xs = dir === 'forward' ? 'scale(0.93)' : 'scale(1.07)';
+      anims = [
+        nxt.animate([{ transform: es, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], t),
+        cur.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: xs, opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

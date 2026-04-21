@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5-4강. 나만의 AI 회사 설계하기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="code"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 28px;
+  text-align: center;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 22px; line-height: 1.55; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+.code-block {
+  background: #13131f;
+  border-radius: 12px;
+  padding: 24px 32px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 18px; line-height: 1.7;
+  text-align: left;
+  border: 1px solid var(--surface);
+  color: #e0e7ff;
+  white-space: pre;
+}
+.tok-keyword { color: #bb9af7; }
+.tok-string  { color: #9ece6a; }
+.tok-comment { color: #565f89; }
+.tok-number  { color: #ff9e64; }
+.tok-fn      { color: #7aa2f7; }
+
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 24px;
+  border: 1px solid var(--surface2);
+  text-align: center;
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 10px; word-break: keep-all; }
+.card-body  { font-size: 18px; color: var(--subtext); line-height: 1.6; word-break: keep-all; }
+
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 22px 28px;
+}
+
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 32px;
+  font-size: 24px; font-weight: 700; color: #ffffff;
+}
+
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 280ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 460ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 640ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 820ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 1000ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+
+.indexed-item {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  column-gap: 24px;
+  align-items: baseline;
+}
+.indexed-num {
+  font-size: 26px; font-weight: 800; color: var(--accent);
+  text-align: right;
+}
+.indexed-content {
+  font-size: 26px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+  text-align: left;
+}
+
+.employee-card {
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+  border-radius: 14px;
+  padding: 28px 22px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  text-align: center;
+}
+.employee-emoji { font-size: 60px; line-height: 1; }
+.employee-role { font-size: 14px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.employee-name { font-size: 26px; font-weight: 700; color: var(--accent); }
+.employee-desc { font-size: 16px; color: var(--subtext); line-height: 1.55; word-break: keep-all; }
+
+.kv-pair {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  column-gap: 20px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--surface2);
+}
+.kv-key { font-size: 16px; color: var(--muted); font-weight: 600; text-align: right; letter-spacing: 0.05em; }
+.kv-value { font-size: 18px; color: var(--subtext); line-height: 1.5; word-break: keep-all; text-align: left; }
+.kv-value code { font-family: 'Fira Code', 'D2Coding', monospace; font-size: 15px; color: var(--accent); background: rgba(255,85,0,0.08); padding: 1px 6px; border-radius: 4px; }
+
+.step-chip {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+  border-radius: 10px;
+  text-align: left;
+}
+.step-chip-num {
+  font-size: 14px; font-weight: 700; color: var(--accent);
+  background: rgba(255,85,0,0.12);
+  padding: 3px 10px; border-radius: 6px;
+  flex-shrink: 0;
+}
+.step-chip-text { font-size: 16px; color: var(--subtext); word-break: keep-all; line-height: 1.4; }
+
+.file-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  background: rgba(0,255,135,0.08);
+  border: 1px solid rgba(0,255,135,0.4);
+  border-radius: 8px;
+  font-family: 'Fira Code', 'D2Coding', monospace;
+  font-size: 15px; color: var(--green);
+}
+
+.compare-table {
+  display: grid;
+  grid-template-columns: 110px 1fr 1fr 1fr;
+  gap: 14px 16px;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+}
+.compare-head {
+  font-size: 15px; font-weight: 700; color: var(--accent);
+  letter-spacing: 0.06em; text-transform: uppercase;
+  padding-bottom: 8px; border-bottom: 1px solid var(--surface2);
+  text-align: center;
+}
+.compare-head.first { text-align: left; color: var(--muted); }
+.compare-row-label {
+  font-size: 16px; font-weight: 700; color: var(--text);
+}
+.compare-cell {
+  font-size: 14px; color: var(--subtext);
+  line-height: 1.5; word-break: keep-all;
+  text-align: center;
+}
+.compare-cell code { font-family: 'Fira Code', 'D2Coding', monospace; font-size: 13px; color: var(--accent); background: rgba(255,85,0,0.08); padding: 1px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- 슬라이드 1: 강의 제목 (PDF 스타일) -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000; gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 60% at 50% 55%, rgba(255,85,0,0.22) 0%, rgba(255,85,0,0.05) 40%, transparent 75%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;">
+        <p style="font-size:20px;color:var(--accent);letter-spacing:0.32em;font-weight:600;">CHAPTER 5 &nbsp;·&nbsp; 5-4</p>
+        <h1 style="font-size:88px;font-weight:800;line-height:1.18;color:#ffffff;word-break:keep-all;letter-spacing:-0.01em;">나만의 AI 회사<br>설계하기</h1>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;"></div>
+        <p style="font-size:24px;color:#cccccc;letter-spacing:0.02em;">직원 3명의 역할 정의</p>
+      </div>
+      <div class="speaker-notes">안녕하세요, 김민성입니다. 이번 강의에서는 나만의 AI 회사를 직접 설계합니다.</div>
+    </section>
+
+    <!-- 슬라이드 2: 오늘의 미션 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+        <p class="context-label">오늘의 미션</p>
+        <h2 class="heading">이번 강의가 끝나면</h2>
+        <div style="display:flex;flex-direction:column;gap:18px;max-width:560px;width:100%;">
+          <div class="step-chip" data-step="1">
+            <span class="step-chip-num">01</span>
+            <span class="step-chip-text">AI 직원 3명의 역할을 정의한다</span>
+          </div>
+          <div class="step-chip" data-step="2">
+            <span class="step-chip-num">02</span>
+            <span class="step-chip-text">SKILL.md 3개를 작성한다</span>
+          </div>
+          <div class="step-chip" data-step="3">
+            <span class="step-chip-num">03</span>
+            <span class="step-chip-text">각 직원의 독립 동작을 검증한다</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">챕터 3에서 데이터 분석, 차트 생성, 보고서 작성을 각각 따로 실습했던 것 기억하시나요? 오늘은 그 작업들을 담당하는 AI 직원 3명을 설계하고, 각자의 업무 매뉴얼인 SKILL.md를 작성합니다.</div>
+    </section>
+
+    <!-- 슬라이드 3: AI 회사 컨셉 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;">
+        <p class="context-label" data-step="1">AI 회사 컨셉</p>
+        <div style="display:flex;align-items:center;gap:40px;" data-step="2">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span style="font-size:64px;">👔</span>
+            <span style="font-size:18px;color:var(--accent);font-weight:700;">사장</span>
+            <span style="font-size:14px;color:var(--muted);">여러분</span>
+          </div>
+          <span style="font-size:32px;color:var(--muted);">→</span>
+          <div style="display:flex;gap:20px;">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+              <span style="font-size:48px;">📊</span>
+              <span style="font-size:14px;color:var(--subtext);">analyst</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+              <span style="font-size:48px;">🎨</span>
+              <span style="font-size:14px;color:var(--subtext);">designer</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+              <span style="font-size:48px;">📝</span>
+              <span style="font-size:14px;color:var(--subtext);">reporter</span>
+            </div>
+          </div>
+        </div>
+        <p class="body-text" data-step="3">직원 3명 = <span class="accent-text" style="font-weight:700;">AI 에이전트</span></p>
+      </div>
+      <div class="speaker-notes">사장은 여러분입니다. 직원 3명은 각각의 역할을 가진 AI 에이전트예요. 이 세 직원이 각자의 역할을 수행하고, 다음 강의에서 사장인 여러분이 명령 한 번으로 셋을 순서대로 실행하는 파이프라인을 완성합니다.</div>
+    </section>
+
+    <!-- 슬라이드 4: 직원 3명 소개 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <p class="context-label">직원 3명 소개</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;width:100%;">
+          <div class="employee-card" data-step="1">
+            <span class="employee-emoji">📊</span>
+            <span class="employee-role">직원 1</span>
+            <span class="employee-name">analyst</span>
+            <span class="employee-desc">데이터 담당<br>CSV·엑셀 분석</span>
+          </div>
+          <div class="employee-card" data-step="2">
+            <span class="employee-emoji">🎨</span>
+            <span class="employee-role">직원 2</span>
+            <span class="employee-name">designer</span>
+            <span class="employee-desc">디자인 담당<br>차트·대시보드</span>
+          </div>
+          <div class="employee-card" data-step="3">
+            <span class="employee-emoji">📝</span>
+            <span class="employee-role">직원 3</span>
+            <span class="employee-name">reporter</span>
+            <span class="employee-desc">보고서 담당<br>최종 보고서 작성</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">직원 1은 analyst, 데이터 담당입니다. CSV, 엑셀 파일을 읽고 기초 통계를 추출하고 분석 결과를 정리합니다. 직원 2는 designer, 디자인 담당입니다. 분석 데이터를 받아서 차트와 대시보드를 만듭니다. 직원 3은 reporter, 보고서 담당입니다. 최종 보고서를 작성하고 저장합니다.</div>
+    </section>
+
+    <!-- 슬라이드 5: 실습 준비 - 폴더 구조 -->
+    <section class="slide" data-layout="code" data-total-steps="2">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div data-step="1">
+          <p class="context-label" style="margin-bottom:10px;">실습 준비</p>
+          <h2 class="heading">AI 회사 폴더 구조</h2>
+        </div>
+        <div class="code-block" data-step="2" style="max-width:520px;width:100%;"><span class="tok-comment"># claude-practice/</span>
+.claude/
+  skills/
+    analyst/
+      SKILL.md
+    designer/
+      SKILL.md
+    reporter/
+      SKILL.md
+  commands/
+    <span class="tok-comment">(비어있는 폴더)</span></div>
+      </div>
+      <div class="speaker-notes">claude-practice 폴더를 열고 /clear로 초기화합니다. Claude Code 패널에 이 폴더 구조를 만들어달라고 요청합니다. 각 SKILL.md는 빈 파일로 생성합니다.</div>
+    </section>
+
+    <!-- 슬라이드 6: 직원 1 analyst SKILL.md -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+        <div style="display:flex;align-items:center;gap:14px;" data-step="1">
+          <span style="font-size:48px;">📊</span>
+          <div style="text-align:left;">
+            <p style="font-size:14px;color:var(--muted);letter-spacing:0.08em;">직원 1 · 데이터 담당</p>
+            <p style="font-size:32px;color:var(--accent);font-weight:700;">analyst</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:620px;" data-step="2">
+          <div class="highlight-box" style="background:rgba(136,136,136,0.05);border-color:rgba(136,136,136,0.25);">
+            <p style="font-size:13px;color:var(--muted);letter-spacing:0.1em;margin-bottom:6px;">INPUT</p>
+            <p style="font-size:16px;color:var(--subtext);">CSV / 엑셀 파일</p>
+          </div>
+          <div class="highlight-box">
+            <p style="font-size:13px;color:var(--accent);letter-spacing:0.1em;margin-bottom:6px;">OUTPUT</p>
+            <p style="font-size:14px;color:var(--subtext);line-height:1.5;">analysis-result.md<br>analysis-data.csv</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:620px;" data-step="3">
+          <div class="step-chip"><span class="step-chip-num">1</span><span class="step-chip-text">데이터 구조 파악</span></div>
+          <div class="step-chip"><span class="step-chip-num">2</span><span class="step-chip-text">데이터 전처리</span></div>
+          <div class="step-chip"><span class="step-chip-num">3</span><span class="step-chip-text">기초 통계 추출</span></div>
+          <div class="step-chip"><span class="step-chip-num">4</span><span class="step-chip-text">핵심 인사이트 도출</span></div>
+        </div>
+        <p class="body-text" data-step="4" style="font-size:20px;">→ designer에게 <span class="accent-text" style="font-weight:700;">시각화 추천 항목</span> 전달</p>
+      </div>
+      <div class="speaker-notes">첫 번째 직원의 업무 매뉴얼을 작성합니다. analyst는 CSV나 엑셀 파일을 받아 분석하고, 다음 단계인 디자인 담당이 사용할 수 있는 형태로 결과를 정리합니다. 입력은 분석할 파일, 출력은 분석 결과 요약과 정제된 데이터 CSV입니다. 5단계 절차를 거쳐 최종적으로 designer에게 시각화 추천 항목 2~3가지를 전달합니다.</div>
+    </section>
+
+    <!-- 슬라이드 7: 직원 1 단독 검증 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:26px;">
+        <p class="context-label" data-step="1">직원 1 단독 동작 검증</p>
+        <div data-step="2">
+          <div class="code-block" style="font-size:22px;padding:20px 32px;">
+<span class="tok-comment"># /clear 후</span>
+<span style="color:var(--accent);">/analyst</span> @sales-data.csv</div>
+        </div>
+        <div style="display:flex;gap:14px;" data-step="3">
+          <span class="file-badge">📄 analysis-result.md</span>
+          <span class="file-badge">📄 analysis-data.csv</span>
+        </div>
+      </div>
+      <div class="speaker-notes">SKILL.md를 만들었으면 단독으로 동작하는지 먼저 검증합니다. /clear로 초기화한 뒤 /analyst 명령어와 분석할 파일을 붙여 실행합니다. 5단계 절차가 순서대로 실행되고 두 개의 파일이 생성됩니다. 기초 통계와 핵심 인사이트가 정리되어 있으면 첫 번째 직원 검증 완료입니다.</div>
+    </section>
+
+    <!-- 슬라이드 8: 직원 2 designer SKILL.md -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+        <div style="display:flex;align-items:center;gap:14px;" data-step="1">
+          <span style="font-size:48px;">🎨</span>
+          <div style="text-align:left;">
+            <p style="font-size:14px;color:var(--muted);letter-spacing:0.08em;">직원 2 · 디자인 담당</p>
+            <p style="font-size:32px;color:var(--accent);font-weight:700;">designer</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:620px;" data-step="2">
+          <div class="highlight-box" style="background:rgba(136,136,136,0.05);border-color:rgba(136,136,136,0.25);">
+            <p style="font-size:13px;color:var(--muted);letter-spacing:0.1em;margin-bottom:6px;">INPUT</p>
+            <p style="font-size:14px;color:var(--subtext);line-height:1.5;">analysis-result.md<br>analysis-data.csv</p>
+          </div>
+          <div class="highlight-box">
+            <p style="font-size:13px;color:var(--accent);letter-spacing:0.1em;margin-bottom:6px;">OUTPUT</p>
+            <p style="font-size:14px;color:var(--subtext);line-height:1.5;">차트 3종 (PNG)<br>dashboard.html</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;width:100%;max-width:620px;" data-step="3">
+          <div class="step-chip" style="justify-content:center;"><span style="font-size:24px;">📊</span><span class="step-chip-text">막대 차트</span></div>
+          <div class="step-chip" style="justify-content:center;"><span style="font-size:24px;">📈</span><span class="step-chip-text">선 차트</span></div>
+          <div class="step-chip" style="justify-content:center;"><span style="font-size:24px;">🥧</span><span class="step-chip-text">원형 차트</span></div>
+        </div>
+        <p class="body-text" data-step="4" style="font-size:20px;">+ <span class="accent-text" style="font-weight:700;">인터랙티브 대시보드</span> HTML</p>
+      </div>
+      <div class="speaker-notes">두 번째 직원은 analyst가 생성한 분석 결과를 받아 차트와 대시보드를 만듭니다. 막대 차트, 선 차트, 원형 차트 세 종류를 생성하고, 핵심 지표 카드와 차트들을 결합한 인터랙티브 대시보드 HTML까지 만듭니다.</div>
+    </section>
+
+    <!-- 슬라이드 9: 직원 2 단독 검증 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:26px;">
+        <p class="context-label" data-step="1">직원 2 단독 동작 검증</p>
+        <div data-step="2">
+          <div class="code-block" style="font-size:22px;padding:20px 32px;">
+<span class="tok-comment"># /clear 후</span>
+<span style="color:var(--accent);">/designer</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" data-step="3">
+          <span class="file-badge">🖼 chart-bar.png</span>
+          <span class="file-badge">🖼 chart-line.png</span>
+          <span class="file-badge">🖼 chart-pie.png</span>
+          <span class="file-badge">🖥 dashboard.html</span>
+        </div>
+      </div>
+      <div class="speaker-notes">/designer 명령을 실행하면 analyst가 생성한 파일들을 읽고 차트 3종과 대시보드를 생성합니다. 네 개 파일이 생성됐는지 확인하고, dashboard.html을 브라우저에서 열어서 정상 표시되면 두 번째 직원 검증 완료입니다.</div>
+    </section>
+
+    <!-- 슬라이드 10: 직원 3 reporter SKILL.md -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+        <div style="display:flex;align-items:center;gap:14px;" data-step="1">
+          <span style="font-size:48px;">📝</span>
+          <div style="text-align:left;">
+            <p style="font-size:14px;color:var(--muted);letter-spacing:0.08em;">직원 3 · 보고서 담당</p>
+            <p style="font-size:32px;color:var(--accent);font-weight:700;">reporter</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:620px;" data-step="2">
+          <div class="highlight-box" style="background:rgba(136,136,136,0.05);border-color:rgba(136,136,136,0.25);">
+            <p style="font-size:13px;color:var(--muted);letter-spacing:0.1em;margin-bottom:6px;">INPUT</p>
+            <p style="font-size:14px;color:var(--subtext);line-height:1.5;">analyst 결과물<br>+ designer 결과물</p>
+          </div>
+          <div class="highlight-box">
+            <p style="font-size:13px;color:var(--accent);letter-spacing:0.1em;margin-bottom:6px;">OUTPUT</p>
+            <p style="font-size:16px;color:var(--subtext);">final-report.md</p>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:620px;" data-step="3">
+          <div class="step-chip"><span class="step-chip-num">1</span><span class="step-chip-text">전체 요약 · 핵심 지표</span></div>
+          <div class="step-chip"><span class="step-chip-num">2</span><span class="step-chip-text">주요 분석 결과</span></div>
+          <div class="step-chip"><span class="step-chip-num">3</span><span class="step-chip-text">핵심 인사이트</span></div>
+          <div class="step-chip"><span class="step-chip-num">4</span><span class="step-chip-text">종합 의견 · 제언</span></div>
+        </div>
+        <p class="body-text" data-step="4" style="font-size:20px;">→ <span class="accent-text" style="font-weight:700;">경영진에게 바로 공유</span>할 수준</p>
+      </div>
+      <div class="speaker-notes">세 번째 직원은 analyst와 designer의 결과물을 받아 경영진이나 팀에 바로 공유할 수 있는 수준의 최종 보고서를 작성합니다. 전체 요약부터 핵심 지표, 주요 분석 결과, 핵심 인사이트, 종합 의견 및 제언, 첨부 자료까지 여섯 섹션으로 구성됩니다.</div>
+    </section>
+
+    <!-- 슬라이드 11: 직원 3 단독 검증 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:26px;">
+        <p class="context-label" data-step="1">직원 3 단독 동작 검증</p>
+        <div data-step="2">
+          <div class="code-block" style="font-size:22px;padding:20px 32px;">
+<span class="tok-comment"># /clear 후</span>
+<span style="color:var(--accent);">/reporter</span></div>
+        </div>
+        <div data-step="3">
+          <span class="file-badge" style="font-size:17px;padding:10px 18px;">📋 final-report.md</span>
+        </div>
+      </div>
+      <div class="speaker-notes">/reporter 명령을 실행하면 analyst와 designer의 결과물을 읽고 final-report.md를 생성합니다. 전체 요약부터 종합 의견까지 보고서 형태로 완성되어 있으면 세 번째 직원 검증 완료입니다.</div>
+    </section>
+
+    <!-- 슬라이드 12: 직원 3명 최종 정리 (비교 테이블) -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p class="context-label">AI 회사 직원 3명 최종 정리</p>
+          <h2 class="heading" style="font-size:36px;">각자의 역할과 호출 방법</h2>
+        </div>
+        <div class="compare-table">
+          <div class="compare-head first">직원</div>
+          <div class="compare-head">입력</div>
+          <div class="compare-head">출력</div>
+          <div class="compare-head">호출</div>
+
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px;">📊</span>
+            <div>
+              <div style="font-size:16px;font-weight:700;color:var(--accent);">analyst</div>
+              <div style="font-size:12px;color:var(--muted);">데이터 담당</div>
+            </div>
+          </div>
+          <div class="compare-cell">CSV / 엑셀</div>
+          <div class="compare-cell">analysis-result.md<br>analysis-data.csv</div>
+          <div class="compare-cell"><code>/analyst @파일</code></div>
+
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px;">🎨</span>
+            <div>
+              <div style="font-size:16px;font-weight:700;color:var(--accent);">designer</div>
+              <div style="font-size:12px;color:var(--muted);">디자인 담당</div>
+            </div>
+          </div>
+          <div class="compare-cell">analyst 결과</div>
+          <div class="compare-cell">차트 3종<br>dashboard.html</div>
+          <div class="compare-cell"><code>/designer</code></div>
+
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px;">📝</span>
+            <div>
+              <div style="font-size:16px;font-weight:700;color:var(--accent);">reporter</div>
+              <div style="font-size:12px;color:var(--muted);">보고서 담당</div>
+            </div>
+          </div>
+          <div class="compare-cell">analyst + designer</div>
+          <div class="compare-cell">final-report.md</div>
+          <div class="compare-cell"><code>/reporter</code></div>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 만든 AI 회사 직원 3명을 한 번에 정리해 드릴게요. 각 직원이 독립적으로 동작하는 것은 확인했습니다. analyst는 원본 파일을 받아, designer는 analyst 결과를, reporter는 양쪽 결과를 입력으로 받아 각자의 출력을 냅니다.</div>
+    </section>
+
+    <!-- 슬라이드 13: 다음 강의 예고 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+        <p class="context-label" data-step="1">다음 강의 예고</p>
+        <p class="impact-text" data-step="2" data-anim="pop" style="font-size:72px;">명령 한 번으로</p>
+        <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:18px;">
+          <div class="pill-box">
+            <span style="font-size:24px;">🚀</span>
+            <span>/run-company</span>
+          </div>
+          <p class="body-text" style="font-size:20px;">analyst → designer → reporter<br>순서대로 실행하는 <span class="accent-text" style="font-weight:700;">파이프라인 완성</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">각 직원이 독립적으로 동작하는 것은 확인했습니다. 다음 강의에서는 이 세 직원을 명령 한 번으로 순서대로 실행하는 파이프라인을 완성합니다. /run-company 명령어를 만들어 analyst → designer → reporter 순서로 자동 실행되도록 합니다.</div>
+    </section>
+
+    <!-- 슬라이드 14: 오늘의 정리 -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;max-width:620px;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <span style="font-size:48px;">✅</span>
+          <p class="context-label">오늘 배운 거 정리</p>
+          <h2 class="heading" style="font-size:36px;">AI 회사 설계 완료</h2>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">1번째</span>
+          <span class="indexed-content">AI 회사 컨셉 이해 · 직원 3명 역할 정의</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">2번째</span>
+          <span class="indexed-content">analyst · designer · reporter SKILL.md 작성</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">3번째</span>
+          <span class="indexed-content">세 직원 독립 동작 단독 검증</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">4번째</span>
+          <span class="indexed-content">결과물이 이어지는 흐름 확인</span>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 학습한 내용을 정리해 드릴게요. AI 회사 컨셉을 이해하고 직원 3명의 역할을 정의했습니다. 각 직원의 SKILL.md를 작성했고, 단독 실행으로 동작을 검증했습니다. analyst → designer → reporter 순서로 결과물이 이어지는 흐름을 확인했어요. 다음 강의에서는 이 세 직원을 한 번에 실행하는 /run-company 명령어를 만들어봅니다.</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  const bar = document.getElementById('progress-bar');
+  if (bar) bar.style.width = pct + '%';
+  const counter = document.getElementById('slide-counter');
+  if (counter) counter.textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

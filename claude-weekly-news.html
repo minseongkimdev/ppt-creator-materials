@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이번 주 클로드 소식 — 세 가지</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #aaaaaa; --muted: #555555;
+  --accent: #FF5500; --green: #00FF87; --red: #FF2D55;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+/* ── Safe Zone 레이아웃 (좌우 320px 패딩 — 9:16 크롭 안전 영역) ── */
+.slide[data-layout="title"] {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] {
+  display:grid; grid-template-rows:auto 1fr;
+  padding:52px 320px; gap:28px;
+  text-align:center; align-items:start; justify-items:center; }
+.slide[data-layout="narrative"] {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:60px 320px; gap:0; }
+.slide[data-layout="section"] {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; padding:60px 320px; gap:14px; }
+.slide[data-layout="quote"] {
+  display:flex; align-items:center; justify-content:center;
+  padding:80px 320px; text-align:center; }
+
+/* ── 타이포그래피 ── */
+.context-label { font-size:17px; color:#555555; text-align:center; letter-spacing:0.02em; font-weight:400; }
+.heading { font-size:38px; font-weight:600; line-height:1.2; color:var(--text); }
+.body-text { font-size:20px; line-height:1.75; color:var(--subtext); }
+.impact-text { font-size:72px; font-weight:800; color:var(--accent); line-height:1.05; text-align:center; }
+.sub-impact { font-size:34px; font-weight:700; color:#ffffff;
+  display:flex; align-items:center; gap:14px; justify-content:center; }
+.sub-impact::before { content:'|'; color:var(--accent); }
+.section-num { font-size:12px; color:var(--accent); letter-spacing:0.15em; text-transform:uppercase; font-weight:600; }
+.section-title { font-size:52px; font-weight:800; color:var(--text); line-height:1.1; }
+
+/* ── 카드 ── */
+.card { background:var(--surface); border-radius:10px; padding:18px 22px;
+  border:1px solid var(--surface2); width:100%; text-align:left; }
+.card-title { font-size:14px; font-weight:600; color:var(--accent); margin-bottom:6px; }
+.card-body  { font-size:17px; color:var(--subtext); line-height:1.6; }
+
+/* ── 강조 박스 ── */
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.3);
+  border-radius:12px; padding:20px 28px; width:100%; }
+
+/* ── pill-box ── */
+.pill-box { display:inline-flex; align-items:center; gap:10px;
+  border:2px solid var(--accent); border-radius:50px; padding:10px 28px;
+  font-size:19px; font-weight:700; color:#ffffff; }
+
+/* ── 인덱스 아이템 ── */
+.indexed-item { display:flex; align-items:center; gap:24px;
+  background:#0d0d0d; border-left:4px solid var(--accent);
+  border-radius:10px; padding:14px 20px; width:100%; }
+.indexed-num { font-size:26px; font-weight:800; color:var(--accent);
+  min-width:28px; text-align:center; flex-shrink:0; }
+.indexed-content { font-size:19px; color:var(--text); line-height:1.4; text-align:left; }
+
+/* ── 비교 바 차트 ── */
+.cmp-chart { display:flex; flex-direction:column; gap:18px; width:100%; }
+.cmp-row { display:flex; align-items:center; gap:14px; }
+.cmp-lbl { font-size:14px; font-weight:700; min-width:52px; text-align:right; color:var(--subtext); flex-shrink:0; }
+.cmp-track { flex:1; height:52px; background:#181818; border-radius:8px; overflow:hidden; border:1px solid #222; }
+.cmp-fill { height:100%; border-radius:8px; width:0; transition:width 0s; }
+[data-step].visible .cmp-fill { transition:width 1.8s cubic-bezier(0.22,1,0.36,1) 0.15s; width:var(--fill-w,0%); }
+.cmp-val { font-size:15px; font-weight:700; min-width:88px; }
+
+/* ── step 애니메이션 ── */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+[data-step][data-anim="drop"].visible { animation:_stepDrop 0.45s ease forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+@keyframes _stepDrop { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.88); color:var(--text); padding:12px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:24vh; overflow-y:auto; }
+
+#slide-counter { position:fixed; bottom:12px; right:18px; color:var(--muted);
+  font-size:12px; z-index:9999; font-family:monospace; user-select:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ① 오프닝 glow -->
+<section class="slide active" data-total-steps="0" style="background:#000;position:absolute;inset:0;overflow:hidden;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%,rgba(255,85,0,0.18) 0%,transparent 70%);"></div>
+  <svg width="500" height="500" viewBox="0 0 500 500" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+    <g stroke="var(--accent)" stroke-width="0.8" opacity="0.18">
+      <line x1="250" y1="250" x2="250" y2="20"/><line x1="250" y1="250" x2="250" y2="480"/>
+      <line x1="250" y1="250" x2="20" y2="250"/><line x1="250" y1="250" x2="480" y2="250"/>
+      <line x1="250" y1="250" x2="88" y2="88"/><line x1="250" y1="250" x2="412" y2="412"/>
+      <line x1="250" y1="250" x2="412" y2="88"/><line x1="250" y1="250" x2="88" y2="412"/>
+      <line x1="250" y1="250" x2="170" y2="30"/><line x1="250" y1="250" x2="330" y2="470"/>
+      <line x1="250" y1="250" x2="470" y2="170"/><line x1="250" y1="250" x2="30" y2="330"/>
+      <line x1="250" y1="250" x2="30" y2="170"/><line x1="250" y1="250" x2="470" y2="330"/>
+      <line x1="250" y1="250" x2="170" y2="470"/><line x1="250" y1="250" x2="330" y2="30"/>
+    </g>
+  </svg>
+</section>
+
+<!-- ② 훅 — 전례 없는 사이버 보안 위험 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;text-align:center;">
+    <p class="context-label" data-step="1">만든 회사가 직접 경고를 붙인 AI가 세상에 유출됐습니다</p>
+    <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <p style="font-size:11px;color:var(--muted);letter-spacing:0.12em;">ANTHROPIC 공식 문서</p>
+      <p class="impact-text" style="font-size:50px;line-height:1.25;">"전례 없는<br>사이버 보안 위험"</p>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <div class="pill-box">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" stroke="#FF5500" stroke-width="1.5"/><line x1="9" y1="5.5" x2="9" y2="9.5" stroke="#FF5500" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="12" r="0.8" fill="#FF5500"/></svg>
+        이번 주 클로드 소식, 딱 세 가지
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">앤스로픽이 자기네 AI를 스스로 이렇게 표현했습니다. "전례 없는 사이버 보안 위험." 만든 회사가 직접 경고를 붙인 AI가 세상에 유출됐습니다. 이번 주 클로드 관련 소식, 딱 세 가지로 정리해 드립니다.</div>
+</section>
+
+<!-- ⑦ Section 2 -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p class="section-num">🔒 첫 번째</p>
+  <p class="section-title">공개 못 하는 AI가<br>유출됐다</p>
+  <div style="width:48px;height:3px;background:var(--accent);border-radius:2px;margin-top:4px;"></div>
+</section>
+
+<!-- ⑧ 3,000건 유출 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <rect x="14" y="36" width="44" height="28" rx="5" stroke="#FF5500" stroke-width="2.2"/>
+        <path d="M26 36 V26 C26 16 46 16 46 26" stroke="#555" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="36" cy="49" r="3.5" stroke="#FF5500" stroke-width="2"/>
+        <line x1="36" y1="53" x2="36" y2="58" stroke="#FF5500" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <p class="context-label">앤스로픽 CMS 설정 오류 · 인적 오류 공식 인정</p>
+    </div>
+    <div data-step="2" data-anim="pop">
+      <p class="impact-text">~3,000건</p>
+      <p style="font-size:19px;color:#aaaaaa;margin-top:6px;">미공개 내부 자료 외부 노출</p>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:15px;color:#555555;">보안 연구자 + 포춘 매거진이 먼저 확인 → 앤스로픽에 알린 후 접근 차단</p>
+    </div>
+  </div>
+  <div class="speaker-notes">이번 주 가장 큰 사건입니다. 앤스로픽의 콘텐츠 관리 시스템 설정 오류로 미공개 내부 자료 약 3,000건이 외부에 노출됐습니다. 앤스로픽도 인적 오류라고 인정했습니다.</div>
+</section>
+
+<!-- ⑨ 클로드 미토스 (Metis / Capybara) -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <p class="context-label">유출된 자료 속 미공개 모델</p>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:4px;">
+        <span style="font-size:12px;color:#555;border:1px solid #333;padding:4px 12px;border-radius:20px;">코드명 Metis</span>
+        <span style="color:#333;">→</span>
+        <span style="font-size:12px;color:var(--accent);border:1px solid rgba(255,85,0,0.5);padding:4px 12px;border-radius:20px;">제품명 Capybara</span>
+      </div>
+    </div>
+    <div data-step="2" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+        <polyline points="4,42 12,18 28,32 44,18 52,42" stroke="#FF5500" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+        <line x1="4" y1="42" x2="52" y2="42" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="4" cy="18" r="2.5" fill="#FF5500"/>
+        <circle cx="28" cy="12" r="2.5" fill="#FF5500"/>
+        <circle cx="52" cy="18" r="2.5" fill="#FF5500"/>
+      </svg>
+      <p class="impact-text" style="font-size:38px;line-height:1.3;">"우리가 만든 것 중<br>가장 강력한 AI 모델"</p>
+    </div>
+    <div data-step="3">
+      <p style="font-size:15px;color:#555555;">오퍼스보다 위 · 완전히 새로운 최상위 등급 · <span style="color:#aaaaaa;">"스텝 체인지(step change)"</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">유출된 자료 안에는 아직 발표하지 않은 모델 세 개의 블로그 초안이 포함돼 있었는데, 그 중 가장 눈에 띄는 건 코드명 "클로드 미토스(Metis)", 제품 등급명 "카피바라(Capybara)"였습니다. 앤스로픽이 문서에 직접 쓴 표현은 이렇습니다. "우리가 만든 것 중 가장 강력한 AI 모델."</div>
+</section>
+
+<!-- ⑩ 왜 공개 못 하나? — 사이버 보안 위협 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+        <path d="M34 6 L58 18 V40 C58 54 34 62 34 62 C34 62 10 54 10 40 V18 Z" stroke="#FF5500" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+        <line x1="34" y1="28" x2="34" y2="38" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="34" cy="44" r="2" fill="#FF5500"/>
+      </svg>
+      <p class="context-label">왜 아직 공개하지 않은 걸까요?</p>
+    </div>
+    <div data-step="2" data-anim="fast">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:19px;color:#ffffff;line-height:1.9;font-style:italic;">"방어자의 노력을 훨씬 초과하는 방식으로<br>취약점을 악용하는 모델의 물결을 예고한다"</p>
+      </div>
+    </div>
+    <div data-step="3">
+      <p style="font-size:14px;color:#555555;">중국 국가 지원 해킹 그룹이 클로드를 악용해 30여 개 조직 침투 시도 → 차단 경험 있음</p>
+    </div>
+  </div>
+  <div class="speaker-notes">사이버 보안 역량 때문입니다. 문서에 따르면 미토스는 현존하는 다른 AI 모델보다 사이버 공격 능력이 월등히 앞서 있습니다. 앤스로픽은 실제로 중국 국가 지원 해킹 그룹이 클로드를 악용해 30여 개 조직을 침투하려 한 시도를 차단한 경험이 있습니다.</div>
+</section>
+
+<!-- ⑪ 앤스로픽 대응 전략 + 시장 반응 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+        <path d="M34 8 L58 20 V38 C58 52 34 60 34 60 C34 60 10 52 10 38 V20 Z" stroke="#FF5500" stroke-width="2.2" stroke-linejoin="round" fill="none"/>
+        <polyline points="22,32 30,40 46,24" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p class="context-label">앤스로픽의 대응 전략</p>
+    </div>
+    <div data-step="2">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:18px;color:#aaaaaa;line-height:1.9;">일반 공개 전,<br><span style="color:#ffffff;font-weight:600;">사이버 보안 방어자들에게 먼저 접근권 제공</span><br>공격 도구보다 방어 능력이 앞설 수 있도록 준비 시간 확보</p>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:14px;color:#555555;">유출 당일 · 사이버 보안 관련 주식 일제 하락 · 나스닥 <span style="color:#FF2D55;font-weight:700;">-2%</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">앤스로픽의 대응 전략은 이렇습니다. 일반 공개 전에 사이버 보안 방어자들에게 먼저 접근권을 제공해, 공격 도구보다 방어 능력이 앞설 수 있도록 준비 시간을 주겠다는 겁니다. 이 유출 소식이 퍼진 날 사이버 보안 관련 주식이 일제히 하락했고 나스닥도 2%대 내림세를 보였습니다.</div>
+</section>
+
+<!-- ⑫ Section 3 -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p class="section-num">⚙️ 두 번째</p>
+  <p class="section-title">클로드 코드,<br>자면서 일하게 됐다</p>
+  <div style="width:48px;height:3px;background:var(--accent);border-radius:2px;margin-top:4px;"></div>
+</section>
+
+<!-- ⑬ .claude 폴더 활용법 -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;text-align:center;">
+    <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+      <path d="M4 12 H18 L22 8 H42 V38 H4 Z" stroke="#FF5500" stroke-width="2" stroke-linejoin="round" fill="none"/>
+      <line x1="12" y1="20" x2="34" y2="20" stroke="#FF5500" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="12" y1="26" x2="30" y2="26" stroke="#FF5500" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+    <p class="heading">.claude 폴더 활용법</p>
+    <p class="context-label">HN 추천 424개</p>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+    <div class="card" data-step="1">
+      <p class="card-title">claude.md가 핵심</p>
+      <p class="card-body">빌드 명령어·코딩 규칙·아키텍처 결정 → 매 세션마다 클로드가 참고</p>
+    </div>
+    <div class="card" data-step="2">
+      <p class="card-title">200줄 이하 유지 필수</p>
+      <p class="card-body">200줄 초과 → 성능 저하 시작 / 300줄 초과 → 눈에 띄게 저하<br>세부 규칙은 <span style="color:var(--accent);font-family:monospace;">rules/</span> 폴더로 분리</p>
+    </div>
+    <div class="card" data-step="3">
+      <p class="card-title">skills/ 폴더도 중요</p>
+      <p class="card-body">작업 정의를 넣어두면 클로드가 상황 판단해 자동 실행 — 명령 없이도 작동</p>
+    </div>
+  </div>
+  <div class="speaker-notes">핵심은 claude.md 파일로, 빌드 명령어·코딩 규칙·아키텍처 결정 등을 여기 적어두면 매 세션마다 클로드가 참고합니다. 중요한 실전 팁: 200줄을 넘기면 성능이 떨어지기 시작하고, 300줄을 넘으면 눈에 띄게 저하됩니다.</div>
+</section>
+
+<!-- ⑭ 스케줄 자동화 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+        <circle cx="34" cy="34" r="26" stroke="#FF5500" stroke-width="2.2"/>
+        <line x1="34" y1="18" x2="34" y2="34" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="34" y1="34" x2="46" y2="42" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="34" cy="34" r="2.5" fill="#FF5500"/>
+      </svg>
+      <p class="context-label">스케줄 자동화 기능 공식 출시</p>
+      <p class="impact-text" style="font-size:44px;">자면서도 일한다</p>
+    </div>
+    <div data-step="2" style="width:100%;">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:16px;color:#aaaaaa;line-height:2.0;">
+          매일 PR 리뷰 요약 &nbsp;·&nbsp; 매주 자동 보안 점검 &nbsp;·&nbsp; PR 머지 시 문서 자동 업데이트<br>
+          <span style="color:#555555;font-size:13px;">매시간·매일·평일·매주 &nbsp;·&nbsp; Slack·Linear 연동</span>
+        </p>
+      </div>
+    </div>
+    <div data-step="3" data-anim="fast">
+      <p style="font-size:13px;color:#444444;">GitHub 저장소 새로 복제 → 결과를 새 세션으로 생성 → 리뷰 or PR 자동 생성</p>
+    </div>
+  </div>
+  <div class="speaker-notes">"매일 아침 8시에 이 작업 해줘"를 설정해두면, 사용자가 자는 동안에도 클로드가 서버에서 작업을 수행합니다. 주기는 매시간·매일·평일·매주로 설정할 수 있고, Slack·Linear와 연동도 됩니다.</div>
+</section>
+
+<!-- ③ Section 1 -->
+<section class="slide" data-layout="section" data-total-steps="0">
+  <p class="section-num">🔴 세 번째</p>
+  <p class="section-title">돈 내는 사람이<br>더 못 쓴다</p>
+  <div style="width:48px;height:3px;background:var(--accent);border-radius:2px;margin-top:4px;"></div>
+</section>
+
+<!-- ④ 피크타임 → 프롬프트 2개 → 100% 소진 -->
+<section class="slide" data-layout="narrative" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;text-align:center;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <rect x="6" y="20" width="52" height="32" rx="5" stroke="#FF5500" stroke-width="2.2"/>
+        <rect x="58" y="29" width="8" height="14" rx="2" stroke="#FF5500" stroke-width="2"/>
+        <line x1="26" y1="32" x2="34" y2="20" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="34" y1="20" x2="34" y2="36" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="34" y1="36" x2="46" y2="36" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="46" y1="36" x2="34" y2="52" stroke="#FF5500" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <p class="context-label">피크 타임 (저녁 9시~새벽 3시) · 프로 계정 · 월 3만 원</p>
+    </div>
+    <div data-step="2" data-anim="pop"><p class="impact-text">프롬프트 2개</p></div>
+    <div data-step="3" data-anim="fast">
+      <p class="sub-impact" style="color:#FF2D55;">세션 100% 소진</p>
+    </div>
+  </div>
+  <div class="speaker-notes">피크 타임, 한국 기준 저녁 9시~새벽 3시에 프로 계정으로 프롬프트 두 개만 보내면 세션이 100% 소진됩니다. 월 3만 원 내는 유료 사용자 얘기입니다.</div>
+</section>
+
+<!-- ⑤ 가격 10배 vs 사용량 200배 -->
+<section class="slide" data-layout="narrative" data-total-steps="4">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;text-align:center;">
+    <p class="context-label" data-step="1">프로 vs 맥스 계정 실제 비교</p>
+    <div class="cmp-chart" data-step="2">
+      <div class="cmp-row">
+        <span class="cmp-lbl">프로<br>3만원</span>
+        <div class="cmp-track"><div class="cmp-fill" style="--fill-w:2%;background:#333;"></div></div>
+        <span class="cmp-val" style="color:#555;font-size:13px;">2개 → 소진</span>
+      </div>
+      <div class="cmp-row">
+        <span class="cmp-lbl" style="color:var(--accent);">맥스<br>27만원</span>
+        <div class="cmp-track"><div class="cmp-fill" style="--fill-w:100%;background:var(--accent);"></div></div>
+        <span class="cmp-val" style="color:var(--accent);">40개 → 7%</span>
+      </div>
+    </div>
+    <div data-step="3">
+      <div class="highlight-box" style="text-align:center;">
+        <p style="font-size:17px;color:#aaaaaa;">가격 차이 <span style="color:#fff;font-weight:700;">10배</span> &nbsp;·&nbsp; 실제 사용량 차이 <span style="color:var(--accent);font-weight:700;">200배 이상</span></p>
+      </div>
+    </div>
+    <div data-step="4" data-anim="fast">
+      <p style="font-size:16px;color:#555555;">앤스로픽 직원 "영향받는 유저는 7%"… 그 7%가 핵심 고객층</p>
+    </div>
+  </div>
+  <div class="speaker-notes">가격 차이는 10배인데, 실제 사용 가능한 양의 차이는 200배 이상입니다. 수학이 안 맞죠. 앤스로픽 직원이 "영향받는 유저는 전체의 7% 수준"이라고 해명했지만, 커뮤니티 반응은 냉소적이었습니다.</div>
+</section>
+
+<!-- ⑥ 불투명성 문제 -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;text-align:center;">
+    <p class="context-label">더 본질적인 문제</p>
+    <p class="heading">불투명성</p>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+    <div class="card" data-step="1">
+      <p class="card-title">피크 타임 표시 없음</p>
+      <p class="card-body">앱 안에서 언제 피크인지 알 방법이 없습니다</p>
+    </div>
+    <div class="card" data-step="2">
+      <p class="card-title">토큰 사용량 실시간 확인 불가</p>
+      <p class="card-body">요금제별 기준도 공개되어 있지 않습니다</p>
+    </div>
+    <div class="card" data-step="3">
+      <p class="card-title" style="color:#FF2D55;">세션 종료해도 사용량 증가?</p>
+      <p class="card-body">모든 세션을 종료해도 사용량이 올라간다는 제보까지 나왔습니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">더 본질적인 문제는 불투명성입니다. 앱 안에 피크 타임 표시도 없고, 토큰 사용량 실시간 확인도 안 되고, 요금제별 기준도 공개되어 있지 않습니다. 심지어 모든 세션을 종료해도 사용량이 올라간다는 제보까지 나왔습니다.</div>
+</section>
+
+<!-- ⑮ 정리 슬라이드 (auto-reveal) -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:12px;width:100%;align-items:center;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;">
+      <p class="context-label">이번 주 클로드 소식 한 줄 요약</p>
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+        <rect x="7" y="5" width="26" height="30" rx="3" stroke="#FF5500" stroke-width="1.8"/>
+        <polyline points="12,17 17,23 28,13" stroke="#FF5500" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="12" y1="26" x2="28" y2="26" stroke="#555" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="12" y1="30" x2="24" y2="30" stroke="#555" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">1</span>
+      <span class="indexed-content">너무 강해서 못 내놓는다 <span style="color:#555555;font-size:16px;">→ AI 안전성의 현실적 딜레마</span></span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">2</span>
+      <span class="indexed-content">자면서도 일한다 <span style="color:#555555;font-size:16px;">→ 자동화 도구로서의 진화</span></span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">3</span>
+      <span class="indexed-content">돈을 냈는데 못 쓴다 <span style="color:#555555;font-size:16px;">→ 사용량 정책의 신뢰 문제</span></span>
+    </div>
+  </div>
+  <div class="speaker-notes">이번 주 클로드 소식을 한 문장씩 요약하면 이렇습니다. 돈을 냈는데 못 쓴다 → 사용량 정책의 신뢰 문제. 너무 강해서 못 내놓는다 → AI 안전성의 현실적 딜레마. 자면서도 일한다 → 자동화 도구로서의 진화.</div>
+</section>
+
+<!-- ⑯ 아웃트로 -->
+<section class="slide" data-layout="narrative" data-total-steps="2">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,85,0,0.09) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;text-align:center;position:relative;">
+    <div data-step="1">
+      <p style="font-size:17px;color:#555555;line-height:2.0;">AI가 강력해질수록<br><span style="color:#aaaaaa;">"누가, 어떻게, 얼마나"</span> 쓸 수 있는지에 대한<br>논의가 더 중요해지고 있습니다</p>
+    </div>
+    <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <div class="pill-box">
+        AI 사이버 보안 위협, 어떻게 생각하세요?
+      </div>
+      <p style="font-size:13px;color:#333333;">댓글로 알려 주세요</p>
+    </div>
+  </div>
+  <div class="speaker-notes">AI가 강력해질수록 "누가, 어떻게, 얼마나" 쓸 수 있는지에 대한 논의가 더 중요해지고 있습니다. 여러분은 AI의 사이버 보안 위협, 어떻게 생각하시나요? 댓글로 알려 주세요.</div>
+</section>
+
+</div></div>
+<div id="slide-counter"></div>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+const state={current:0,step:0,busy:false};
+const deck=document.getElementById('deck');
+
+function scaleDeck(){
+  const s=Math.min(window.innerWidth/1280,window.innerHeight/720);
+  deck.style.transform=`scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize',scaleDeck);
+
+function getStepEls(slide){
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b)=>+a.dataset.step-+b.dataset.step);
+}
+
+function revealStep(slide,n){
+  getStepEls(slide).forEach(el=>{
+    const will=+el.dataset.step<=n;
+    el.classList.toggle('visible',will);
+  });
+}
+
+function initSteps(slide){
+  const total=+(slide.dataset.totalSteps||0);
+  revealStep(slide,total===0?Infinity:0);
+}
+
+async function runTransition(cur,nxt){
+  nxt.style.opacity='1';nxt.style.zIndex='2';cur.style.zIndex='1';
+  const t={duration:500,easing:'ease',fill:'forwards'};
+  const anims=[
+    nxt.animate([{opacity:0},{opacity:1}],t),
+    cur.animate([{opacity:1},{opacity:0}],t),
+  ];
+  await Promise.all(anims.map(a=>a.finished));
+  anims.forEach(a=>a.cancel());
+  cur.style.opacity='0';cur.style.zIndex='';nxt.style.zIndex='';
+  cur.classList.remove('active');nxt.classList.add('active');
+}
+
+async function goTo(index,push=true){
+  if(state.busy||index<0||index>=slides.length||index===state.current)return;
+  state.busy=true;
+  await runTransition(slides[state.current],slides[index]);
+  state.current=index;state.step=0;
+  initSteps(slides[index]);
+  updateUI();
+  if(push)history.pushState({i:index},'',`#slide-${index+1}`);
+  else history.replaceState({i:index},'',`#slide-${index+1}`);
+  state.busy=false;
+}
+
+function next(){
+  const slide=slides[state.current];
+  const total=+(slide.dataset.totalSteps||0);
+  if(state.step<total){state.step++;revealStep(slide,state.step);}
+  else goTo(state.current+1);
+}
+function prev(){
+  if(state.step>0){state.step--;revealStep(slides[state.current],state.step);}
+  else goTo(state.current-1);
+}
+
+function updateUI(){
+  document.getElementById('slide-counter').textContent=`${state.current+1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown',e=>{
+  if(state.busy)return;
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev();}
+  if(e.key==='Home')goTo(0);
+  if(e.key==='End')goTo(slides.length-1);
+  if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+  if(e.key==='n'||e.key==='N')document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0,ty=0,tt=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].pageX;ty=e.touches[0].pageY;tt=Date.now();},{passive:true});
+document.addEventListener('touchmove',e=>{if(Math.abs(e.touches[0].pageX-tx)>Math.abs(e.touches[0].pageY-ty))e.preventDefault();},{passive:false});
+document.addEventListener('touchend',e=>{
+  if(state.busy)return;
+  const dx=e.changedTouches[0].pageX-tx;
+  const dy=e.changedTouches[0].pageY-ty;
+  if(Date.now()-tt<500&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))dx<0?next():prev();
+},{passive:true});
+
+document.addEventListener('click',e=>{
+  if(state.busy)return;
+  if(['A','BUTTON','INPUT'].includes(e.target.tagName))return;
+  next();
+});
+
+window.addEventListener('popstate',e=>{goTo(e.state?.i??0,false);});
+
+(function init(){
+  const m=location.hash.match(/^#slide-(\d+)$/);
+  const start=m?Math.min(+m[1]-1,slides.length-1):0;
+  state.current=start;
+  slides.forEach((s,i)=>{s.style.opacity=i===start?'1':'0';});
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({i:start},'',`#slide-${start+1}`);
+  updateUI();
+})();
+</script>
+</body>
+</html>

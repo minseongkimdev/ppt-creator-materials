@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-1강. Chapter 2 미리보기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --green: #00FF87;
+}
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif; }
+#deck-wrapper { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#deck { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
+.slide { position: absolute; inset: 0; background: var(--bg); color: var(--text); overflow: hidden; opacity: 0; pointer-events: none; }
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide[data-layout="title"]         { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:32px; text-align:center; }
+.slide[data-layout="narrative"]     { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:28px; }
+.slide[data-layout="two-column"]    { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:28px; text-align:center; }
+
+.context-label { font-size:20px; color:#888; text-align:center; letter-spacing:0.02em; font-weight:400; word-break:keep-all; }
+.heading  { font-size:46px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.subtitle { font-size:28px; color:var(--subtext); line-height:1.5; word-break:keep-all; }
+.body-text { font-size:24px; line-height:1.75; color:var(--subtext); word-break:keep-all; }
+.accent-text { color:var(--accent); }
+.card { background:var(--surface); border-radius:14px; padding:24px 28px; border:1px solid var(--surface2); }
+.card-title { font-size:16px; font-weight:700; color:var(--accent); margin-bottom:10px; letter-spacing:0.05em; text-transform:uppercase; }
+.card-body  { font-size:18px; color:var(--subtext); line-height:1.6; word-break:keep-all; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:24px 32px; }
+.pill-box { display:inline-flex; align-items:center; gap:12px; border:2px solid var(--accent); border-radius:50px; padding:14px 32px; font-size:26px; font-weight:700; color:#fff; }
+.indexed-item { display:grid; grid-template-columns:36px 1fr; column-gap:20px; align-items:baseline; }
+.indexed-num { font-size:22px; font-weight:800; color:var(--accent); text-align:right; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay:1060ms; }
+.slide.active .auto-reveal > *:nth-child(8) { animation-delay:1220ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ending */
+.ending-card, .ending-final { opacity:0; }
+.slide.active .ending-card { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay:0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay:0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay:0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay:1.25s; }
+.slide.active .ending-final { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar, #slide-counter { display:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes { display:block; position:fixed; bottom:0; left:0; right:0; background:rgba(0,0,0,0.88); color:#fff; padding:14px 40px; font-size:16px; line-height:1.7; border-top:2px solid var(--accent); z-index:9998; max-height:26vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ── 슬라이드 1: 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 2 · 2-1</p>
+    <p style="font-size:76px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">프롬프트 하나로<br>업무가 달라진다</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">Chapter 2 미리보기</p>
+  </div>
+  <div class="speaker-notes">안녕하세요. 챕터 1에서 Claude Code를 설치하고, 기본 명령어를 익히고, 첫 번째 결과물까지 만들어봤습니다. 이번 챕터 2에서는 Claude Code를 실무에서 실제로 활용하는 방법을 학습합니다.</div>
+</section>
+
+<!-- ── 슬라이드 2: 챕터 1 → 챕터 2 전환 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <p class="context-label" data-step="1">챕터 1에서 배운 것</p>
+    <div style="display:flex;gap:16px;align-items:center;" data-step="2">
+      <div style="background:#111;border:1px solid #222;border-radius:10px;padding:14px 20px;text-align:center;">
+        <span style="font-size:28px;">💾</span>
+        <p style="font-size:17px;color:#888;margin-top:6px;">설치</p>
+      </div>
+      <span style="font-size:20px;color:#333;">→</span>
+      <div style="background:#111;border:1px solid #222;border-radius:10px;padding:14px 20px;text-align:center;">
+        <span style="font-size:28px;">⌨️</span>
+        <p style="font-size:17px;color:#888;margin-top:6px;">기본 명령어</p>
+      </div>
+      <span style="font-size:20px;color:#333;">→</span>
+      <div style="background:#111;border:1px solid #222;border-radius:10px;padding:14px 20px;text-align:center;">
+        <span style="font-size:28px;">🎉</span>
+        <p style="font-size:17px;color:#888;margin-top:6px;">첫 결과물</p>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;" data-step="3">
+      <span style="font-size:28px;color:#444;">↓</span>
+      <div class="pill-box" style="font-size:22px;">⚡ &nbsp;챕터 2 — <span style="color:var(--accent);">실무 활용</span></div>
+    </div>
+  </div>
+  <div class="speaker-notes">챕터 1에서는 Claude Code를 설치하고, 기본 명령어를 익히고, 첫 번째 결과물까지 만들어봤습니다. 이번 챕터 2에서는 Claude Code를 실무에서 실제로 활용하는 방법을 학습합니다.</div>
+</section>
+
+<!-- ── 슬라이드 3: 챕터 2 주제 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;" data-step="1">
+      <span style="font-size:60px;">🎯</span>
+      <p class="context-label">챕터 2 테마</p>
+    </div>
+    <p style="font-size:56px;font-weight:800;color:#fff;word-break:keep-all;text-align:center;" data-step="1" data-anim="pop">프롬프트 전략과<br><span style="color:var(--accent);">실무 활용</span></p>
+    <div class="highlight-box" data-step="2" style="text-align:center;">
+      <p style="font-size:22px;color:#fff;word-break:keep-all;">챕터 1에서 배운 <span style="color:var(--accent);font-weight:700;">지시 · 맥락 · 형식</span> 프레임워크를<br>실제 업무에 적용하는 방법</p>
+    </div>
+  </div>
+  <div class="speaker-notes">챕터 2의 주제는 프롬프트 전략과 실무 활용입니다. 챕터 1에서 배운 지시·맥락·형식 프레임워크를 실제 업무에 적용하는 방법을 구체적으로 학습합니다.</div>
+</section>
+
+<!-- ── 슬라이드 4: 강의 구성 전체 개요 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;padding:44px 200px;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:14px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:4px;">
+      <span style="font-size:44px;">📚</span>
+      <p class="context-label">강의 구성</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">✏️</span>
+        <div><p class="card-title">2-2강</p><p class="card-body">좋은 프롬프트 작성하는 방법</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">⌨️</span>
+        <div><p class="card-title">2-3강</p><p class="card-body">자주 쓰는 명령어 익히기</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">📄</span>
+        <div><p class="card-title">2-4강</p><p class="card-body">문서 자동 정리하기</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">📊</span>
+        <div><p class="card-title">2-5강</p><p class="card-body">파일 읽고 분석 결과 녹여내기</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">⚙️</span>
+        <div><p class="card-title">2-6강</p><p class="card-body">CLAUDE.md로 나만의 규칙 설정</p></div>
+      </div>
+      <div class="card" style="display:flex;gap:14px;align-items:flex-start;text-align:left;">
+        <span style="font-size:26px;flex-shrink:0;">⚖️</span>
+        <div><p class="card-title">2-7강</p><p class="card-body">ChatGPT vs Claude Code</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">강의는 총 6개로 구성됩니다. 2-2강부터 2-7강까지 순서대로 살펴볼게요.</div>
+</section>
+
+<!-- ── 슬라이드 5: 2-2강 · 2-3강 상세 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <p class="context-label" data-step="1" style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.08em;">2-2강 · 2-3강</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;">
+      <div class="card" style="text-align:left;padding:28px;" data-step="1">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-2강 ✏️</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">좋은 프롬프트<br>작성법</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 지시 · 맥락 · 형식 적용</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 템플릿 3종 제작</div>
+        </div>
+      </div>
+      <div class="card" style="text-align:left;padding:28px;" data-step="2">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-3강 ⌨️</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">자주 쓰는<br>명령어</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ /compact · /resume</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 병렬 작업창</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">2-2강에서는 지시·맥락·형식 프레임워크를 실무에 적용하는 방법을 학습합니다. 바로 가져다 쓸 수 있는 프롬프트 템플릿 3종도 함께 만들어봅니다. 2-3강에서는 /compact, /resume 등 실무에서 반복적으로 사용하게 될 핵심 명령어를 학습합니다. 여러 작업창을 동시에 열어서 병렬로 작업하는 방법도 소개합니다.</div>
+</section>
+
+<!-- ── 슬라이드 6: 2-4강 · 2-5강 상세 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <p class="context-label" data-step="1" style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.08em;">2-4강 · 2-5강</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;">
+      <div class="card" style="text-align:left;padding:28px;" data-step="1">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-4강 📄</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">문서 자동<br>정리하기</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 회의록 · 이메일 · 보고서</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 반복 문서 작업 자동화</div>
+        </div>
+      </div>
+      <div class="card" style="text-align:left;padding:28px;" data-step="2">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-5강 📊</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">파일 읽고<br>분석하기</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ CSV · TXT · PDF</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 구조화된 보고서 출력</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">2-4강에서는 실무 문서를 Claude Code에 넘기면 자동으로 정리·요약해 주는 방법을 실습합니다. 2-5강에서는 CSV, TXT, PDF 등 다양한 형식의 파일을 Claude Code로 읽고, 핵심 정보를 추출하는 방법을 학습합니다.</div>
+</section>
+
+<!-- ── 슬라이드 7: 2-6강 · 2-7강 상세 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <p class="context-label" data-step="1" style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.08em;">2-6강 · 2-7강</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;">
+      <div class="card" style="text-align:left;padding:28px;" data-step="1">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-6강 ⚙️</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">CLAUDE.md<br>나만의 규칙</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 항상 일정한 방식으로 동작</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 반복 입력 없애기</div>
+        </div>
+      </div>
+      <div class="card" style="text-align:left;padding:28px;" data-step="2">
+        <p style="font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0.1em;margin-bottom:14px;">2-7강 ⚖️</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-bottom:12px;word-break:keep-all;">ChatGPT vs<br>Claude Code</p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 차이점 정리</div>
+          <div style="white-space:nowrap;font-size:17px;color:#888;">▸ 상황별 선택 기준</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">2-6강에서는 CLAUDE.md 파일을 작성해서 Claude Code가 항상 일정한 방식으로 동작하도록 설정하는 방법을 학습합니다. 2-7강에서는 ChatGPT와 Claude Code의 차이를 정리하고, 상황에 따라 어떤 도구를 선택해야 하는지 기준을 잡아드립니다.</div>
+</section>
+
+<!-- ── 슬라이드 8: 학습 방법 안내 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:48px;">💡</span>
+      <p class="context-label">챕터 2 학습 방법</p>
+    </div>
+    <div class="highlight-box" style="width:100%;text-align:left;">
+      <div style="display:flex;gap:16px;align-items:flex-start;">
+        <span style="font-size:28px;flex-shrink:0;">📁</span>
+        <div>
+          <p style="font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;">본인 데이터로 실습하세요</p>
+          <p style="font-size:17px;color:#888;word-break:keep-all;">예시 파일보다 실제 내 문서·데이터로 실습할 때 학습 효과가 훨씬 커요</p>
+        </div>
+      </div>
+    </div>
+    <div class="highlight-box" style="width:100%;text-align:left;">
+      <div style="display:flex;gap:16px;align-items:flex-start;">
+        <span style="font-size:28px;flex-shrink:0;">💾</span>
+        <div>
+          <p style="font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;">결과물을 저장해 두세요</p>
+          <p style="font-size:17px;color:#888;word-break:keep-all;">이전 강의 결과물을 다음 강의에서 활용하는 경우가 있어요</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">챕터 2부터는 실습 결과물이 본인의 실제 업무와 직접 연결됩니다. 가능하면 본인이 실제로 사용하는 문서나 데이터를 가져와서 실습해 보시길 권장합니다. 예시 파일로 실습한 것과 본인 데이터로 실습한 것은 학습 효과가 완전히 다릅니다. 그리고 각 강의에서 만든 결과물은 따로 저장해 두세요.</div>
+</section>
+
+<!-- ── 슬라이드 9: 다음 강의 예고 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.09) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:52px;">⬇️</span>
+      <p class="context-label">다음 강의</p>
+    </div>
+    <p style="font-size:52px;font-weight:800;color:#fff;word-break:keep-all;text-align:center;" data-step="2">
+      <span style="color:var(--accent);">좋은 프롬프트</span><br>작성하는 방법
+    </p>
+    <div style="display:flex;gap:16px;" data-step="3">
+      <div class="card" style="padding:14px 20px;text-align:center;">
+        <p style="font-size:15px;color:var(--accent);font-weight:700;">지시</p>
+      </div>
+      <div class="card" style="padding:14px 20px;text-align:center;">
+        <p style="font-size:15px;color:var(--accent);font-weight:700;">맥락</p>
+      </div>
+      <div class="card" style="padding:14px 20px;text-align:center;">
+        <p style="font-size:15px;color:var(--accent);font-weight:700;">형식</p>
+      </div>
+      <div style="display:flex;align-items:center;padding:0 8px;">
+        <span style="font-size:20px;color:#444;">→</span>
+      </div>
+      <div class="highlight-box" style="padding:14px 20px;text-align:center;">
+        <p style="font-size:15px;color:#fff;font-weight:700;white-space:nowrap;">실무 적용 + 템플릿 3종</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">그럼 바로 다음 강의에서 좋은 프롬프트를 작성하는 구체적인 방법부터 시작하겠습니다. 다음 강의에서 만나요!</div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT = 'fade', DURATION = 630;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides = [...document.querySelectorAll('.slide')];
+const state = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    el.classList.toggle('visible', +el.dataset.step <= n);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  if (!REDUCED.matches) {
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try { if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`); } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx, dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? next() : prev(); }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => { const i = e.state?.i ?? 0; goTo(i, false); });
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.classList.remove('active'); s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-4강. Claude Code로 문서 자동 정리하기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --green: #00FF87;
+}
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif; }
+#deck-wrapper { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#deck { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
+.slide { position: absolute; inset: 0; background: var(--bg); color: var(--text); overflow: hidden; opacity: 0; pointer-events: none; }
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide[data-layout="title"]         { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:28px; text-align:center; }
+.slide[data-layout="narrative"]     { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:28px; }
+.slide[data-layout="two-column"]    { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:28px; text-align:center; }
+
+.context-label { font-size:20px; color:#888; text-align:center; letter-spacing:0.02em; font-weight:400; word-break:keep-all; }
+.heading  { font-size:46px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.subtitle { font-size:28px; color:var(--subtext); line-height:1.5; word-break:keep-all; }
+.body-text { font-size:24px; line-height:1.75; color:var(--subtext); word-break:keep-all; }
+.accent-text { color:var(--accent); }
+.card { background:var(--surface); border-radius:14px; padding:22px 26px; border:1px solid var(--surface2); }
+.card-title { font-size:15px; font-weight:700; color:var(--accent); margin-bottom:8px; letter-spacing:0.06em; text-transform:uppercase; }
+.card-body  { font-size:18px; color:var(--subtext); line-height:1.6; word-break:keep-all; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:20px 28px; }
+.pill-box { display:inline-flex; align-items:center; gap:12px; border:2px solid var(--accent); border-radius:50px; padding:14px 32px; font-size:24px; font-weight:700; color:#fff; }
+.indexed-item { display:grid; grid-template-columns:32px 1fr; column-gap:18px; align-items:baseline; }
+.indexed-num { font-size:20px; font-weight:800; color:var(--accent); text-align:right; }
+.indexed-content { font-size:20px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay:1060ms; }
+.slide.active .auto-reveal > *:nth-child(8) { animation-delay:1220ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ending */
+.ending-card, .ending-final { opacity:0; }
+.slide.active .ending-card { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay:0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay:0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay:0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay:1.25s; }
+.slide.active .ending-final { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* terminal mockup */
+.terminal { background:#0e0e0e; border:1px solid #2a2a2a; border-radius:12px; overflow:hidden; width:100%; }
+.terminal-chrome { background:#1c1c1c; padding:10px 16px; display:flex; align-items:center; gap:8px; border-bottom:1px solid #2a2a2a; }
+.terminal-dot { width:12px; height:12px; border-radius:50%; }
+.terminal-body { padding:16px 20px; font-family:'Menlo','Monaco','Courier New',monospace; font-size:15px; line-height:1.8; }
+.t-prompt { color:#888; }
+.t-cmd { color:#fff; }
+.t-accent { color:var(--accent); font-weight:700; }
+.t-green { color:var(--green); }
+.t-muted { color:#555; }
+.t-output { color:#aaa; margin-left:0; }
+
+#progress-bar, #slide-counter { display:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.88); color:#fff; padding:14px 40px;
+  font-size:16px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ── 슬라이드 1: 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 2 · 2-4</p>
+    <p style="font-size:76px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">문서 자동 정리하기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">Claude Code로 문서 자동 정리하기</p>
+  </div>
+  <div class="speaker-notes">안녕하세요! 오늘은 Claude Code를 이용해서 문서를 자동으로 정리하고 요약하는 방법을 배워볼게요.</div>
+</section>
+
+<!-- ── 슬라이드 2: 오늘 목표 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.07) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;">
+    <p class="context-label" data-step="1">오늘 배울 것</p>
+    <div style="display:flex;gap:20px;align-items:center;justify-content:center;" data-step="2">
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 28px;border-color:rgba(255,85,0,0.2);">
+        <span style="font-size:48px;">📄</span>
+        <p style="font-size:17px;color:#888;">원본 문서</p>
+        <p style="font-size:15px;color:#555;">sample-meeting.txt</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <span style="font-size:24px;color:var(--accent);">→</span>
+        <p style="font-size:13px;color:#555;">Claude Code</p>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 28px;border-color:rgba(255,85,0,0.4);">
+        <span style="font-size:48px;">✅</span>
+        <p style="font-size:17px;color:#fff;">정리된 결과물</p>
+        <p style="font-size:15px;color:var(--accent);">meeting-summary.md</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;">
+      <p style="font-size:22px;font-weight:700;color:#fff;">파일 1개 <span style="color:var(--accent);">자동 생성</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">오늘 결과물은 meeting-summary.md 파일 하나입니다. 회의록 원본 txt 파일을 Claude Code에 넣어서, 깔끔하게 정리된 마크다운 파일로 만들어볼 거예요.</div>
+</section>
+
+<!-- ── 슬라이드 3: 실습 준비 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+      <span style="font-size:52px;">🗂️</span>
+      <p class="heading" style="font-size:38px;">실습 준비</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="display:flex;align-items:center;gap:20px;border-color:rgba(255,85,0,0.25);">
+        <span style="font-size:32px;flex-shrink:0;">1️⃣</span>
+        <div>
+          <p style="font-size:19px;font-weight:700;color:#fff;margin-bottom:4px;">샘플 파일 준비</p>
+          <p style="font-size:16px;color:#888;">sample-meeting.txt 파일을 claude-practice 폴더에 저장</p>
+        </div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:20px;border-color:rgba(255,85,0,0.25);">
+        <span style="font-size:32px;flex-shrink:0;">2️⃣</span>
+        <div>
+          <p style="font-size:19px;font-weight:700;color:#fff;margin-bottom:4px;">폴더 이동</p>
+          <p style="font-size:16px;color:var(--green);font-family:monospace;">cd ~/claude-practice</p>
+        </div>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:20px;color:#fff;">Claude Code 실행 → <span style="color:var(--accent);font-family:monospace;">claude</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">실습 전에 먼저 샘플 회의록 파일을 준비합니다. sample-meeting.txt를 claude-practice 폴더에 넣고, 터미널에서 해당 폴더로 이동한 다음 claude 명령어로 실행합니다.</div>
+</section>
+
+<!-- ── 슬라이드 4: @ 기호 사용법 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+      <p class="context-label">핵심 기능</p>
+      <p style="font-size:72px;font-weight:900;color:var(--accent);line-height:1;">@</p>
+      <p style="font-size:32px;font-weight:700;color:#fff;">파일 불러오기</p>
+    </div>
+    <div class="terminal" data-step="2">
+      <div class="terminal-chrome">
+        <div class="terminal-dot" style="background:#FF5F56;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#27C93F;"></div>
+        <span style="font-size:13px;color:#666;margin-left:8px;">claude — claude-practice</span>
+      </div>
+      <div class="terminal-body">
+        <p><span class="t-prompt">› </span><span class="t-accent">@sample-meeting.txt</span><span class="t-cmd"> 이 문서가 어떤 내용인지 알려줘</span></p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:20px;color:#fff;"><span style="color:var(--accent);font-weight:700;">@파일명</span> — Claude가 파일 내용을 읽고 답변</p>
+    </div>
+  </div>
+  <div class="speaker-notes">@ 기호는 Claude Code에서 파일을 불러올 때 사용합니다. @sample-meeting.txt 처럼 @ 다음에 파일명을 입력하면 Claude가 해당 파일의 내용을 읽어서 답변에 활용합니다.</div>
+</section>
+
+<!-- ── 슬라이드 5: 실습 1 — 3문장 요약 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;" data-step="1">
+      <p class="context-label">실습 1</p>
+      <p style="font-size:38px;font-weight:700;color:#fff;">3문장 요약</p>
+    </div>
+    <div class="terminal" data-step="2">
+      <div class="terminal-chrome">
+        <div class="terminal-dot" style="background:#FF5F56;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#27C93F;"></div>
+        <span style="font-size:13px;color:#666;margin-left:8px;">claude</span>
+      </div>
+      <div class="terminal-body">
+        <p><span class="t-prompt">› </span><span class="t-accent">@sample-meeting.txt</span><span class="t-cmd"> 이 문서가 어떤 내용인지</span></p>
+        <p style="padding-left:16px;"><span class="t-cmd">3문장으로 요약해줘</span></p>
+        <p style="margin-top:10px;"><span class="t-output">⠿ 문서를 읽는 중...</span></p>
+        <p style="margin-top:4px;"><span class="t-green">✓</span><span class="t-output"> 이 문서는 2024년 3월 15일 열린 마케팅팀 주간...</span></p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:19px;color:#888;">형식을 지정할수록 <span style="color:#fff;">원하는 답변</span>이 나온다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">첫 번째 실습입니다. "@sample-meeting.txt 이 문서가 어떤 내용인지 3문장으로 요약해줘"라고 입력합니다. 몇 초 후에 Claude가 회의록 내용을 3문장으로 요약해서 답변합니다.</div>
+</section>
+
+<!-- ── 슬라이드 6: 실습 2 — 핵심 추출 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;" data-step="1">
+      <p class="context-label">실습 2</p>
+      <p style="font-size:36px;font-weight:700;color:#fff;">핵심 항목 추출</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;width:100%;" data-step="2">
+      <p style="font-size:16px;color:#666;font-family:monospace;text-align:left;">@sample-meeting.txt 다음 항목을 정리해줘:</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;" data-step="3">
+      <div class="card" style="display:flex;align-items:center;gap:12px;border-color:rgba(255,85,0,0.2);">
+        <span style="font-size:24px;">📅</span>
+        <p style="font-size:17px;color:#fff;">일시 · 참석자</p>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:12px;border-color:rgba(255,85,0,0.2);">
+        <span style="font-size:24px;">💬</span>
+        <p style="font-size:17px;color:#fff;">논의사항</p>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:12px;border-color:rgba(255,85,0,0.2);">
+        <span style="font-size:24px;">✅</span>
+        <p style="font-size:17px;color:#fff;">결정사항</p>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:12px;border-color:rgba(255,85,0,0.35);">
+        <span style="font-size:24px;">📋</span>
+        <p style="font-size:17px;color:var(--accent);">액션아이템</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="4" style="text-align:center;width:100%;">
+      <p style="font-size:19px;color:#fff;"><span style="color:var(--accent);font-weight:700;">bullet point</span> 형식으로 지정</p>
+    </div>
+  </div>
+  <div class="speaker-notes">두 번째 실습입니다. 이번엔 항목을 명확히 지정해서 요청합니다. "일시, 참석자, 논의사항, 결정사항, 액션아이템을 bullet point 형식으로 정리해줘"처럼 원하는 항목과 형식을 구체적으로 알려줄수록 결과가 훨씬 정확합니다.</div>
+</section>
+
+<!-- ── 슬라이드 7: 프롬프트 포인트 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+      <span style="font-size:48px;">💡</span>
+      <p style="font-size:36px;font-weight:700;color:#fff;">잘 되는 프롬프트</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;width:100%;" data-step="2">
+      <div style="display:grid;grid-template-columns:140px 1fr;column-gap:20px;align-items:center;">
+        <p style="font-size:16px;font-weight:700;color:var(--accent);text-align:right;letter-spacing:0.04em;">항목 명시</p>
+        <p style="font-size:18px;color:#ccc;">일시·참석자·결정사항·액션아이템</p>
+      </div>
+      <div style="width:100%;height:1px;background:#1c1c1c;"></div>
+      <div style="display:grid;grid-template-columns:140px 1fr;column-gap:20px;align-items:center;">
+        <p style="font-size:16px;font-weight:700;color:var(--accent);text-align:right;letter-spacing:0.04em;">형식 지정</p>
+        <p style="font-size:18px;color:#ccc;">bullet point / 마크다운 / 표 형식</p>
+      </div>
+      <div style="width:100%;height:1px;background:#1c1c1c;"></div>
+      <div style="display:grid;grid-template-columns:140px 1fr;column-gap:20px;align-items:center;">
+        <p style="font-size:16px;font-weight:700;color:var(--accent);text-align:right;letter-spacing:0.04em;">파일 저장</p>
+        <p style="font-size:18px;color:#ccc;">결과를 새 파일로 저장해줘</p>
+      </div>
+    </div>
+    <div class="pill-box" data-step="3" style="font-size:20px;">
+      <span>항목</span><span style="color:#555;">+</span><span>형식</span><span style="color:#555;">+</span><span style="color:var(--accent);">저장</span>
+    </div>
+  </div>
+  <div class="speaker-notes">좋은 프롬프트의 3가지 포인트입니다. 첫째, 원하는 항목을 명확히 나열하기. 둘째, bullet point나 마크다운처럼 형식을 지정하기. 셋째, 결과를 파일로 저장하도록 요청하기. 이 세 가지만 지켜도 결과물 품질이 확 올라갑니다.</div>
+</section>
+
+<!-- ── 슬라이드 8: 실습 3 — 파일 저장 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;" data-step="1">
+      <p class="context-label">실습 3</p>
+      <p style="font-size:38px;font-weight:700;color:#fff;">파일로 저장하기</p>
+    </div>
+    <div class="terminal" data-step="2">
+      <div class="terminal-chrome">
+        <div class="terminal-dot" style="background:#FF5F56;"></div>
+        <div class="terminal-dot" style="background:#FFBD2E;"></div>
+        <div class="terminal-dot" style="background:#27C93F;"></div>
+        <span style="font-size:13px;color:#666;margin-left:8px;">claude</span>
+      </div>
+      <div class="terminal-body">
+        <p><span class="t-prompt">› </span><span class="t-accent">@sample-meeting.txt</span><span class="t-cmd"> 회의록을 마크다운 형식으로</span></p>
+        <p style="padding-left:16px;"><span class="t-cmd">정리하고 <span style="color:var(--accent);">meeting-summary.md</span>로 저장해줘</span></p>
+        <p style="margin-top:10px;"><span class="t-green">✓</span><span class="t-output"> meeting-summary.md 파일을 생성했습니다</span></p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:20px;color:#fff;"><span style="color:var(--accent);font-weight:700;">meeting-summary.md</span> 생성 완료</p>
+    </div>
+  </div>
+  <div class="speaker-notes">세 번째 실습입니다. "@sample-meeting.txt 회의록을 마크다운 형식으로 정리하고 meeting-summary.md로 저장해줘"라고 입력하면 Claude가 파일을 읽고 정리한 결과를 meeting-summary.md 파일로 저장합니다.</div>
+</section>
+
+<!-- ── 슬라이드 9: 실습 4 — 본인 문서 응용 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;" data-step="1">
+      <p class="context-label">실습 4</p>
+      <span style="font-size:52px;">📧</span>
+      <p style="font-size:36px;font-weight:700;color:#fff;">본인 문서 응용</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;" data-step="2">
+      <div class="card" style="border-color:rgba(255,85,0,0.2);">
+        <p style="font-size:16px;color:#666;margin-bottom:8px;font-family:monospace;">예시 — 이메일 정리</p>
+        <p style="font-size:17px;color:#ccc;line-height:1.6;word-break:keep-all;"><span style="color:var(--accent);">@email.txt</span> 이 이메일의 요청 사항과 마감일을 정리하고 action-list.md로 저장해줘</p>
+      </div>
+    </div>
+    <div class="highlight-box" data-step="3" style="text-align:center;width:100%;">
+      <p style="font-size:19px;color:#888;">회의록 · 이메일 · 기획서 · 보고서 — <span style="color:#fff;">모두 가능</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">샘플 파일로 연습했다면, 이제 본인이 평소에 쓰는 문서를 직접 가져와 적용해보세요. 이메일, 기획서, 보고서 등 어떤 텍스트 파일이든 @파일명으로 불러와 정리할 수 있습니다.</div>
+</section>
+
+<!-- ── 슬라이드 10: 강의 정리 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;gap:20px;align-items:center;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+      <p class="context-label">오늘 배운 것</p>
+      <span style="font-size:44px;">📝</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="indexed-item">
+        <span class="indexed-num">1</span>
+        <span class="indexed-content"><span style="color:var(--accent);">@파일명</span>으로 파일 불러오기</span>
+      </div>
+      <div class="indexed-item">
+        <span class="indexed-num">2</span>
+        <span class="indexed-content">항목·형식 명확하게 지정하기</span>
+      </div>
+      <div class="indexed-item">
+        <span class="indexed-num">3</span>
+        <span class="indexed-content">결과를 <span style="color:var(--accent);">새 파일</span>로 저장하기</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;border-top:1px solid #1c1c1c;padding-top:16px;width:100%;">
+      <p style="font-size:15px;color:#555;">다음 강의</p>
+      <p style="font-size:20px;color:#fff;word-break:keep-all;">CSV · TXT · PDF <span style="color:var(--accent);">파일 분석</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">오늘 배운 핵심 세 가지를 정리합니다. 첫째, @파일명으로 파일을 불러온다. 둘째, 원하는 항목과 형식을 명확히 지정한다. 셋째, 결과를 새 파일로 저장한다. 다음 시간에는 CSV, TXT, PDF 등 다양한 파일 형식을 분석하는 방법을 배웁니다.</div>
+</section>
+
+</div></div>
+
+<script>
+(function(){
+  const deck = document.getElementById('deck');
+  const wrapper = document.getElementById('deck-wrapper');
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  let cur = 0;
+
+  function scaleDeck() {
+    const scaleX = window.innerWidth / 1280;
+    const scaleY = window.innerHeight / 720;
+    const scale = Math.min(scaleX, scaleY);
+    deck.style.transform = `scale(${scale})`;
+  }
+  scaleDeck();
+  window.addEventListener('resize', scaleDeck);
+
+  function getSteps(slide) {
+    return parseInt(slide.dataset.totalSteps ?? slide.querySelectorAll('[data-step]').length) || 0;
+  }
+
+  let stepIndex = 0;
+
+  function showStep(slide, idx) {
+    const steps = slide.querySelectorAll('[data-step]');
+    steps.forEach(el => {
+      const s = parseInt(el.dataset.step);
+      if (s <= idx) { el.classList.add('visible'); }
+    });
+  }
+
+  function goTo(idx) {
+    slides[cur].classList.remove('active');
+    cur = idx;
+    stepIndex = 0;
+    slides[cur].classList.add('active');
+    const totalSteps = parseInt(slides[cur].dataset.totalSteps ?? slides[cur].querySelectorAll('[data-step]').length);
+    if (totalSteps === 0) return;
+    showStep(slides[cur], 0);
+  }
+
+  function advance() {
+    const slide = slides[cur];
+    const totalSteps = parseInt(slide.dataset.totalSteps ?? slide.querySelectorAll('[data-step]').length);
+    if (totalSteps === 0 || stepIndex >= totalSteps) {
+      if (cur < slides.length - 1) goTo(cur + 1);
+    } else {
+      stepIndex++;
+      showStep(slide, stepIndex);
+    }
+  }
+
+  function back() {
+    if (stepIndex > 0) {
+      stepIndex = 0;
+      const slide = slides[cur];
+      slide.querySelectorAll('[data-step]').forEach(el => el.classList.remove('visible'));
+      showStep(slide, 0);
+    } else if (cur > 0) {
+      goTo(cur - 1);
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); advance(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); back(); }
+    if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+    if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+  });
+
+  deck.addEventListener('click', e => {
+    const x = e.clientX / window.innerWidth;
+    if (x > 0.15) advance(); else back();
+  });
+
+  // init
+  goTo(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1-4강. 설치하자마자 바로 써보기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --accent2: #FF5500; --green: #00FF87;
+}
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif; }
+#deck-wrapper { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+#deck { position: relative; width: 1280px; height: 720px; flex-shrink: 0; transform-origin: center center; }
+.slide { position: absolute; inset: 0; background: var(--bg); color: var(--text);
+  overflow: hidden; opacity: 0; pointer-events: none; }
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide[data-layout="title"] { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 60px 320px; gap: 20px; }
+.slide[data-layout="title-content"] { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 52px 320px; gap: 32px; text-align: center; }
+.slide[data-layout="narrative"] { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 60px 320px; gap: 28px; }
+
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.heading { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.highlight-box { background: rgba(255,85,0,0.07); border: 1px solid rgba(255,85,0,0.35); border-radius: 14px; padding: 28px 36px; }
+.pill-box { display: inline-flex; align-items: center; gap: 14px; border: 2px solid var(--accent); border-radius: 50px; padding: 16px 36px; font-size: 28px; font-weight: 700; color: #ffffff; }
+.card { background: var(--surface); border-radius: 12px; padding: 28px 32px; border: 1px solid var(--surface2); }
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; }
+.card-body { font-size: 20px; color: var(--subtext); line-height: 1.65; word-break: keep-all; }
+.indexed-item { display: grid; grid-template-columns: 32px 1fr; column-gap: 20px; align-items: baseline; width: 100%; }
+.indexed-num { font-size: 28px; font-weight: 800; color: var(--accent); text-align: right; }
+.indexed-content { font-size: 26px; color: var(--text); line-height: 1.5; word-break: keep-all; text-align: left; }
+
+[data-step] { opacity: 0; transform: translateY(14px); transition: opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible { animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition: none; }
+[data-step][data-anim="fast"].visible { transition: opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes { display: block; position: fixed; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.88); color: var(--text); padding: 14px 40px; font-size: 16px; line-height: 1.7; border-top: 2px solid var(--accent); z-index: 9998; max-height: 26vh; overflow-y: auto; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+</style>
+</head>
+<body>
+<div id="deck-wrapper">
+<div id="deck">
+
+<!-- ── 슬라이드 1: 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;text-align:center;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 1 &nbsp;·&nbsp; 1-4</p>
+    <p style="font-size:80px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;">설치하자마자 바로 써보기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:26px;color:#999;word-break:keep-all;font-weight:400;">나만의 첫 번째 결과물 만들기</p>
+  </div>
+  <div class="speaker-notes">지난 강의에서 Claude Code 설치를 완료했습니다. 이번 강의에서는 설치한 환경을 바로 활용해서 첫 번째 결과물을 만들어봅니다.</div>
+</section>
+
+<!-- ── 슬라이드 2: 오늘 만들 것 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <p class="context-label" data-step="1">오늘 만들 결과물</p>
+    <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+      <span style="font-size:64px;">📄</span>
+      <p style="font-size:52px;font-weight:800;color:#fff;word-break:keep-all;">나를 소개하는 HTML 페이지 <span style="color:var(--accent);">1개</span></p>
+    </div>
+    <p class="body-text" data-step="3" style="font-size:22px;">한 줄 입력 → 브라우저에서 바로 확인</p>
+  </div>
+  <div class="speaker-notes">오늘 만들 결과물은 나를 소개하는 HTML 페이지 1개입니다. Claude Code에 한 줄을 입력하고, 브라우저에서 결과물을 직접 확인하는 것까지 진행합니다.</div>
+</section>
+
+<!-- ── 슬라이드 3: 실습 전 준비 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">📁</span>
+      <p class="context-label">실습 전 준비</p>
+    </div>
+    <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <p style="font-size:20px;color:#888;">바탕화면에 폴더 만들기</p>
+      <div class="pill-box" style="font-size:30px;font-family:monospace;">claude-practice</div>
+    </div>
+    <div data-step="3" style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:28px;">📂</span>
+      <p style="font-size:24px;color:var(--subtext);">VSCode → File → <span style="color:#fff;font-weight:600;">Open Folder</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">본격적인 실습 전에 작업 폴더를 먼저 만들어야 합니다. 바탕화면에 claude-practice 폴더를 만들고, VSCode에서 해당 폴더를 열어주세요.</div>
+</section>
+
+<!-- ── 슬라이드 4: Claude Code 실행 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <p class="context-label" data-step="1">Claude Code 실행</p>
+    <!-- VSCode 목업 -->
+    <div style="width:100%;max-width:640px;background:#0e0e0e;border-radius:12px;border:1px solid #2a2a2a;overflow:hidden;" data-step="2">
+      <div style="background:#1c1c1c;padding:10px 16px;display:flex;align-items:center;gap:8px;">
+        <span style="width:12px;height:12px;background:#FF5F57;border-radius:50%;display:inline-block;"></span>
+        <span style="width:12px;height:12px;background:#FFBD2E;border-radius:50%;display:inline-block;"></span>
+        <span style="width:12px;height:12px;background:#28C840;border-radius:50%;display:inline-block;"></span>
+        <span style="font-size:13px;color:#666;margin-left:8px;">claude-practice — Visual Studio Code</span>
+      </div>
+      <div style="display:flex;">
+        <div style="background:#1a1a1a;padding:14px 10px;display:flex;flex-direction:column;gap:16px;align-items:center;border-right:1px solid #2a2a2a;">
+          <span style="font-size:18px;color:#555;">📋</span>
+          <span style="font-size:18px;color:#555;">🔍</span>
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;background:var(--accent);border-radius:4px;font-size:12px;">⚡</span>
+          <span style="font-size:18px;color:#555;">🔧</span>
+        </div>
+        <div style="flex:1;padding:16px 20px;">
+          <p style="font-size:13px;color:var(--accent);font-weight:600;margin-bottom:8px;">Claude Code</p>
+          <p style="font-size:14px;color:#666;">안녕하세요! 무엇을 도와드릴까요?</p>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:18px;color:#888;" data-step="3">왼쪽 사이드바 <span style="color:var(--accent);font-weight:600;">⚡ Spark 아이콘</span> 클릭</p>
+  </div>
+  <div class="speaker-notes">이제 Claude Code를 실행합니다. VSCode 왼쪽 사이드바에서 Spark 아이콘을 클릭해서 Claude Code 패널을 열어주세요.</div>
+</section>
+
+<!-- ── 슬라이드 5: 프롬프트 입력 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;">💬</span>
+      <p class="context-label">패널 하단 입력창에 입력</p>
+    </div>
+    <!-- 채팅 말풍선 목업 -->
+    <div style="width:100%;max-width:640px;background:#0e0e0e;border:1px solid #2a2a2a;border-radius:16px;padding:20px 24px;display:flex;flex-direction:column;gap:14px;" data-step="2">
+      <div style="align-self:flex-end;background:var(--accent);color:#fff;border-radius:18px 18px 4px 18px;padding:14px 20px;font-size:17px;line-height:1.6;max-width:90%;text-align:left;word-break:keep-all;">
+        나를 소개하는 HTML 페이지 만들어줘.<br>
+        이름은 <span style="background:rgba(255,255,255,0.2);border-radius:4px;padding:0 4px;">[본인 이름]</span>, 직업은 <span style="background:rgba(255,255,255,0.2);border-radius:4px;padding:0 4px;">[본인 직업]</span>,<br>
+        좋아하는 것 3가지를 포함해줘.
+      </div>
+    </div>
+    <p style="font-size:18px;color:var(--accent);" data-step="3">이름·직업을 본인 정보로 바꿔서 Enter ↵</p>
+  </div>
+  <div class="speaker-notes">패널 하단 입력창에 다음을 입력합니다. 이름과 직업 부분은 본인 정보로 바꿔서 입력해 주세요. 그리고 Enter를 누릅니다.</div>
+</section>
+
+<!-- ── 슬라이드 6: 결과물 생성 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <p class="context-label" data-step="1">Claude Code가 알아서 처리 중</p>
+    <!-- AI 응답 목업 -->
+    <div style="width:100%;max-width:640px;background:#0e0e0e;border:1px solid #2a2a2a;border-radius:16px;padding:20px 24px;display:flex;flex-direction:column;gap:14px;" data-step="2">
+      <div style="align-self:flex-start;background:#1c1c1c;color:#ccc;border-radius:18px 18px 18px 4px;padding:14px 20px;font-size:17px;line-height:1.6;max-width:90%;text-align:left;">
+        <span style="color:var(--accent);font-weight:600;">index.html</span> 파일을 생성하겠습니다…<br>
+        <span style="color:#555;font-size:14px;margin-top:6px;display:block;">▎HTML 구조 작성 중<span style="display:inline-block;width:2px;height:14px;background:var(--accent);margin-left:2px;vertical-align:middle;animation:blink 0.7s step-end infinite;"></span></span>
+      </div>
+    </div>
+    <div data-step="3" style="display:flex;flex-direction:column;gap:6px;align-items:center;">
+      <p style="font-size:20px;color:#888;">완료 후 사이드바에 파일 생성됨</p>
+      <div style="background:#0e0e0e;border:1px solid #2a2a2a;border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:10px;">
+        <span style="font-size:16px;">📄</span>
+        <span style="font-size:16px;color:#fff;">index.html</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">Claude Code가 응답을 시작합니다. 화면에 코드가 작성되는 게 보일 거예요. 잠시 기다려 주세요. 작업이 완료되면 왼쪽 사이드바에 index.html 파일이 생성됩니다.</div>
+</section>
+
+<!-- ── 슬라이드 7: 브라우저에서 확인 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">🌐</span>
+      <p class="context-label">브라우저에서 확인하기</p>
+    </div>
+    <div class="highlight-box" data-step="2" style="text-align:left;width:100%;">
+      <p style="font-size:18px;color:#888;margin-bottom:10px;">index.html 우클릭</p>
+      <p style="font-size:22px;color:#fff;font-weight:600;margin-bottom:4px;">Windows: Reveal in File Explorer</p>
+      <p style="font-size:22px;color:var(--accent);font-weight:600;">Mac: Reveal in Finder</p>
+    </div>
+    <p class="body-text" data-step="3" style="font-size:22px;">파일 탐색기에서 <span style="color:#fff;font-weight:700;">index.html 더블클릭</span> → 브라우저 열림</p>
+  </div>
+  <div class="speaker-notes">왼쪽 사이드바에서 index.html 파일을 마우스 우클릭합니다. 메뉴에서 Reveal in Finder(Mac) 또는 Reveal in File Explorer(Windows)를 선택하고, 파일을 더블클릭해서 열어주세요.</div>
+</section>
+
+<!-- ── 슬라이드 8: 결과물 수정 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">✏️</span>
+      <p class="context-label">마음에 안 들면 바로 수정</p>
+    </div>
+    <div style="width:100%;max-width:640px;background:#0e0e0e;border:1px solid #2a2a2a;border-radius:16px;padding:20px 24px;display:flex;flex-direction:column;gap:14px;" data-step="2">
+      <div style="align-self:flex-end;background:var(--accent);color:#fff;border-radius:18px 18px 4px 18px;padding:14px 20px;font-size:17px;line-height:1.6;max-width:90%;text-align:left;word-break:keep-all;">
+        배경색을 하늘색으로 바꾸고,<br>글자 크기를 좀 더 크게 해줘
+      </div>
+      <div style="align-self:flex-start;background:#1c1c1c;color:#888;border-radius:18px 18px 18px 4px;padding:12px 18px;font-size:16px;max-width:90%;text-align:left;">
+        기존 파일 수정 중…
+      </div>
+    </div>
+    <div data-step="3" data-anim="pop" style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:28px;">🔄</span>
+      <p style="font-size:24px;color:var(--subtext);">브라우저 새로고침 → <span style="color:#fff;font-weight:600;">변경 확인</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">결과물이 마음에 들지 않는 부분이 있으면 바로 수정을 요청할 수 있습니다. 배경색을 하늘색으로 바꾸고, 글자 크기를 좀 더 크게 해줘 — Enter를 누르면 Claude Code가 기존 파일을 수정합니다. 브라우저에서 새로고침하면 변경된 결과를 바로 확인할 수 있어요.</div>
+</section>
+
+<!-- ── 슬라이드 9: 오늘 정리 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:48px;">✅</span>
+      <p class="context-label">오늘 실습한 내용 정리</p>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">1</span>
+      <span class="indexed-content">작업 폴더 만들고 VSCode에서 열기</span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">2</span>
+      <span class="indexed-content">Claude Code에 원하는 내용 텍스트로 입력</span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">3</span>
+      <span class="indexed-content">HTML 파일 <span style="color:var(--accent);">자동 생성</span></span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">4</span>
+      <span class="indexed-content">브라우저에서 결과 확인</span>
+    </div>
+    <div class="indexed-item">
+      <span class="indexed-num">5</span>
+      <span class="indexed-content">추가 수정 요청 → <span style="color:var(--accent);">마음에 들 때까지 반복</span></span>
+    </div>
+  </div>
+  <div class="speaker-notes">오늘 실습한 내용을 정리해 드릴게요. 작업 폴더를 만들고 VSCode에서 열었습니다. Claude Code에 원하는 내용을 텍스트로 입력했고, HTML 파일이 자동으로 생성됐습니다. 브라우저에서 결과물을 확인하고, 추가 수정 요청까지 해봤습니다.</div>
+</section>
+
+</div>
+</div>
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT = 'fade', DURATION = 630;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides = [...document.querySelectorAll('.slide')];
+const state = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const was = el.classList.contains('visible');
+    const will = +el.dataset.step <= n;
+    el.classList.toggle('visible', will);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches && EFFECT === 'fade') {
+    anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try { if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`); } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now(); }, { passive: true });
+document.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? next() : prev(); }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => { const i = e.state?.i ?? 0; goTo(i, false); });
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.classList.remove('active'); s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

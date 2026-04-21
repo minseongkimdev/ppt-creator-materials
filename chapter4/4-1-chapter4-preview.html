@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4-1강. Chapter 4 미리보기 — 혼자 하는 AI vs 팀으로 하는 AI</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; overflow-wrap: break-word; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
+
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+
+.accent-line {
+  width: 60px; height: 4px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin: 8px 0;
+}
+
+.indexed-item {
+  display: flex; align-items: baseline; gap: 20px;
+}
+.indexed-num {
+  font-size: 32px; font-weight: 800; color: var(--accent);
+  flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 30px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 1 — 타이틀
+         ══════════════════════════════════════════════════ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+        <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 4 · 4-1</p>
+        <p style="font-size:76px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">혼자 하는 AI vs<br>팀으로 하는 AI</p>
+        <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+        <p style="font-size:24px;color:#999;word-break:keep-all;">Chapter 4 미리보기</p>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 2 — 챕터 3 완료 → 이제 한 단계 더
+         ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;">
+
+        <p class="context-label" data-step="1">챕터 3, 수고 많으셨습니다 🎉</p>
+
+        <div data-step="2" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+          <div style="background:rgba(255,255,255,0.05);border:1px solid #333;border-radius:10px;padding:10px 22px;font-size:20px;color:#ccc;white-space:nowrap;">✅ 데이터 정제</div>
+          <div style="background:rgba(255,255,255,0.05);border:1px solid #333;border-radius:10px;padding:10px 22px;font-size:20px;color:#ccc;white-space:nowrap;">✅ 차트 생성</div>
+          <div style="background:rgba(255,255,255,0.05);border:1px solid #333;border-radius:10px;padding:10px 22px;font-size:20px;color:#ccc;white-space:nowrap;">✅ 보고서 작성</div>
+          <div style="background:rgba(255,255,255,0.05);border:1px solid #333;border-radius:10px;padding:10px 22px;font-size:20px;color:#ccc;white-space:nowrap;">✅ Skill 저장</div>
+        </div>
+
+        <p class="heading" data-step="3" data-anim="pop" style="color:var(--accent);">이제 한 단계 더 나아갑니다</p>
+
+      </div>
+      <div class="speaker-notes">챕터 3까지 수고 많으셨습니다. 데이터 정제부터 차트 생성, 보고서 작성, Skill 저장까지 혼자서 해내셨습니다. [step 3] 이제 한 단계 더 나아갑니다.</div>
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 2 — 서브에이전트: 혼자 하는 AI → 팀으로 하는 AI
+         ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.09) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;width:100%;">
+
+        <p class="context-label" data-step="1">챕터 4의 주제</p>
+
+        <!-- 혼자 → 팀 대비 -->
+        <div data-step="2" style="display:flex;align-items:center;gap:28px;justify-content:center;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span style="font-size:52px;">🤖</span>
+            <p style="font-size:18px;color:#666;">혼자 하는 AI</p>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <span style="font-size:28px;color:var(--accent);">▶</span>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <div style="display:flex;gap:8px;">
+              <span style="font-size:52px;">🤖</span>
+              <span style="font-size:52px;">🤖</span>
+              <span style="font-size:52px;">🤖</span>
+            </div>
+            <p style="font-size:18px;color:var(--accent);font-weight:600;">팀으로 하는 AI</p>
+          </div>
+        </div>
+
+        <div class="highlight-box" data-step="3" style="width:100%;">
+          <p style="font-size:28px;font-weight:700;color:#fff;word-break:keep-all;">
+            <span style="color:var(--accent);">서브에이전트</span> —
+            여러 AI가 동시에 팀처럼 일하게 만드는 방법
+          </p>
+        </div>
+
+      </div>
+      <div class="speaker-notes">챕터 4의 주제는 서브에이전트입니다. [step 2] 지금까지는 AI 하나에게 일을 시켰다면, [step 3] 이번 챕터에서는 여러 AI가 동시에 팀처럼 일하게 만드는 방법을 배웁니다.</div>
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 3 — 챕터 4 강의 구성
+         ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+
+      <!-- 헤딩 (항상 표시) -->
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span style="font-size:36px;">📋</span>
+        <h2 class="heading">챕터 4, 이렇게 구성됩니다</h2>
+      </div>
+
+      <!-- 강의 목록 -->
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+
+        <!-- 4-2강 -->
+        <div data-step="1" style="display:flex;gap:20px;align-items:flex-start;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:20px 28px;text-align:left;">
+          <div style="background:var(--accent);border-radius:8px;padding:5px 14px;font-size:15px;font-weight:700;color:#fff;white-space:nowrap;flex-shrink:0;margin-top:2px;">4-2강</div>
+          <div>
+            <p style="font-size:21px;font-weight:700;color:#fff;margin-bottom:5px;word-break:keep-all;">오케스트레이션과 서브에이전트란?</p>
+            <p style="font-size:17px;color:#888;word-break:keep-all;">개념을 충분히 잡고 실습으로 넘어가기 위한 필수 강의</p>
+          </div>
+        </div>
+
+        <!-- 4-3강 (핵심) -->
+        <div data-step="2" style="display:flex;gap:20px;align-items:flex-start;background:rgba(255,85,0,0.07);border:1px solid rgba(255,85,0,0.35);border-radius:12px;padding:20px 28px;text-align:left;">
+          <div style="background:var(--accent);border-radius:8px;padding:5px 14px;font-size:15px;font-weight:700;color:#fff;white-space:nowrap;flex-shrink:0;margin-top:2px;">4-3강</div>
+          <div>
+            <p style="font-size:21px;font-weight:700;color:var(--accent);margin-bottom:5px;word-break:keep-all;">서브에이전트로 웹 PPT 디자인 여러 개 동시에 뽑기</p>
+            <p style="font-size:17px;color:#ccc;word-break:keep-all;">챕터 4의 핵심 실습 — A안 B안 C안 동시 생성, 속도를 직접 체감</p>
+          </div>
+        </div>
+
+        <!-- 4-4강 -->
+        <div data-step="3" style="display:flex;gap:20px;align-items:flex-start;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:20px 28px;text-align:left;">
+          <div style="background:var(--accent);border-radius:8px;padding:5px 14px;font-size:15px;font-weight:700;color:#fff;white-space:nowrap;flex-shrink:0;margin-top:2px;">4-4강</div>
+          <div>
+            <p style="font-size:21px;font-weight:700;color:#fff;margin-bottom:5px;word-break:keep-all;">서브에이전트 실습 심화</p>
+            <p style="font-size:17px;color:#888;word-break:keep-all;">본인 업무에 맞는 병렬 작업 직접 설계하고 실행</p>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="speaker-notes">
+        챕터 4는 총 4개 강의로 구성됩니다.
+        [step 1] 4-2강: 서브에이전트가 무엇인지, 왜 필요한지를 비유로 먼저 이해합니다. 꼼꼼히 보고 오시는 것이 중요합니다.
+        [step 2] 4-3강: 챕터 4의 핵심 실습입니다. 동일한 주제의 발표자료 A안, B안, C안을 동시에 생성합니다.
+        [step 3] 4-4강: 실습 심화. 본인 실제 업무에 맞는 병렬 작업을 직접 설계하고 실행합니다.
+      </div>
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 4 — 핵심 질문 + 요리 비유
+         ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 55% at 50% 50%, rgba(255,85,0,0.08) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;width:100%;">
+
+        <p class="context-label" data-step="1">챕터 4를 관통하는 핵심 질문</p>
+
+        <div class="highlight-box" data-step="2" data-anim="pop" style="width:100%;">
+          <p style="font-size:30px;font-weight:700;color:#fff;word-break:keep-all;">
+            "이 작업, <span style="color:var(--accent);">동시에 할 수 있는 부분</span>이 있는가?"
+          </p>
+        </div>
+
+        <!-- 요리 비유 -->
+        <div data-step="3" style="display:flex;flex-direction:column;gap:12px;width:100%;">
+          <div style="display:flex;align-items:center;gap:16px;background:#0e0e0e;border-radius:10px;padding:14px 24px;border:1px solid #252525;">
+            <span style="font-size:16px;color:#555;flex-shrink:0;min-width:72px;text-align:right;white-space:nowrap;">❌ 순서대로</span>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:10px;">
+              <span style="font-size:30px;">🍚</span>
+              <span style="color:#3a3a3a;font-size:20px;">▸</span>
+              <span style="font-size:30px;">🍲</span>
+              <span style="color:#3a3a3a;font-size:20px;">▸</span>
+              <span style="font-size:30px;">🥗</span>
+            </div>
+            <span style="font-size:16px;color:#555;flex-shrink:0;min-width:60px;white-space:nowrap;">느려요</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;background:rgba(255,85,0,0.05);border-radius:10px;padding:14px 24px;border:1px solid rgba(255,85,0,0.25);">
+            <span style="font-size:16px;color:var(--accent);flex-shrink:0;min-width:72px;text-align:right;white-space:nowrap;">✅ 동시에</span>
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:24px;">
+              <span style="font-size:30px;">🍚</span>
+              <span style="font-size:30px;">🍲</span>
+              <span style="font-size:30px;">🥗</span>
+            </div>
+            <span style="font-size:16px;color:var(--accent);font-weight:700;flex-shrink:0;min-width:60px;white-space:nowrap;">훨씬 빠르죠</span>
+          </div>
+        </div>
+
+      </div>
+      <div class="speaker-notes">
+        챕터 4 전체를 관통하는 질문이 하나 있습니다.
+        [step 2] "이 작업, 동시에 할 수 있는 부분이 있는가?"
+        [step 3] 요리할 때를 생각해보세요. 밥을 먼저 짓고, 다 되면 국을 끓이고, 그다음 반찬을 만드는 건 비효율적입니다. 밥 짓는 동안 국을 끓이고, 동시에 반찬도 만드는 게 훨씬 빠르죠. AI 작업도 마찬가지입니다.
+      </div>
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 5 — 학습 방법
+         ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.09) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;width:100%;">
+
+        <p class="context-label" data-step="1">📌 딱 하나만 말씀드릴게요</p>
+
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+          <div class="highlight-box" style="width:100%;">
+            <p style="font-size:28px;font-weight:700;color:#fff;word-break:keep-all;">
+              <span style="color:var(--accent);">4-2강 개념</span> 먼저 &nbsp;▸&nbsp; <span style="color:#ccc;">4-3강 실습</span>
+            </p>
+          </div>
+          <p style="font-size:20px;color:#777;word-break:keep-all;">
+            개념 없이 실습부터 하면 화면에서 무슨 일이 벌어지는지 이해하기 어렵습니다
+          </p>
+        </div>
+
+      </div>
+      <div class="speaker-notes">
+        한 가지만 말씀드릴게요.
+        [step 2] 4-2강 개념 강의를 반드시 먼저 보고 4-3강 실습으로 넘어오세요. 서브에이전트는 처음 접하는 개념이라 개념 없이 실습부터 하면 화면에서 무슨 일이 벌어지는지 이해하기 어렵습니다. 오케스트레이터와 서브에이전트의 관계를 이해한 뒤에 실습을 진행하시면 훨씬 명확하게 보입니다. 그럼 바로 다음 강의에서 만나요!
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible  = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent = `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+</body>
+</html>

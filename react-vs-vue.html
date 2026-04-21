@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>React vs Vue — 프레임워크 비교</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #1e1e2e;
+  --surface:  #313244;
+  --surface2: #45475a;
+  --text:     #cdd6f4;
+  --subtext:  #a6adc8;
+  --muted:    #585b70;
+  --accent:   #89b4fa;   /* 파랑 */
+  --accent2:  #cba6f7;   /* 보라 */
+  --green:    #a6e3a1;
+  --yellow:   #f9e2af;
+  --red:      #f38ba8;
+  --react:    #61dafb;
+  --vue:      #42b883;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #0d0d1a;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 100px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="two-column"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 32px;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 72px; gap: 28px;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 140px; text-align: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 100px; gap: 16px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); }
+.caption  { font-size: 17px; color: var(--muted); }
+.quote-text { font-size: 36px; font-style: italic; line-height: 1.55; }
+.quote-cite { font-size: 22px; color: var(--muted); margin-top: 24px; }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 26px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+.bullet-list.react-list li::before { color: var(--react); }
+.bullet-list.vue-list li::before { color: var(--vue); }
+
+/* ── 코드 블록 ── */
+.code-block {
+  background: #13131f;
+  border-radius: 12px;
+  padding: 22px 28px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 17px; line-height: 1.75;
+  overflow: hidden; height: 100%;
+  border: 1px solid var(--surface);
+}
+.code-block .line {
+  display: block; padding: 1px 10px; margin: 0 -10px;
+  border-left: 3px solid transparent;
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+  color: #a9b1d6; white-space: pre;
+}
+.code-block.has-highlight .line { opacity: 0.3; }
+.code-block .line.hl {
+  opacity: 1 !important;
+  background: rgba(122,162,247,0.1);
+  border-left-color: var(--accent);
+  color: #e0e7ff;
+}
+.tok-keyword { color: #bb9af7; }
+.tok-string  { color: #9ece6a; }
+.tok-comment { color: #565f89; font-style: italic; }
+.tok-number  { color: #ff9e64; }
+.tok-fn      { color: #7aa2f7; }
+.tok-jsx     { color: #f7768e; }
+.tok-attr    { color: #e0af68; }
+.tok-tag     { color: #73daca; }
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 24px 28px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 20px; font-weight: 600; color: var(--accent); margin-bottom: 10px; }
+.card-body  { font-size: 20px; color: var(--subtext); line-height: 1.65; }
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: linear-gradient(135deg, rgba(137,180,250,0.08), rgba(203,166,247,0.08));
+  border: 1px solid rgba(137,180,250,0.25);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── React / Vue 컬러 ── */
+.react-color { color: var(--react); }
+.vue-color   { color: var(--vue); }
+.react-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(97,218,251,0.12);
+  border: 1px solid rgba(97,218,251,0.35);
+  color: var(--react);
+  font-size: 18px; font-weight: 700;
+  padding: 6px 18px; border-radius: 24px;
+}
+.vue-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(66,184,131,0.12);
+  border: 1px solid rgba(66,184,131,0.35);
+  color: var(--vue);
+  font-size: 18px; font-weight: 700;
+  padding: 6px 18px; border-radius: 24px;
+}
+
+/* ── 비교 컬럼 헤더 ── */
+.col-header {
+  font-size: 22px; font-weight: 700;
+  padding: 10px 0 14px;
+  border-bottom: 2px solid;
+  margin-bottom: 20px;
+  display: flex; align-items: center; gap: 10px;
+}
+.col-header.react { color: var(--react); border-color: var(--react); }
+.col-header.vue   { color: var(--vue);   border-color: var(--vue); }
+
+/* ── 두 코드 나란히 ── */
+.dual-code {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  height: 100%;
+}
+.dual-code .code-panel {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.code-label {
+  font-size: 14px; font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 4px 12px;
+  border-radius: 6px;
+  display: inline-block;
+  align-self: flex-start;
+}
+.code-label.react { background: rgba(97,218,251,0.15); color: var(--react); }
+.code-label.vue   { background: rgba(66,184,131,0.15);  color: var(--vue); }
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 0.4s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 50ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 130ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 210ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 290ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 370ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 450ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 ── */
+#progress-bar {
+  position: fixed; bottom: 0; left: 0;
+  height: 3px; background: var(--accent);
+  transition: width 320ms ease;
+  z-index: 9999; pointer-events: none;
+}
+#slide-counter {
+  position: fixed; bottom: 12px; right: 18px;
+  color: var(--muted); font-size: 13px;
+  z-index: 9999; font-family: monospace;
+  user-select: none;
+}
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.divider {
+  height: 1px; background: var(--surface2);
+  margin: 20px 0;
+}
+.big-number {
+  font-size: 96px; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; line-height: 1;
+}
+
+/* ── 비교 테이블 ── */
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 21px;
+}
+.compare-table th {
+  padding: 12px 20px;
+  font-size: 18px; font-weight: 700;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid var(--surface2);
+}
+.compare-table th:nth-child(2) { color: var(--react); }
+.compare-table th:nth-child(3) { color: var(--vue); }
+.compare-table td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--surface);
+  color: var(--subtext);
+  vertical-align: top;
+}
+.compare-table td:first-child {
+  color: var(--text); font-weight: 600; font-size: 19px;
+}
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+/* ── 아이콘 svg ── */
+.logo-react, .logo-vue {
+  display: inline-block;
+  vertical-align: middle;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ── 1. 타이틀 ── -->
+    <section class="slide active" data-layout="title" data-total-steps="0">
+      <div style="display:flex;gap:60px;align-items:center;margin-bottom:10px;">
+        <!-- React Logo -->
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <circle cx="40" cy="40" r="6" fill="#61dafb"/>
+          <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="2.5" fill="none"/>
+          <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="2.5" fill="none" transform="rotate(60 40 40)"/>
+          <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="2.5" fill="none" transform="rotate(-60 40 40)"/>
+        </svg>
+        <!-- VS -->
+        <span style="font-size:42px;font-weight:900;color:var(--muted);">vs</span>
+        <!-- Vue Logo -->
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <polygon points="40,12 60,12 40,52 20,12" fill="#42b883"/>
+          <polygon points="40,12 52,12 40,36 28,12" fill="#35495e"/>
+          <polygon points="40,52 60,12 72,12 40,68" fill="#42b883" opacity="0.35"/>
+        </svg>
+      </div>
+      <div class="eyebrow">Frontend Framework</div>
+      <h1 class="title">
+        <span style="color:var(--react);">React</span>
+        <span style="color:var(--muted);"> vs </span>
+        <span style="color:var(--vue);">Vue</span>
+      </h1>
+      <div class="accent-line" style="margin:0 auto;width:80px;"></div>
+      <p class="subtitle">코드 예시로 알아보는 두 프레임워크의 차이</p>
+      <aside class="speaker-notes">오늘은 프론트엔드 생태계에서 가장 많이 쓰이는 두 프레임워크를 비교합니다.</aside>
+    </section>
+
+    <!-- ── 2. 개요 ── -->
+    <section class="slide" data-layout="two-column" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Overview</div>
+        <h2 class="heading">두 프레임워크 소개</h2>
+      </div>
+      <div class="slide-body auto-reveal">
+        <div class="card" style="border-color:rgba(97,218,251,0.3);">
+          <div class="col-header react">
+            <svg width="24" height="24" viewBox="0 0 80 80" fill="none" style="flex-shrink:0">
+              <circle cx="40" cy="40" r="6" fill="#61dafb"/>
+              <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="3.5" fill="none"/>
+              <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="3.5" fill="none" transform="rotate(60 40 40)"/>
+              <ellipse cx="40" cy="40" rx="36" ry="14" stroke="#61dafb" stroke-width="3.5" fill="none" transform="rotate(-60 40 40)"/>
+            </svg>
+            React
+          </div>
+          <ul class="bullet-list react-list" style="font-size:21px;">
+            <li>Meta(Facebook) 개발, 2013년 오픈소스 공개</li>
+            <li>UI 라이브러리 (생태계 조합형)</li>
+            <li>JSX 기반 컴포넌트</li>
+            <li>단방향 데이터 흐름</li>
+            <li>주간 다운로드 ~2,500만 (npm)</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color:rgba(66,184,131,0.3);">
+          <div class="col-header vue">
+            <svg width="24" height="24" viewBox="0 0 80 80" fill="none" style="flex-shrink:0">
+              <polygon points="40,10 62,10 40,52 18,10" fill="#42b883"/>
+              <polygon points="40,10 54,10 40,34 26,10" fill="#35495e"/>
+            </svg>
+            Vue
+          </div>
+          <ul class="bullet-list vue-list" style="font-size:21px;">
+            <li>Evan You 개발, 2014년 공개</li>
+            <li>프로그레시브 프레임워크</li>
+            <li>Single File Component (.vue)</li>
+            <li>양방향 데이터 바인딩 지원</li>
+            <li>주간 다운로드 ~600만 (npm)</li>
+          </ul>
+        </div>
+      </div>
+      <aside class="speaker-notes">React는 라이브러리, Vue는 프레임워크로 분류되는 경우가 많지만 실제 사용에서는 둘 다 완성된 SPA 개발이 가능합니다.</aside>
+    </section>
+
+    <!-- ── 3. 컴포넌트 기본 구조 비교 (코드) ── -->
+    <section class="slide" data-layout="code" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Component Basics</div>
+        <h2 class="heading">Hello World 컴포넌트</h2>
+      </div>
+      <div class="dual-code">
+        <div class="code-panel">
+          <span class="code-label react">React (JSX)</span>
+          <div class="code-block" style="font-size:16px;line-height:1.7;">
+<span class="line"><span class="tok-comment">// Greeting.jsx</span></span>
+<span class="line"><span class="tok-keyword">import</span> React <span class="tok-keyword">from</span> <span class="tok-string">'react'</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">function</span> <span class="tok-fn">Greeting</span>({ name }) {</span>
+<span class="line">  <span class="tok-keyword">return</span> (</span>
+<span class="line">    <span class="tok-jsx">&lt;div</span> <span class="tok-attr">className</span>=<span class="tok-string">"greeting"</span><span class="tok-jsx">&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;h1&gt;</span>안녕하세요, {name}님!<span class="tok-jsx">&lt;/h1&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;p&gt;</span>React로 만든 컴포넌트입니다.<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line">  )</span>
+<span class="line">}</span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">export default</span> Greeting</span>
+<span class="line"></span>
+<span class="line"><span class="tok-comment">// 사용: &lt;Greeting name="홍길동" /&gt;</span></span>
+          </div>
+        </div>
+        <div class="code-panel">
+          <span class="code-label vue">Vue (SFC)</span>
+          <div class="code-block" style="font-size:16px;line-height:1.7;">
+<span class="line"><span class="tok-comment">&lt;!-- Greeting.vue --&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;template&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;div</span> <span class="tok-attr">class</span>=<span class="tok-string">"greeting"</span><span class="tok-jsx">&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;h1&gt;</span>안녕하세요, {{ name }}님!<span class="tok-jsx">&lt;/h1&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;p&gt;</span>Vue로 만든 컴포넌트입니다.<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;/template&gt;</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-tag">&lt;script setup&gt;</span></span>
+<span class="line"><span class="tok-keyword">defineProps</span>({</span>
+<span class="line">  name: <span class="tok-fn">String</span></span>
+<span class="line">})</span>
+<span class="line"><span class="tok-tag">&lt;/script&gt;</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-comment">&lt;!-- 사용: &lt;Greeting name="홍길동" /&gt; --&gt;</span></span>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes">React는 JS 안에 HTML을 넣는 JSX 방식, Vue는 template/script/style이 분리된 SFC 방식입니다.</aside>
+    </section>
+
+    <!-- ── 4. 상태 관리 비교 ── -->
+    <section class="slide" data-layout="code" data-total-steps="0">
+      <div>
+        <div class="eyebrow">State Management</div>
+        <h2 class="heading">카운터 — 상태 관리</h2>
+      </div>
+      <div class="dual-code">
+        <div class="code-panel">
+          <span class="code-label react">React — useState Hook</span>
+          <div class="code-block" style="font-size:15.5px;line-height:1.7;">
+<span class="line"><span class="tok-keyword">import</span> { useState } <span class="tok-keyword">from</span> <span class="tok-string">'react'</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">function</span> <span class="tok-fn">Counter</span>() {</span>
+<span class="line">  <span class="tok-keyword">const</span> [count, setCount] = <span class="tok-fn">useState</span>(<span class="tok-number">0</span>)</span>
+<span class="line"></span>
+<span class="line">  <span class="tok-keyword">return</span> (</span>
+<span class="line">    <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;p&gt;</span>현재 카운트: <span class="tok-jsx">&lt;strong&gt;</span>{count}<span class="tok-jsx">&lt;/strong&gt;&lt;/p&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;button</span> <span class="tok-attr">onClick</span>={() =&gt; <span class="tok-fn">setCount</span>(count + <span class="tok-number">1</span>)}<span class="tok-jsx">&gt;</span></span>
+<span class="line">        증가</span>
+<span class="line">      <span class="tok-jsx">&lt;/button&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;button</span> <span class="tok-attr">onClick</span>={() =&gt; <span class="tok-fn">setCount</span>(count - <span class="tok-number">1</span>)}<span class="tok-jsx">&gt;</span></span>
+<span class="line">        감소</span>
+<span class="line">      <span class="tok-jsx">&lt;/button&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line">  )</span>
+<span class="line">}</span>
+          </div>
+        </div>
+        <div class="code-panel">
+          <span class="code-label vue">Vue — ref (Composition API)</span>
+          <div class="code-block" style="font-size:15.5px;line-height:1.7;">
+<span class="line"><span class="tok-tag">&lt;template&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;p&gt;</span>현재 카운트: <span class="tok-jsx">&lt;strong&gt;</span>{{ count }}<span class="tok-jsx">&lt;/strong&gt;&lt;/p&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;button</span> <span class="tok-attr">@click</span>=<span class="tok-string">"count++"</span><span class="tok-jsx">&gt;</span>증가<span class="tok-jsx">&lt;/button&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;button</span> <span class="tok-attr">@click</span>=<span class="tok-string">"count--"</span><span class="tok-jsx">&gt;</span>감소<span class="tok-jsx">&lt;/button&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;/template&gt;</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-tag">&lt;script setup&gt;</span></span>
+<span class="line"><span class="tok-keyword">import</span> { ref } <span class="tok-keyword">from</span> <span class="tok-string">'vue'</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">const</span> count = <span class="tok-fn">ref</span>(<span class="tok-number">0</span>)</span>
+<span class="line"><span class="tok-tag">&lt;/script&gt;</span></span>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes">React는 불변성을 유지하며 setState를 명시적으로 호출, Vue는 ref/reactive로 반응형 데이터를 선언하면 자동으로 추적됩니다.</aside>
+    </section>
+
+    <!-- ── 5. 이벤트 & 양방향 바인딩 ── -->
+    <section class="slide" data-layout="code" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Data Binding</div>
+        <h2 class="heading">폼 입력 — 양방향 바인딩</h2>
+      </div>
+      <div class="dual-code">
+        <div class="code-panel">
+          <span class="code-label react">React — controlled input</span>
+          <div class="code-block" style="font-size:15.5px;line-height:1.7;">
+<span class="line"><span class="tok-keyword">import</span> { useState } <span class="tok-keyword">from</span> <span class="tok-string">'react'</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">function</span> <span class="tok-fn">Form</span>() {</span>
+<span class="line">  <span class="tok-keyword">const</span> [name, setName] = <span class="tok-fn">useState</span>(<span class="tok-string">''</span>)</span>
+<span class="line"></span>
+<span class="line">  <span class="tok-keyword">return</span> (</span>
+<span class="line">    <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;input</span></span>
+<span class="line">        <span class="tok-attr">value</span>={name}</span>
+<span class="line">        <span class="tok-attr">onChange</span>={e =&gt; <span class="tok-fn">setName</span>(e.target.value)}</span>
+<span class="line">        <span class="tok-attr">placeholder</span>=<span class="tok-string">"이름 입력"</span></span>
+<span class="line">      <span class="tok-jsx">/&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;p&gt;</span>안녕하세요, {name || <span class="tok-string">'...'</span>}님<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line">  )</span>
+<span class="line">}</span>
+          </div>
+        </div>
+        <div class="code-panel">
+          <span class="code-label vue">Vue — v-model</span>
+          <div class="code-block" style="font-size:15.5px;line-height:1.7;">
+<span class="line"><span class="tok-tag">&lt;template&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;input</span></span>
+<span class="line">      <span class="tok-attr">v-model</span>=<span class="tok-string">"name"</span></span>
+<span class="line">      <span class="tok-attr">placeholder</span>=<span class="tok-string">"이름 입력"</span></span>
+<span class="line">    <span class="tok-jsx">/&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;p&gt;</span>안녕하세요, {{ name || '...' }}님<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;/template&gt;</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-tag">&lt;script setup&gt;</span></span>
+<span class="line"><span class="tok-keyword">import</span> { ref } <span class="tok-keyword">from</span> <span class="tok-string">'vue'</span></span>
+<span class="line"><span class="tok-keyword">const</span> name = <span class="tok-fn">ref</span>(<span class="tok-string">''</span>)</span>
+<span class="line"><span class="tok-tag">&lt;/script&gt;</span></span>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes">React는 단방향이기 때문에 onChange 핸들러를 반드시 달아야 합니다. Vue의 v-model은 이 패턴을 자동화해줍니다.</aside>
+    </section>
+
+    <!-- ── 6. 조건부 렌더링 & 리스트 ── -->
+    <section class="slide" data-layout="code" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Rendering</div>
+        <h2 class="heading">조건부 렌더링 & 리스트</h2>
+      </div>
+      <div class="dual-code">
+        <div class="code-panel">
+          <span class="code-label react">React — JS 표현식</span>
+          <div class="code-block" style="font-size:15px;line-height:1.7;">
+<span class="line"><span class="tok-keyword">function</span> <span class="tok-fn">List</span>({ isLoggedIn, items }) {</span>
+<span class="line">  <span class="tok-keyword">return</span> (</span>
+<span class="line">    <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">      {<span class="tok-comment">/* 조건부 렌더링 */</span>}</span>
+<span class="line">      {isLoggedIn</span>
+<span class="line">        ? <span class="tok-jsx">&lt;p&gt;</span>환영합니다!<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">        : <span class="tok-jsx">&lt;p&gt;</span>로그인해주세요<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">      }</span>
+<span class="line">      {<span class="tok-comment">/* 리스트 렌더링 */</span>}</span>
+<span class="line">      <span class="tok-jsx">&lt;ul&gt;</span></span>
+<span class="line">        {items.<span class="tok-fn">map</span>(item =&gt; (</span>
+<span class="line">          <span class="tok-jsx">&lt;li</span> <span class="tok-attr">key</span>={item.id}<span class="tok-jsx">&gt;</span>{item.name}<span class="tok-jsx">&lt;/li&gt;</span></span>
+<span class="line">        ))}</span>
+<span class="line">      <span class="tok-jsx">&lt;/ul&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line">  )</span>
+<span class="line">}</span>
+          </div>
+        </div>
+        <div class="code-panel">
+          <span class="code-label vue">Vue — 디렉티브</span>
+          <div class="code-block" style="font-size:15px;line-height:1.7;">
+<span class="line"><span class="tok-tag">&lt;template&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;div&gt;</span></span>
+<span class="line">    <span class="tok-comment">&lt;!-- 조건부 렌더링 --&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;p</span> <span class="tok-attr">v-if</span>=<span class="tok-string">"isLoggedIn"</span><span class="tok-jsx">&gt;</span>환영합니다!<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;p</span> <span class="tok-attr">v-else</span><span class="tok-jsx">&gt;</span>로그인해주세요<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">    <span class="tok-comment">&lt;!-- 리스트 렌더링 --&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;ul&gt;</span></span>
+<span class="line">      <span class="tok-jsx">&lt;li</span></span>
+<span class="line">        <span class="tok-attr">v-for</span>=<span class="tok-string">"item in items"</span></span>
+<span class="line">        <span class="tok-attr">:key</span>=<span class="tok-string">"item.id"</span></span>
+<span class="line">      <span class="tok-jsx">&gt;</span>{{ item.name }}<span class="tok-jsx">&lt;/li&gt;</span></span>
+<span class="line">    <span class="tok-jsx">&lt;/ul&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;/div&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;/template&gt;</span></span>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes">React는 JavaScript의 삼항연산자, map 등을 그대로 활용합니다. Vue는 v-if, v-for 같은 전용 디렉티브를 사용해 템플릿이 더 선언적으로 보입니다.</aside>
+    </section>
+
+    <!-- ── 7. 생명주기 / 사이드 이펙트 ── -->
+    <section class="slide" data-layout="code" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Lifecycle / Side Effects</div>
+        <h2 class="heading">데이터 패칭 — 사이드 이펙트</h2>
+      </div>
+      <div class="dual-code">
+        <div class="code-panel">
+          <span class="code-label react">React — useEffect</span>
+          <div class="code-block" style="font-size:15px;line-height:1.7;">
+<span class="line"><span class="tok-keyword">import</span> { useState, useEffect } <span class="tok-keyword">from</span> <span class="tok-string">'react'</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">function</span> <span class="tok-fn">UserCard</span>({ userId }) {</span>
+<span class="line">  <span class="tok-keyword">const</span> [user, setUser] = <span class="tok-fn">useState</span>(<span class="tok-keyword">null</span>)</span>
+<span class="line"></span>
+<span class="line">  <span class="tok-fn">useEffect</span>(() =&gt; {</span>
+<span class="line">    <span class="tok-fn">fetch</span>(<span class="tok-string">`/api/users/${userId}`</span>)</span>
+<span class="line">      .<span class="tok-fn">then</span>(r =&gt; r.<span class="tok-fn">json</span>())</span>
+<span class="line">      .<span class="tok-fn">then</span>(data =&gt; <span class="tok-fn">setUser</span>(data))</span>
+<span class="line">  }, [userId]) <span class="tok-comment">// userId 변경 시 재실행</span></span>
+<span class="line"></span>
+<span class="line">  <span class="tok-keyword">if</span> (!user) <span class="tok-keyword">return</span> <span class="tok-jsx">&lt;p&gt;</span>로딩 중...<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">  <span class="tok-keyword">return</span> <span class="tok-jsx">&lt;p&gt;</span>{user.name}<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">}</span>
+          </div>
+        </div>
+        <div class="code-panel">
+          <span class="code-label vue">Vue — onMounted + watch</span>
+          <div class="code-block" style="font-size:15px;line-height:1.7;">
+<span class="line"><span class="tok-tag">&lt;template&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;p</span> <span class="tok-attr">v-if</span>=<span class="tok-string">"!user"</span><span class="tok-jsx">&gt;</span>로딩 중...<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line">  <span class="tok-jsx">&lt;p</span> <span class="tok-attr">v-else</span><span class="tok-jsx">&gt;</span>{{ user.name }}<span class="tok-jsx">&lt;/p&gt;</span></span>
+<span class="line"><span class="tok-tag">&lt;/template&gt;</span></span>
+<span class="line"></span>
+<span class="line"><span class="tok-tag">&lt;script setup&gt;</span></span>
+<span class="line"><span class="tok-keyword">import</span> { ref, watch, onMounted } <span class="tok-keyword">from</span> <span class="tok-string">'vue'</span></span>
+<span class="line"><span class="tok-keyword">const</span> props = <span class="tok-fn">defineProps</span>([<span class="tok-string">'userId'</span>])</span>
+<span class="line"><span class="tok-keyword">const</span> user = <span class="tok-fn">ref</span>(<span class="tok-keyword">null</span>)</span>
+<span class="line"></span>
+<span class="line"><span class="tok-keyword">async function</span> <span class="tok-fn">fetchUser</span>() {</span>
+<span class="line">  <span class="tok-keyword">const</span> r = <span class="tok-keyword">await</span> <span class="tok-fn">fetch</span>(<span class="tok-string">`/api/users/${props.userId}`</span>)</span>
+<span class="line">  user.value = <span class="tok-keyword">await</span> r.<span class="tok-fn">json</span>()</span>
+<span class="line">}</span>
+<span class="line"><span class="tok-fn">onMounted</span>(fetchUser)</span>
+<span class="line"><span class="tok-fn">watch</span>(() =&gt; props.userId, fetchUser)</span>
+<span class="line"><span class="tok-tag">&lt;/script&gt;</span></span>
+          </div>
+        </div>
+      </div>
+      <aside class="speaker-notes">React의 useEffect는 의존성 배열로 재실행 조건을 관리합니다. Vue는 onMounted와 watch를 별도로 사용하여 더 명시적입니다.</aside>
+    </section>
+
+    <!-- ── 8. 핵심 차이점 비교표 ── -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Comparison</div>
+        <h2 class="heading">핵심 차이점 한눈에 보기</h2>
+      </div>
+      <div>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;color:var(--subtext);">항목</th>
+              <th style="text-align:left;">⚛ React</th>
+              <th style="text-align:left;">💚 Vue</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>문법 스타일</td>
+              <td>JSX (JS 안에 HTML)</td>
+              <td>SFC (.vue 파일)</td>
+            </tr>
+            <tr>
+              <td>데이터 바인딩</td>
+              <td>단방향 + onChange</td>
+              <td>v-model (양방향)</td>
+            </tr>
+            <tr>
+              <td>상태 관리</td>
+              <td>useState, useReducer</td>
+              <td>ref, reactive, Pinia</td>
+            </tr>
+            <tr>
+              <td>학습 곡선</td>
+              <td>JS 숙련도 필요</td>
+              <td>상대적으로 완만</td>
+            </tr>
+            <tr>
+              <td>생태계</td>
+              <td>매우 큰 커뮤니티</td>
+              <td>아시아권 강세</td>
+            </tr>
+            <tr>
+              <td>성능</td>
+              <td>Virtual DOM, fiber</td>
+              <td>Virtual DOM + 반응형</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <aside class="speaker-notes">두 프레임워크 모두 성숙한 생태계를 가지고 있으며, 팀의 경험과 프로젝트 규모에 따라 선택하는 것을 권장합니다.</aside>
+    </section>
+
+    <!-- ── 9. 언제 뭘 선택할까 ── -->
+    <section class="slide" data-layout="two-column" data-total-steps="0">
+      <div>
+        <div class="eyebrow">Decision Guide</div>
+        <h2 class="heading">언제 무엇을 선택할까?</h2>
+      </div>
+      <div class="slide-body auto-reveal">
+        <div class="card" style="border-color:rgba(97,218,251,0.3);">
+          <div class="col-header react">React 추천 상황</div>
+          <ul class="bullet-list react-list" style="font-size:21px;gap:14px;">
+            <li>대규모 팀, 복잡한 앱</li>
+            <li>Next.js로 SSR/SSG 필요 시</li>
+            <li>React Native로 모바일도 개발</li>
+            <li>풍부한 서드파티 생태계 필요</li>
+            <li>TypeScript 통합이 중요할 때</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color:rgba(66,184,131,0.3);">
+          <div class="col-header vue">Vue 추천 상황</div>
+          <ul class="bullet-list vue-list" style="font-size:21px;gap:14px;">
+            <li>빠른 프로토타이핑 / 소규모 팀</li>
+            <li>프론트엔드 입문자 친화적</li>
+            <li>Nuxt.js로 풀스택 개발</li>
+            <li>기존 HTML 프로젝트에 점진적 적용</li>
+            <li>직관적인 템플릿 문법 선호</li>
+          </ul>
+        </div>
+      </div>
+      <aside class="speaker-notes">틀린 선택은 없습니다. 두 프레임워크 모두 훌륭한 도구이며, 팀의 익숙함이 생산성에 가장 큰 영향을 줍니다.</aside>
+    </section>
+
+    <!-- ── 10. 마무리 ── -->
+    <section class="slide" data-layout="title" data-total-steps="0">
+      <div class="eyebrow">Conclusion</div>
+      <h1 class="title" style="font-size:52px;">
+        <span style="color:var(--react);">React</span>와
+        <span style="color:var(--vue);">Vue</span>,<br>
+        모두 훌륭한 선택입니다
+      </h1>
+      <div class="accent-line" style="margin:4px auto;width:80px;"></div>
+      <p class="subtitle" style="font-size:26px;max-width:700px;margin-top:8px;">
+        중요한 것은 도구가 아니라<br>
+        <strong style="color:var(--text);">팀과 프로젝트에 맞는 선택</strong>을 하는 것
+      </p>
+      <div style="display:flex;gap:20px;margin-top:16px;flex-wrap:wrap;justify-content:center;">
+        <span class="tag" style="font-size:18px;">#component-based</span>
+        <span class="tag" style="font-size:18px;">#virtual-dom</span>
+        <span class="tag" style="font-size:18px;">#reactive</span>
+        <span class="tag" style="font-size:18px;">#spa</span>
+        <span class="tag" style="font-size:18px;">#javascript</span>
+      </div>
+      <aside class="speaker-notes">오늘 발표를 요약하면, React는 유연성과 생태계, Vue는 접근성과 직관성이 강점입니다. 둘 다 배워두면 분명 도움이 됩니다.</aside>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'slide';
+const DURATION = 420;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el =>
+    el.classList.toggle('visible', +el.dataset.step <= n)
+  );
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    } else if (EFFECT === 'zoom') {
+      const es = dir === 'forward' ? 'scale(1.07)' : 'scale(0.93)';
+      const xs = dir === 'forward' ? 'scale(0.93)' : 'scale(1.07)';
+      anims = [
+        nxt.animate([{ transform: es, opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], t),
+        cur.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: xs, opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-4강 — 내가 원하는 차트 만들기</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text:    #ffffff; --subtext: #cccccc; --muted:   #888888;
+  --accent:  #FF5500; --green:   #00FF87;
+}
+
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]        { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"]{ display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:18px; text-align:center; }
+.slide[data-layout="narrative"]    { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:24px; }
+
+.eyebrow       { font-size:18px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:500; }
+.context-label { font-size:20px; color:#888; letter-spacing:0.02em; word-break:keep-all; }
+.heading       { font-size:42px; font-weight:600; line-height:1.2; color:var(--text); word-break:keep-all; }
+.accent-text   { color:var(--accent); }
+
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:4px 0; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:18px 24px; }
+
+/* 프롬프트 블록 */
+.prompt-block {
+  background:#080808; border-radius:10px; padding:13px 17px;
+  border:1px solid #252525;
+  font-family:'Fira Code','D2Coding','Courier New',monospace;
+  font-size:13px; line-height:1.9; text-align:left; width:100%;
+}
+.prompt-block .mention { color:#FF5500; font-weight:600; }
+.prompt-block .cmd     { color:#e8e8e8; }
+.prompt-block .bullet  { color:#444; }
+.prompt-block .fmt     { color:var(--accent); font-size:12px; }
+
+/* 패턴 카드 */
+.pattern-card {
+  display:flex; flex-direction:column; gap:6px;
+  padding:13px 18px; background:#111; border-radius:12px;
+  border:1px solid #1c1c1c; text-align:left; width:100%;
+}
+.pattern-step { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:0.08em; }
+.pattern-name { font-size:16px; font-weight:600; color:#fff; }
+.pattern-code {
+  font-family:'Fira Code',monospace; font-size:12px; color:#555;
+  background:#080808; padding:7px 10px; border-radius:6px; border:1px solid #1a1a1a;
+  line-height:1.75;
+}
+.pattern-code .m { color:#FF5500; }
+.pattern-code .v { color:#555; }
+
+/* 인덱스 아이템 */
+.indexed-item { display:flex; align-items:baseline; gap:16px; }
+.indexed-num  { font-size:24px; font-weight:800; color:var(--accent); flex-shrink:0; }
+.indexed-content { font-size:22px; color:var(--text); line-height:1.5; word-break:keep-all; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay:0ms; }
+[data-step].visible:nth-child(2) { transition-delay:60ms; }
+[data-step].visible:nth-child(3) { transition-delay:120ms; }
+[data-step].visible:nth-child(4) { transition-delay:180ms; }
+[data-step].visible:nth-child(5) { transition-delay:240ms; }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.88)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto;
+}
+#progress-bar, #slide-counter { display:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ════════ SLIDE 1: 타이틀 ════════ -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 3 · 3-4</p>
+    <p style="font-size:72px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">내가 원하는 차트 만들기</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">프롬프트로 시각화 바로 뽑기</p>
+  </div>
+</section>
+
+<!-- ════════ SLIDE 2: 오늘 목표 ════════ -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.05) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;position:relative;">
+    <p class="context-label">차트를 만들려면 원래…</p>
+    <!-- Step 1: 기존 방법 (dimmed) -->
+    <div data-step="1" style="display:flex;gap:14px;justify-content:center;">
+      <div style="padding:10px 18px;background:#111;border-radius:8px;border:1px solid #1c1c1c;opacity:0.5;">
+        <p style="font-size:16px;color:#666;font-family:monospace;">Python 코드</p>
+      </div>
+      <div style="padding:10px 18px;background:#111;border-radius:8px;border:1px solid #1c1c1c;opacity:0.5;">
+        <p style="font-size:16px;color:#666;font-family:monospace;">matplotlib</p>
+      </div>
+      <div style="padding:10px 18px;background:#111;border-radius:8px;border:1px solid #1c1c1c;opacity:0.5;">
+        <p style="font-size:16px;color:#666;font-family:monospace;">seaborn</p>
+      </div>
+    </div>
+    <!-- Step 2: 오늘의 방법 -->
+    <div data-step="2" data-anim="pop" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:28px;font-weight:700;color:#fff;word-break:keep-all;">오늘은 <span style="color:var(--accent);">말로만</span> 합니다</p>
+      <p style="font-size:17px;color:#666;margin-top:8px;">"막대 차트로 보여줘" 한 마디로 차트가 만들어집니다</p>
+    </div>
+    <!-- Step 3: 결과물 -->
+    <div data-step="3" style="display:flex;gap:20px;justify-content:center;align-items:center;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <span style="font-size:36px;">📊</span>
+        <p style="font-size:14px;color:#666;">chart-bar.png</p>
+      </div>
+      <span style="color:#333;font-size:20px;">+</span>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <span style="font-size:36px;">📈</span>
+        <p style="font-size:14px;color:#666;">chart-line.png</p>
+      </div>
+      <span style="color:#333;font-size:20px;">+</span>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <span style="font-size:36px;">🥧</span>
+        <p style="font-size:14px;color:#666;">chart-pie.png</p>
+      </div>
+      <span style="font-size:20px;color:var(--accent);font-weight:700;margin-left:6px;">= PNG 3개</span>
+    </div>
+  </div>
+  <div class="speaker-notes">파이썬, matplotlib, seaborn 등 라이브러리를 전혀 몰라도 됩니다. 오늘 강의가 끝나면 PNG 파일 3개가 완성됩니다.</div>
+</section>
+
+<!-- ════════ SLIDE 3: 실습 1 — 막대 차트 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 30%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">📊</span>
+      <p class="eyebrow">실습 1</p>
+      <h2 class="heading" style="font-size:34px;">막대 차트 — 제품별 총 매출 비교</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 기본 생성 -->
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-clean.csv</span>
+      <span class="cmd"> 제품분류별 총 매출액을<br>막대 차트로 만들어줘<br>PNG 파일로 저장해줘</span>
+    </div>
+    <!-- 수정 요청 -->
+    <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div class="prompt-block">
+        <span class="cmd">차트를 다음과 같이 수정해줘</span><br>
+        <span class="bullet">- 제목: '2024년 제품분류별 총 매출액'</span><br>
+        <span class="bullet">- 색상: 막대마다 다른 색으로 구분</span><br>
+        <span class="bullet">- Y축: 금액 단위를 억 원으로 표시</span><br>
+        <span class="bullet">- 각 막대 위에 매출액 수치 레이블 추가</span><br>
+        <span class="fmt">파일명: chart-bar.png</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">기본 차트를 먼저 만들고, 결과를 확인한 뒤 추가 수정을 요청. 한 번에 완벽할 필요 없이 단계적으로 다듬어 나가는 것이 핵심.</div>
+</section>
+
+<!-- ════════ SLIDE 4: 실습 2 — 선 차트 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 30% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">📈</span>
+      <p class="eyebrow">실습 2</p>
+      <h2 class="heading" style="font-size:34px;">선 차트 — 월별 매출 추이</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 기본 생성 -->
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-clean.csv</span>
+      <span class="cmd"> 월별 총 매출액 추이를<br>선 차트로 만들어줘<br>PNG 파일로 저장해줘</span>
+    </div>
+    <!-- 수정 요청 -->
+    <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div class="prompt-block">
+        <span class="cmd">차트를 다음과 같이 수정해줘</span><br>
+        <span class="bullet">- 제목: '2024년 월별 매출 추이'</span><br>
+        <span class="bullet">- 선 색상: 파란색 · 각 데이터 포인트에 원형 마커 추가</span><br>
+        <span class="bullet">- 매출 <span style="color:var(--accent);">최고·최저 달에 별도 표시</span></span><br>
+        <span class="bullet">- X축: '1월, 2월...' 형식으로 변경</span><br>
+        <span class="fmt">파일명: chart-line.png</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">선 차트는 시간에 따른 변화 흐름이 핵심. 최고·최저 달에 별도 표시를 추가하면 인사이트가 더 잘 보임.</div>
+</section>
+
+<!-- ════════ SLIDE 5: 실습 3 — 원형 차트 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 70% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🥧</span>
+      <p class="eyebrow">실습 3</p>
+      <h2 class="heading" style="font-size:34px;">원형 차트 — 지역별 매출 비중</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 기본 생성 -->
+    <div data-step="2" class="prompt-block">
+      <span class="mention">@sales-data-clean.csv</span>
+      <span class="cmd"> 지역별 총 매출액 비중을<br>원형 차트로 만들어줘<br>PNG 파일로 저장해줘</span>
+    </div>
+    <!-- 수정 요청 -->
+    <div data-step="3" style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div class="prompt-block">
+        <span class="cmd">차트를 다음과 같이 수정해줘</span><br>
+        <span class="bullet">- 제목: '2024년 지역별 매출 비중'</span><br>
+        <span class="bullet">- 각 조각에 지역명과 비율(%) 함께 표시</span><br>
+        <span class="bullet">- 매출 비중 <span style="color:var(--accent);">1위 조각: 살짝 분리해서 강조</span></span><br>
+        <span class="bullet">- 색상: 파란색 계열로 통일</span><br>
+        <span class="fmt">파일명: chart-pie.png</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">원형 차트는 전체에서 각 항목의 비중을 보여줄 때 효과적. explode 효과로 1위 항목을 분리해서 강조하면 시각적으로 임팩트가 생김.</div>
+</section>
+
+<!-- ════════ SLIDE 6: 차트 3종 — 언제 쓰나? ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <h2 class="heading" style="font-size:34px;">차트 3종 — 언제 쓰나?</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;width:100%;">
+      <!-- 막대 차트 -->
+      <div style="padding:22px 16px;background:#111;border-radius:14px;border:1px solid #1c1c1c;display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <!-- 미니 막대 차트 (CSS) -->
+        <div style="display:flex;align-items:flex-end;gap:5px;height:48px;">
+          <div style="width:13px;height:32px;background:rgba(255,85,0,0.45);border-radius:2px 2px 0 0;"></div>
+          <div style="width:13px;height:48px;background:var(--accent);border-radius:2px 2px 0 0;"></div>
+          <div style="width:13px;height:20px;background:rgba(255,85,0,0.6);border-radius:2px 2px 0 0;"></div>
+          <div style="width:13px;height:38px;background:rgba(255,85,0,0.8);border-radius:2px 2px 0 0;"></div>
+        </div>
+        <p style="font-size:18px;font-weight:700;color:#fff;">막대 차트</p>
+        <p style="font-size:14px;color:#666;text-align:center;word-break:keep-all;line-height:1.5;">항목 간 크기 비교<br>"A vs B 중 어느 게 더 큰가"</p>
+      </div>
+      <!-- 선 차트 -->
+      <div style="padding:22px 16px;background:#111;border-radius:14px;border:1px solid #1c1c1c;display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <!-- 미니 선 차트 (SVG) -->
+        <svg width="72" height="48" viewBox="0 0 72 48" fill="none">
+          <polyline points="5,40 18,26 32,32 50,8 67,16" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="5" cy="40" r="2.8" fill="#FF5500"/>
+          <circle cx="18" cy="26" r="2.8" fill="#FF5500"/>
+          <circle cx="32" cy="32" r="2.8" fill="#FF5500"/>
+          <circle cx="50" cy="8" r="2.8" fill="#FF5500"/>
+          <circle cx="67" cy="16" r="2.8" fill="#FF5500"/>
+        </svg>
+        <p style="font-size:18px;font-weight:700;color:#fff;">선 차트</p>
+        <p style="font-size:14px;color:#666;text-align:center;word-break:keep-all;line-height:1.5;">시간에 따른 변화<br>"시간이 지나면서 어떻게 변했나"</p>
+      </div>
+      <!-- 원형 차트 -->
+      <div style="padding:22px 16px;background:#111;border-radius:14px;border:1px solid #1c1c1c;display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <!-- 미니 원형 차트 (CSS conic-gradient) -->
+        <div style="width:52px;height:52px;border-radius:50%;background:conic-gradient(#FF5500 0deg 180deg, rgba(255,85,0,0.55) 180deg 288deg, rgba(255,85,0,0.22) 288deg 360deg);flex-shrink:0;"></div>
+        <p style="font-size:18px;font-weight:700;color:#fff;">원형 차트</p>
+        <p style="font-size:14px;color:#666;text-align:center;word-break:keep-all;line-height:1.5;">전체 대비 비중<br>"전체에서 얼마나 차지하나"</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">막대: 항목 크기 비교 / 선: 시간 변화 추이 / 원형: 비중·구성 비율. 데이터의 성격에 따라 적합한 차트가 다릅니다.</div>
+</section>
+
+<!-- ════════ SLIDE 7: 추가 수정 연습 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="3">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 70%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">🔄</span>
+      <h2 class="heading" style="font-size:34px;">추가 수정 연습하기</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div data-step="2" class="prompt-block">
+      <span class="cmd">chart-bar.png 차트에서</span><br>
+      <span class="bullet">- 배경색을 흰색으로 변경해줘</span><br>
+      <span class="bullet">- 격자선을 연한 회색으로 추가해줘</span><br>
+      <span class="bullet">- 차트 크기를 가로 1200px, 세로 700px로 변경해줘</span>
+    </div>
+    <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:18px;color:#ccc;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">한 번에 완벽할 필요 없어요</span><br>만들고 나서 마음에 들지 않는 부분을 말로 요청하면 됩니다</p>
+    </div>
+  </div>
+  <div class="speaker-notes">기본 차트를 만들고, 확인하고, 수정 요청하는 사이클을 반복. 이 과정 자체가 Claude Code를 활용하는 기본 방식.</div>
+</section>
+
+<!-- ════════ SLIDE 8: 프롬프트 패턴 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="2">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:36px;line-height:1;">📌</span>
+      <h2 class="heading" style="font-size:32px;">차트 생성 프롬프트 패턴</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <!-- 기본 생성 패턴 -->
+    <div data-step="1" class="pattern-card">
+      <p class="pattern-step">기본 생성</p>
+      <p class="pattern-name">차트 뽑기</p>
+      <div class="pattern-code">
+        <span class="m">@파일명</span>
+        <span class="v"> [분석 기준]별 [수치 항목]을<br>
+        &nbsp;&nbsp;[막대 · 선 · 원형] 차트로 만들어줘<br>
+        &nbsp;&nbsp;PNG 파일로 저장해줘</span>
+      </div>
+    </div>
+    <!-- 상세 수정 패턴 -->
+    <div data-step="2" class="pattern-card">
+      <p class="pattern-step">상세 수정</p>
+      <p class="pattern-name">원하는 대로 다듬기</p>
+      <div class="pattern-code">
+        <span class="v">차트를 다음과 같이 수정해줘<br>
+        &nbsp;&nbsp;- 제목: [차트 제목]<br>
+        &nbsp;&nbsp;- 색상: [원하는 색상]<br>
+        &nbsp;&nbsp;- 레이블 / 축 표시 방식<br>
+        &nbsp;&nbsp;파일명: [저장할 파일명]</span>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">이 두 가지 패턴만 기억하면 어떤 데이터든 원하는 차트를 뽑을 수 있습니다. prompt-templates.md에 추가해 두세요.</div>
+</section>
+
+<!-- ════════ SLIDE 9: 오늘 정리 ════════ -->
+<section class="slide" data-layout="title-content" data-total-steps="0">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,85,0,0.04) 0%, transparent 70%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;position:relative;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;line-height:1;">✅</span>
+      <h2 class="heading" style="font-size:34px;">오늘 배운 것</h2>
+      <div class="accent-line" style="margin:0 auto;"></div>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">①</span>
+      <span class="indexed-content" style="font-size:19px;">막대 · 선 · 원형 차트 <span style="color:var(--accent);">PNG 3개</span> 완성</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">②</span>
+      <span class="indexed-content" style="font-size:19px;">기본 생성 → 추가 수정 2단계 패턴</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">③</span>
+      <span class="indexed-content" style="font-size:19px;">막대(비교) · 선(추이) · 원형(비중) 언제 쓸지</span>
+    </div>
+    <div class="indexed-item" style="width:100%;text-align:left;">
+      <span class="indexed-num" style="font-size:22px;">④</span>
+      <span class="indexed-content" style="font-size:19px;">라이브러리 코드 없이 말로만 시각화</span>
+    </div>
+    <div style="width:100%;padding:14px 20px;background:#111;border-radius:10px;border:1px solid rgba(255,85,0,0.25);display:flex;align-items:center;gap:12px;">
+      <span style="font-size:18px;">▶</span>
+      <p style="font-size:16px;color:#888;word-break:keep-all;">다음 강의 — <span style="color:var(--accent);">3-5강:</span> 차트 여러 개를 한 페이지에 담은 대시보드 HTML 자동 생성</p>
+    </div>
+  </div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides   = [...document.querySelectorAll('.slide')];
+const state    = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')].sort((a,b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => el.classList.toggle('visible', +el.dataset.step <= n));
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  if (!REDUCED.matches) {
+    const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+    const anims = [
+      nxt.animate([{opacity:0},{opacity:1}], t),
+      cur.animate([{opacity:1},{opacity:0}], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({i:index}, '', `#slide-${index+1}`);
+    else      history.replaceState({i:index}, '', `#slide-${index+1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0, ty=0, tt=0;
+document.addEventListener('touchstart', e => { tx=e.touches[0].pageX; ty=e.touches[0].pageY; tt=Date.now(); }, {passive:true});
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX-tx) > Math.abs(e.touches[0].pageY-ty)) e.preventDefault();
+}, {passive:false});
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now()-tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, {passive:true});
+
+document.addEventListener('click', e => {
+  if (state.busy || ['A','BUTTON','INPUT'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => goTo(e.state?.i ?? 0, false));
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1]-1, slides.length-1) : 0;
+  state.current = start;
+  slides.forEach((s,i) => { s.classList.remove('active'); s.style.opacity = i===start?'1':'0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({i:start}, '', `#slide-${start+1}`); } catch(e) {}
+})();
+</script>
+</body>
+</html>

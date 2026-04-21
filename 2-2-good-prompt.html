@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-2강. 좋은 프롬프트 작성하는 방법</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --green: #00FF87;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text); overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]         { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 320px; gap:28px; text-align:center; }
+.slide[data-layout="narrative"]     { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:0; }
+.slide[data-layout="two-column"]    { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:52px 200px; gap:24px; text-align:center; }
+
+.context-label { font-size:20px; color:#888; text-align:center; letter-spacing:0.02em; font-weight:400; word-break:keep-all; }
+.heading  { font-size:44px; font-weight:700; line-height:1.2; color:var(--text); word-break:keep-all; }
+.subtitle { font-size:27px; color:var(--subtext); line-height:1.5; word-break:keep-all; }
+.body-text { font-size:24px; line-height:1.75; color:var(--subtext); word-break:keep-all; }
+.accent-text { color:var(--accent); }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:22px 28px; }
+.card { background:var(--surface); border-radius:12px; padding:22px 24px; border:1px solid var(--surface2); }
+.pill-box { display:inline-flex; align-items:center; gap:12px; border:2px solid var(--accent); border-radius:50px; padding:12px 28px; font-size:24px; font-weight:700; color:#fff; }
+
+/* 코드 블록 */
+.code-block { background:#0e0e0e; border-radius:12px; border:1px solid #2a2a2a; padding:20px 24px; font-family:'Fira Code','D2Coding',monospace; font-size:15px; line-height:1.9; color:#ccc; text-align:left; width:100%; }
+.code-key   { color:var(--accent); font-weight:700; }
+.code-val   { color:#fff; }
+.code-meta  { color:#555; }
+.code-bracket { color:#00FF87; }
+
+/* 비교 박스 */
+.compare-bad  { background:#0e0e0e; border:1px solid #2a2a2a; border-radius:12px; padding:16px 20px; text-align:left; }
+.compare-good { background:#0a1a0a; border:1px solid rgba(0,255,135,0.3); border-radius:12px; padding:16px 20px; text-align:left; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible  { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ending */
+.ending-card,.ending-final { opacity:0; }
+.slide.active .ending-card { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay:0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay:0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay:0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay:1.25s; }
+.slide.active .ending-final { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar,#slide-counter { display:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes { display:block; position:fixed; bottom:0; left:0; right:0; background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px; font-size:15px; line-height:1.7; border-top:2px solid var(--accent); z-index:9998; max-height:28vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ── 1. 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 2 · 2-2</p>
+    <p style="font-size:74px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">좋은 프롬프트<br>작성하는 방법</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">지시 · 맥락 · 형식 프레임워크</p>
+  </div>
+  <div class="speaker-notes">이번 강의에서는 챕터 1에서 배운 프롬프트 3요소를 실무에 바로 적용하는 방법을 학습합니다. 강의 마지막에는 실제로 가져다 쓸 수 있는 프롬프트 템플릿 3종을 만들어봅니다.</div>
+</section>
+
+<!-- ── 2. 이번 강의 목표 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:56px;">🎯</span>
+      <p class="context-label">이번 강의</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="highlight-box" style="text-align:center;">
+        <span style="font-size:32px;">⚙️</span>
+        <p style="font-size:20px;font-weight:700;color:#fff;margin-top:10px;word-break:keep-all;">프레임워크 실무 적용</p>
+        <p style="font-size:16px;color:#888;margin-top:6px;word-break:keep-all;">지시·맥락·형식 → 실제 업무</p>
+      </div>
+      <div class="highlight-box" style="text-align:center;">
+        <span style="font-size:32px;">📋</span>
+        <p style="font-size:20px;font-weight:700;color:#fff;margin-top:10px;word-break:keep-all;">템플릿 3종 제작</p>
+        <p style="font-size:16px;color:#888;margin-top:6px;word-break:keep-all;">바로 가져다 쓸 수 있는 템플릿</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">이번 강의에서는 두 가지를 합니다. 첫째, 프롬프트 3요소를 실무에 적용하는 방법. 둘째, 실제로 가져다 쓸 수 있는 프롬프트 템플릿 3종을 만들어봅니다.</div>
+</section>
+
+<!-- ── 3. 지시·맥락·형식 복습 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;">🔄</span>
+      <p class="context-label">챕터 1 빠른 복습</p>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;width:100%;">
+      <div class="card" style="text-align:center;padding:28px 16px;">
+        <p style="font-size:36px;font-weight:800;color:var(--accent);margin-bottom:10px;">지시</p>
+        <p style="font-size:17px;color:#888;word-break:keep-all;">무엇을 해달라는<br>요청</p>
+      </div>
+      <div class="card" style="text-align:center;padding:28px 16px;">
+        <p style="font-size:36px;font-weight:800;color:var(--accent);margin-bottom:10px;">맥락</p>
+        <p style="font-size:17px;color:#888;word-break:keep-all;">더 잘 수행할 수<br>있는 배경 정보</p>
+      </div>
+      <div class="card" style="text-align:center;padding:28px 16px;">
+        <p style="font-size:36px;font-weight:800;color:var(--accent);margin-bottom:10px;">형식</p>
+        <p style="font-size:17px;color:#888;word-break:keep-all;">결과물의<br>형태 지정</p>
+      </div>
+    </div>
+    <div class="highlight-box" style="width:100%;text-align:center;">
+      <p style="font-size:20px;color:#fff;word-break:keep-all;">챕터 1 = 개념 이해 &nbsp;→&nbsp; <span style="color:var(--accent);font-weight:700;">챕터 2 = 실무 적용</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">챕터 1에서 배운 내용을 한 번만 짚고 넘어갈게요. 좋은 프롬프트는 지시, 맥락, 형식 세 가지로 구성됩니다. 챕터 1에서는 개념을 이해하는 데 집중했다면, 이번 강의에서는 실제 업무 상황에 어떻게 적용하는지를 다룹니다.</div>
+</section>
+
+<!-- ── 4. 실무에서 생기는 문제 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">🤔</span>
+      <p class="context-label">실무에서 생기는 문제</p>
+    </div>
+    <p style="font-size:38px;font-weight:700;color:#fff;text-align:center;word-break:keep-all;line-height:1.3;" data-step="1">같은 작업을 시켰는데</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:center;padding:20px;">
+        <p style="font-size:15px;color:#888;margin-bottom:8px;">어떤 날은</p>
+        <p style="font-size:22px;font-weight:700;color:var(--green);">✅ 바로 쓸 수 있는 수준</p>
+      </div>
+      <div class="card" style="text-align:center;padding:20px;border-color:rgba(255,45,85,0.3);">
+        <p style="font-size:15px;color:#888;margin-bottom:8px;">어떤 날은</p>
+        <p style="font-size:22px;font-weight:700;color:#FF2D55;">❌ 처음부터 다시 해야 하는 수준</p>
+      </div>
+    </div>
+    <div class="pill-box" data-step="3" data-anim="pop" style="font-size:22px;">
+      이 차이는 대부분 <span style="color:var(--accent);margin-left:8px;">프롬프트</span>에서 발생합니다
+    </div>
+  </div>
+  <div class="speaker-notes">Claude Code를 실무에 쓰다 보면 이런 상황이 생깁니다. 분명히 같은 작업을 시켰는데, 어떤 날은 결과물이 바로 쓸 수 있는 수준으로 나오고, 어떤 날은 처음부터 다시 해야 하는 수준으로 나옵니다. 이 차이는 대부분 프롬프트에서 발생합니다.</div>
+</section>
+
+<!-- ── 5. 핵심 — 입력이 달라진 것 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:24px;position:relative;width:100%;">
+    <p class="context-label" data-step="1">AI의 성능이 달라진 게 아닙니다</p>
+    <p style="font-size:72px;font-weight:800;color:var(--accent);text-align:center;word-break:keep-all;" data-step="1" data-anim="pop">입력이<br>달라진 겁니다</p>
+    <div class="highlight-box" data-step="2" style="text-align:center;width:100%;">
+      <p style="font-size:22px;color:#fff;word-break:keep-all;">프롬프트를 잘 쓰는 것 = <span style="color:var(--accent);font-weight:700;">Claude Code를 잘 쓰는 것</span></p>
+    </div>
+  </div>
+  <div class="speaker-notes">AI의 성능이 달라진 게 아닙니다. 입력이 달라진 겁니다. 같은 AI라도 프롬프트를 어떻게 작성하느냐에 따라 결과물의 품질이 완전히 달라집니다. 그래서 프롬프트를 잘 쓰는 것이 곧 Claude Code를 잘 쓰는 것과 같습니다.</div>
+</section>
+
+<!-- ── 6. 실무 원칙 3가지 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;">📌</span>
+      <p class="context-label">실무 프롬프트 작성 원칙</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div class="highlight-box" data-step="1" style="display:flex;gap:20px;align-items:center;text-align:left;">
+        <span style="font-size:32px;flex-shrink:0;">🎭</span>
+        <div>
+          <p style="font-size:20px;font-weight:800;color:var(--accent);margin-bottom:4px;">원칙 1. 역할을 부여하세요</p>
+          <p style="font-size:17px;color:#888;word-break:keep-all;">"이메일 작성해줘" → <span style="color:#fff;">"10년 경력 B2B 영업 담당자 입장에서 이메일 작성해줘"</span></p>
+        </div>
+      </div>
+      <div class="highlight-box" data-step="2" style="display:flex;gap:20px;align-items:center;text-align:left;">
+        <span style="font-size:32px;flex-shrink:0;">👥</span>
+        <div>
+          <p style="font-size:20px;font-weight:800;color:var(--accent);margin-bottom:4px;">원칙 2. 독자를 명시하세요</p>
+          <p style="font-size:17px;color:#888;word-break:keep-all;">"보고서 작성해줘" → <span style="color:#fff;">"임원진에게 보고하는 용도의 보고서 작성해줘"</span></p>
+        </div>
+      </div>
+      <div class="highlight-box" data-step="3" style="display:flex;gap:20px;align-items:center;text-align:left;">
+        <span style="font-size:32px;flex-shrink:0;">⛓️</span>
+        <div>
+          <p style="font-size:20px;font-weight:800;color:var(--accent);margin-bottom:4px;">원칙 3. 제약 조건을 걸어주세요</p>
+          <p style="font-size:17px;color:#888;word-break:keep-all;"><span style="color:#fff;">"3문장 이내로"</span> · <span style="color:#fff;">"전문 용어 없이"</span> · <span style="color:#fff;">"반드시 수치 포함"</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">[step 1 클릭] 원칙 1. 역할을 부여하세요. Claude Code에게 어떤 전문가의 입장에서 작업해달라고 지정하면 결과물의 수준이 달라집니다. [step 2 클릭] 원칙 2. 독자를 명시하세요. 결과물을 누가 읽을 것인지를 알려주면 AI가 적절한 수준과 톤으로 작성합니다. [step 3 클릭] 원칙 3. 제약 조건을 걸어주세요. 분량, 금지 표현, 포함해야 할 항목 등을 명시할수록 수정 횟수가 줄어듭니다.</div>
+</section>
+
+<!-- ── 7. 나쁜 vs 좋은 프롬프트 비교 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <p class="context-label" style="font-size:15px;color:var(--accent);font-weight:600;letter-spacing:0.08em;">실무 비교 — 미팅 요청 이메일</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;align-items:start;">
+      <!-- 나쁜 프롬프트 -->
+      <div data-step="1">
+        <p style="font-size:14px;color:#FF2D55;font-weight:700;margin-bottom:8px;letter-spacing:0.05em;">❌ &nbsp;나쁜 프롬프트</p>
+        <div class="compare-bad">
+          <p style="font-family:'Fira Code','D2Coding',monospace;font-size:17px;color:#ccc;">미팅 요청 이메일 써줘</p>
+        </div>
+        <div style="margin-top:10px;background:#1a0a0a;border-radius:8px;padding:12px 16px;border:1px solid #2a1a1a;">
+          <p style="font-size:14px;color:#FF2D55;margin-bottom:4px;font-weight:600;">결과물</p>
+          <p style="font-size:14px;color:#666;word-break:keep-all;line-height:1.6;">업종 · 수신자 · 톤 아무것도 반영 안 됨<br>→ 처음부터 다시 써야 함</p>
+        </div>
+      </div>
+      <!-- 좋은 프롬프트 -->
+      <div data-step="2">
+        <p style="font-size:14px;color:var(--green);font-weight:700;margin-bottom:8px;letter-spacing:0.05em;">✅ &nbsp;좋은 프롬프트</p>
+        <div class="compare-good">
+          <p style="font-family:'Fira Code','D2Coding',monospace;font-size:13px;color:#ccc;line-height:1.8;">
+            <span style="color:var(--accent);">역할:</span> 신규 사업 개발 담당자<br>
+            <span style="color:var(--accent);">수신자:</span> 중견기업 마케팅 팀장<br>
+            <span style="color:var(--accent);">목적:</span> 30분 온라인 미팅 요청<br>
+            <span style="color:var(--accent);">조건:</span> 정중하되 딱딱하지 않게<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;300자 이내, 제목 포함
+          </p>
+        </div>
+        <div style="margin-top:10px;background:#0a1a0a;border-radius:8px;padding:12px 16px;border:1px solid rgba(0,255,135,0.2);">
+          <p style="font-size:14px;color:var(--green);margin-bottom:4px;font-weight:600;">결과물</p>
+          <p style="font-size:14px;color:#888;word-break:keep-all;line-height:1.6;">수정 없이 바로 보내거나<br>최소 수정만으로 사용 가능</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">[step 1] 나쁜 프롬프트: "미팅 요청 이메일 써줘" — 어떤 업종인지, 누구에게 보내는지, 어떤 톤인지 아무것도 반영되지 않아요. [step 2] 좋은 프롬프트는 역할, 수신자, 목적, 조건을 명시합니다. 지금 VSCode Claude Code 패널에서 두 프롬프트를 각각 입력해 보세요.</div>
+</section>
+
+<!-- ── 8. 템플릿 1 — 업무 이메일 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;padding:44px 160px;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <span style="font-size:40px;">✉️</span>
+      <p style="font-size:15px;font-weight:700;color:var(--accent);letter-spacing:0.1em;">템플릿 1</p>
+      <p style="font-size:26px;font-weight:700;color:#fff;">업무 이메일 작성 템플릿</p>
+    </div>
+    <div class="code-block" data-step="2" style="font-size:14px;">
+      <span class="code-key">역할:</span> <span class="code-bracket">[작성자의 직책 또는 역할]</span><br>
+      <span class="code-key">수신자:</span> <span class="code-bracket">[받는 사람의 직책과 관계]</span><br>
+      <span class="code-key">목적:</span> <span class="code-bracket">[이 이메일로 달성하고자 하는 것]</span><br>
+      <span class="code-key">참고 내용:</span> <span class="code-bracket">[이메일 작성에 필요한 배경 정보]</span><br>
+      <span class="code-key">형식:</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">제목 포함</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">분량: </span><span class="code-bracket">[원하는 분량]</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">톤: </span><span class="code-bracket">[정중한 / 친근한 / 중립적]</span><br>
+      <span class="code-key">조건:</span> <span class="code-bracket">[금지 표현 또는 반드시 포함할 내용]</span>
+    </div>
+    <p style="font-size:15px;color:#666;word-break:keep-all;text-align:center;" data-step="2">사내 보고 · 거래처 연락 · 미팅 요청 — <span style="color:#888;">대괄호만 바꿔서 바로 사용</span></p>
+  </div>
+  <div class="speaker-notes">첫 번째 템플릿입니다. 업무 이메일 작성 템플릿. 사내 보고, 거래처 연락, 미팅 요청 등 어떤 업무 이메일에도 적용할 수 있습니다. 대괄호 안의 내용만 본인 상황에 맞게 바꾸면 바로 사용할 수 있어요. 지금 입력창에 붙여넣고 실행해 보세요.</div>
+</section>
+
+<!-- ── 9. 템플릿 2 — 시각화 요청 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;padding:44px 160px;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <span style="font-size:40px;">📊</span>
+      <p style="font-size:15px;font-weight:700;color:var(--accent);letter-spacing:0.1em;">템플릿 2</p>
+      <p style="font-size:26px;font-weight:700;color:#fff;">시각화 요청 템플릿</p>
+    </div>
+    <div class="code-block" data-step="2" style="font-size:14px;">
+      <span class="code-key">역할:</span> <span class="code-val">데이터 시각화 전문가</span><br>
+      <span class="code-key">분석 대상:</span> <span class="code-bracket">[파일명 또는 데이터 내용]</span><br>
+      <span class="code-key">요청:</span> <span class="code-val">위 데이터를 차트로 시각화해줘</span><br>
+      <span class="code-key">형식:</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">차트 종류: </span><span class="code-bracket">[막대 / 선 / 원형]</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">제목: </span><span class="code-bracket">[차트 제목]</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">X축: </span><span class="code-bracket">[항목명]</span><span class="code-val">, Y축: </span><span class="code-bracket">[항목명]</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">결과물: PNG 파일로 저장</span><br>
+      <span class="code-key">조건:</span> <span class="code-val">색상 구분 명확하게, 범례 반드시 포함</span>
+    </div>
+    <p style="font-size:15px;color:#666;word-break:keep-all;text-align:center;" data-step="2">챕터 3 데이터 시각화 실습에서 활용 — <span style="color:#888;">지금은 구조를 익혀두세요</span></p>
+  </div>
+  <div class="speaker-notes">두 번째 템플릿입니다. 시각화 요청 템플릿. 이 템플릿은 챕터 3 데이터 시각화 실습에서 활용합니다. 챕터 4 서브에이전트 실습에서도 이 템플릿을 기반으로 응용합니다. 지금은 구조를 익혀두는 것으로 충분합니다.</div>
+</section>
+
+<!-- ── 10. 템플릿 3 — 데이터 분석 ── -->
+<section class="slide" data-layout="two-column" data-total-steps="2" style="background:#000;padding:44px 160px;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <span style="font-size:40px;">🔍</span>
+      <p style="font-size:15px;font-weight:700;color:var(--accent);letter-spacing:0.1em;">템플릿 3</p>
+      <p style="font-size:26px;font-weight:700;color:#fff;">데이터 분석 요청 템플릿</p>
+    </div>
+    <div class="code-block" data-step="2" style="font-size:14px;">
+      <span class="code-key">역할:</span> <span class="code-val">데이터 분석 전문가</span><br>
+      <span class="code-key">분석 대상:</span> <span class="code-bracket">[분석할 파일명 또는 데이터 내용]</span><br>
+      <span class="code-key">분석 목적:</span> <span class="code-bracket">[이 분석을 통해 알고 싶은 것]</span><br>
+      <span class="code-key">요청:</span> <span class="code-val">위 데이터를 분석해줘</span><br>
+      <span class="code-key">형식:</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">주요 수치 요약 (표 형식)</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">주목할 만한 패턴 또는 이상값 설명</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">인사이트 2~3가지</span><br>
+      &nbsp;&nbsp;<span class="code-meta">-</span> <span class="code-val">개선 제안 1가지</span><br>
+      <span class="code-key">조건:</span> <span class="code-val">전문 용어 없이 비전공자도 이해할 수 있게</span>
+    </div>
+    <p style="font-size:15px;color:#666;word-break:keep-all;text-align:center;" data-step="2">챕터 3 CSV·엑셀 분석 실습에서 활용 — <span style="color:#888;">지금은 구조를 익혀두세요</span></p>
+  </div>
+  <div class="speaker-notes">세 번째 템플릿입니다. 데이터 분석 요청 템플릿. 이 템플릿은 챕터 3에서 엑셀, CSV 데이터를 분석할 때 활용합니다. 지금은 구조를 익혀두는 것으로 충분합니다. 동일하게 입력창에 붙여넣고 실행해 보세요.</div>
+</section>
+
+<!-- ── 11. 템플릿 저장하기 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="2" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <span style="font-size:52px;">💾</span>
+      <p class="context-label">템플릿 저장하기</p>
+    </div>
+    <!-- 터미널 목업 -->
+    <div style="width:100%;max-width:580px;background:#0e0e0e;border-radius:12px;border:1px solid #2a2a2a;overflow:hidden;" data-step="2">
+      <div style="background:#1c1c1c;padding:10px 16px;display:flex;align-items:center;gap:8px;">
+        <span style="width:12px;height:12px;background:#FF5F57;border-radius:50%;display:inline-block;"></span>
+        <span style="width:12px;height:12px;background:#FFBD2E;border-radius:50%;display:inline-block;"></span>
+        <span style="width:12px;height:12px;background:#28C840;border-radius:50%;display:inline-block;"></span>
+        <span style="font-size:13px;color:#666;margin-left:8px;">Claude Code</span>
+      </div>
+      <div style="padding:20px 24px;font-family:'Fira Code','D2Coding',monospace;font-size:14px;line-height:2;">
+        <div style="color:#888;">$ <span style="color:#fff;">claude</span></div>
+        <div style="color:#888;margin-top:4px;">&gt; <span style="color:var(--accent);">지금까지 사용한 프롬프트 템플릿 3종을<br>&nbsp;&nbsp;&nbsp;prompt-templates.md 파일로 저장해줘.<br>&nbsp;&nbsp;&nbsp;각 템플릿에 이름과 사용 상황 설명을 추가해줘.</span></div>
+      </div>
+    </div>
+    <p style="font-size:18px;color:#888;word-break:keep-all;text-align:center;" data-step="2">왼쪽 파일 목록에 <span style="color:var(--accent);font-weight:700;">prompt-templates.md</span> 파일이 생성됩니다<br><span style="font-size:15px;color:#555;">챕터 3, 4, 5 실습에서 계속 활용합니다</span></p>
+  </div>
+  <div class="speaker-notes">템플릿 3종을 모두 실행했으면 파일로 저장해 두겠습니다. Claude Code 입력창에 이렇게 입력하세요. Enter를 누르면 왼쪽 파일 목록에 prompt-templates.md 파일이 생성됩니다. 이 파일은 앞으로 챕터 3, 4, 5 실습에서 계속 꺼내서 활용하게 됩니다.</div>
+</section>
+
+<!-- ── 12. 오늘 요약 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:44px;">📋</span>
+      <p class="context-label">오늘 배운 것 정리</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="highlight-box" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">🎭</span>
+        <p style="font-size:20px;color:#fff;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">역할 부여</span> · <span style="color:var(--accent);font-weight:700;">독자 명시</span> · <span style="color:var(--accent);font-weight:700;">제약 조건</span> — 실무 원칙 3가지</p>
+      </div>
+      <div class="highlight-box" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">⚡</span>
+        <p style="font-size:20px;color:#fff;word-break:keep-all;">프롬프트 품질 = <span style="color:var(--accent);font-weight:700;">Claude Code 실력</span></p>
+      </div>
+      <div class="highlight-box" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">📁</span>
+        <p style="font-size:20px;color:#fff;word-break:keep-all;"><span style="color:var(--accent);font-weight:700;">템플릿 3종</span> 저장 완료 — 챕터 전반에 걸쳐 계속 활용</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">오늘 학습한 내용을 정리해 드릴게요. 실무 프롬프트 작성의 핵심은 역할 부여, 독자 명시, 제약 조건 설정입니다. 이 세 가지를 지시·맥락·형식 프레임워크에 더하면 수정 없이 바로 쓸 수 있는 결과물이 나올 가능성이 높아집니다. 오늘 만든 템플릿 3종은 앞으로 챕터 전반에 걸쳐 계속 활용하게 됩니다.</div>
+</section>
+
+<!-- ── 13. 다음 강의 예고 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.09) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:48px;">⬇️</span>
+      <p class="context-label">다음 강의 — 2-3강</p>
+    </div>
+    <p style="font-size:50px;font-weight:800;color:#fff;word-break:keep-all;text-align:center;" data-step="2"><span style="color:var(--accent);">자주 쓰는 명령어</span> 익히기</p>
+    <div style="display:flex;gap:12px;" data-step="3">
+      <div class="card" style="padding:12px 20px;text-align:center;">
+        <p style="font-family:'Fira Code',monospace;font-size:18px;color:var(--accent);font-weight:700;">/compact</p>
+      </div>
+      <div class="card" style="padding:12px 20px;text-align:center;">
+        <p style="font-family:'Fira Code',monospace;font-size:18px;color:var(--accent);font-weight:700;">/resume</p>
+      </div>
+      <div class="card" style="padding:12px 20px;text-align:center;">
+        <p style="font-size:18px;color:#888;font-weight:600;">병렬 작업창</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">다음 강의에서는 /compact, /resume 등 실무에서 자주 쓰는 핵심 명령어를 학습합니다. 그럼 다음 강의에서 만나요!</div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const EFFECT='fade',DURATION=630,REDUCED=window.matchMedia('(prefers-reduced-motion:reduce)');
+const slides=[...document.querySelectorAll('.slide')],state={current:0,step:0,busy:false};
+const deck=document.getElementById('deck');
+function scaleDeck(){const s=Math.min(window.innerWidth/1280,window.innerHeight/720);deck.style.transform=`scale(${s})`;}
+scaleDeck();window.addEventListener('resize',scaleDeck);
+
+function getStepEls(s){return[...s.querySelectorAll('[data-step]')].sort((a,b)=>+a.dataset.step-+b.dataset.step);}
+function revealStep(s,n){getStepEls(s).forEach(el=>el.classList.toggle('visible',+el.dataset.step<=n));}
+function initSteps(s){const t=+(s.dataset.totalSteps||0);revealStep(s,t===0?Infinity:0);}
+
+async function runTransition(cur,nxt){
+  nxt.style.opacity='1';nxt.style.zIndex='2';cur.style.zIndex='1';
+  const t={duration:DURATION,easing:'cubic-bezier(0.25,0.46,0.45,0.94)',fill:'forwards'};
+  if(!REDUCED.matches){
+    const a=[nxt.animate([{opacity:0},{opacity:1}],t),cur.animate([{opacity:1},{opacity:0}],t)];
+    await Promise.all(a.map(x=>x.finished));a.forEach(x=>x.cancel());
+  }
+  cur.style.opacity='0';cur.style.zIndex='';nxt.style.zIndex='';
+  cur.classList.remove('active');nxt.classList.add('active');
+}
+
+async function goTo(i,push=true){
+  if(state.busy||i<0||i>=slides.length||i===state.current)return;
+  state.busy=true;
+  await runTransition(slides[state.current],slides[i]);
+  state.current=i;state.step=0;initSteps(slides[i]);
+  try{if(push)history.pushState({i},'',`#slide-${i+1}`);}catch(e){}
+  state.busy=false;
+}
+function next(){const s=slides[state.current],t=+(s.dataset.totalSteps||0);if(state.step<t){state.step++;revealStep(s,state.step);}else goTo(state.current+1);}
+function prev(){if(state.step>0){state.step--;revealStep(slides[state.current],state.step);}else goTo(state.current-1);}
+
+document.addEventListener('keydown',e=>{
+  if(state.busy)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev();}
+  if(e.key==='Home')goTo(0);if(e.key==='End')goTo(slides.length-1);
+  if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});}
+  if(e.key==='n'||e.key==='N')document.body.classList.toggle('presenter-mode');
+});
+
+let tx=0,ty=0,tt=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].pageX;ty=e.touches[0].pageY;tt=Date.now();},{passive:true});
+document.addEventListener('touchmove',e=>{if(Math.abs(e.touches[0].pageX-tx)>Math.abs(e.touches[0].pageY-ty))e.preventDefault();},{passive:false});
+document.addEventListener('touchend',e=>{if(state.busy)return;const dx=e.changedTouches[0].pageX-tx,dy=e.changedTouches[0].pageY-ty;if(Date.now()-tt<500&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){dx<0?next():prev();}},{passive:true});
+document.addEventListener('click',e=>{if(state.busy)return;if(['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;next();});
+window.addEventListener('popstate',e=>{const i=e.state?.i??0;goTo(i,false);});
+
+(function init(){
+  const m=location.hash.match(/^#slide-(\d+)$/);
+  const start=m?Math.min(+m[1]-1,slides.length-1):0;
+  state.current=start;
+  slides.forEach((s,i)=>{s.classList.remove('active');s.style.opacity=i===start?'1':'0';});
+  slides[start].classList.add('active');initSteps(slides[start]);
+  try{history.replaceState({i:start},'',`#slide-${start+1}`);}catch(e){}
+})();
+</script>
+</body>
+</html>

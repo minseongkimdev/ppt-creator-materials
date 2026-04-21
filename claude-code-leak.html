@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>클로드 코드가 털렸습니다 — 빙산의 일각</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #aaaaaa; --muted: #555555;
+  --accent: #FF5500; --green: #00FF87; --red: #FF2D55; --yellow: #FFE600;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text);
+  overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"] { display:flex; flex-direction:column; align-items:center;
+  justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:grid; grid-template-rows:auto 1fr;
+  padding:52px 320px; gap:28px; text-align:center; align-items:start; justify-items:center; }
+.slide[data-layout="section"] { display:flex; flex-direction:column; align-items:center;
+  justify-content:center; text-align:center; padding:60px 320px; gap:16px; }
+.slide[data-layout="narrative"] { display:flex; flex-direction:column; align-items:center;
+  justify-content:center; text-align:center; padding:60px 320px; gap:0; }
+.slide[data-layout="quote"] { display:flex; align-items:center; justify-content:center;
+  padding:80px 320px; text-align:center; }
+
+/* Typography */
+.eyebrow { font-size:17px; color:var(--accent); letter-spacing:0.12em; text-transform:uppercase; font-weight:600; }
+.context-label { font-size:20px; color:#555; text-align:center; letter-spacing:0.02em; font-weight:400; }
+.title { font-size:64px; font-weight:700; line-height:1.15; }
+.heading { font-size:44px; font-weight:600; line-height:1.2; }
+.body-text { font-size:24px; line-height:1.75; color:var(--subtext); }
+.impact-text { font-size:96px; font-weight:800; color:var(--accent); line-height:1.05; text-align:center; }
+.sub-impact { font-size:40px; font-weight:700; color:#fff;
+  display:flex; align-items:center; gap:16px; justify-content:center; }
+.sub-impact::before { content:'|'; color:var(--accent); }
+.caption { font-size:16px; color:var(--muted); }
+.quote-text { font-size:34px; font-style:italic; line-height:1.6; }
+
+/* Cards / Boxes */
+.card { background:var(--surface); border-radius:12px; padding:24px 28px; border:1px solid var(--surface2); }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35);
+  border-radius:14px; padding:24px 32px; }
+.pill-box { display:inline-flex; align-items:center; gap:12px;
+  border:2px solid var(--accent); border-radius:50px; padding:14px 32px;
+  font-size:26px; font-weight:700; color:#fff; }
+.accent-line { width:60px; height:4px; background:var(--accent); border-radius:2px; margin:8px auto; }
+
+/* Colors */
+.accent-text { color:var(--accent); }
+.white-text { color:#fff; }
+.gray-text { color:#aaa; }
+.green-text { color:var(--green); }
+.red-text { color:var(--red); }
+.dimmed { opacity:0.3; }
+
+/* Indexed items */
+.indexed-item { display:flex; align-items:center; gap:28px;
+  background:#0d0d0d; border-left:5px solid var(--accent);
+  border-radius:10px; padding:16px 24px; }
+.indexed-num { font-size:36px; font-weight:800; color:var(--accent);
+  min-width:80px; text-align:center; flex-shrink:0; }
+.indexed-content { font-size:24px; color:var(--text); line-height:1.4; }
+
+/* Bullet list */
+.bullet-list { list-style:none; display:flex; flex-direction:column; gap:14px; }
+.bullet-list li { display:flex; align-items:flex-start; gap:12px;
+  font-size:24px; line-height:1.6; color:var(--subtext); }
+.bullet-list li::before { content:'▸'; color:var(--accent); flex-shrink:0; margin-top:2px; }
+
+/* Code inline */
+.code-tag { font-family:'Fira Code','D2Coding',monospace;
+  background:#1a1a1a; border:1px solid #333; border-radius:6px;
+  padding:4px 12px; font-size:20px; color:var(--accent); }
+
+/* Steps */
+[data-step] { opacity:0; transform:translateY(14px);
+  transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+[data-step][data-anim="drop"].visible { animation:_stepDrop 0.45s ease forwards; transition:none; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+@keyframes _stepDrop { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+/* Auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.4s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:80ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:220ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:360ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:500ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:640ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:780ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay:920ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* Speaker notes */
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display:block; position:fixed; bottom:0; left:0; right:0;
+  background:rgba(0,0,0,0.9); color:var(--text); padding:12px 36px;
+  font-size:15px; line-height:1.7; border-top:2px solid var(--accent);
+  z-index:9998; max-height:26vh; overflow-y:auto; }
+
+#progress-bar { display:none; }
+#slide-counter { display:none; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+  <!-- ① 오프닝: 블랙 + starburst -->
+  <section class="slide active" data-layout="title" data-total-steps="0"
+    style="background:#000; padding:0; justify-content:center; align-items:center;">
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.13) 0%, transparent 70%);"></div>
+    <svg width="460" height="460" viewBox="0 0 460 460" style="position:absolute; opacity:0.2;">
+      <g stroke="#FF5500" stroke-width="1">
+        <line x1="230" y1="230" x2="230" y2="20"/><line x1="230" y1="230" x2="230" y2="440"/>
+        <line x1="230" y1="230" x2="20" y2="230"/><line x1="230" y1="230" x2="440" y2="230"/>
+        <line x1="230" y1="230" x2="87" y2="87"/><line x1="230" y1="230" x2="373" y2="373"/>
+        <line x1="230" y1="230" x2="373" y2="87"/><line x1="230" y1="230" x2="87" y2="373"/>
+        <line x1="230" y1="230" x2="150" y2="30"/><line x1="230" y1="230" x2="310" y2="430"/>
+        <line x1="230" y1="230" x2="430" y2="150"/><line x1="230" y1="230" x2="30" y2="310"/>
+        <line x1="230" y1="230" x2="30" y2="150"/><line x1="230" y1="230" x2="430" y2="310"/>
+        <line x1="230" y1="230" x2="150" y2="430"/><line x1="230" y1="230" x2="310" y2="30"/>
+        <line x1="230" y1="230" x2="100" y2="50"/><line x1="230" y1="230" x2="360" y2="410"/>
+        <line x1="230" y1="230" x2="410" y2="100"/><line x1="230" y1="230" x2="50" y2="360"/>
+      </g>
+    </svg>
+    <div class="speaker-notes">[침묵. 청중이 집중하면 시작]</div>
+  </section>
+
+  <!-- ② 유출 훅 -->
+  <section class="slide" data-layout="narrative" data-total-steps="2">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <rect x="14" y="32" width="44" height="32" rx="5" stroke="#FF5500" stroke-width="2.5"/>
+        <path d="M24 32 V22 C24 13.16 48 13.16 48 22" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 3"/>
+        <circle cx="36" cy="48" r="4" fill="#FF5500"/>
+        <line x1="36" y1="52" x2="36" y2="57" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <p style="font-size:68px;font-weight:900;color:#fff;line-height:1.1;text-align:center;" data-step="1" data-anim="drop">
+        클로드 코드 소스코드를<br><span style="color:var(--accent);">통째로 유출되었습니다</span>
+      </p>
+      <p style="font-size:30px;color:#aaa;text-align:center;" data-step="2">
+        개발자들은 완전히 <span style="color:#fff;font-weight:700;">멘탈이 나가버렸습니다</span>
+      </p>
+    </div>
+    <div class="speaker-notes">
+      "클로드 코드 소스코드를 통째로 유출되었습니다."<br>
+      [step 2 클릭] "개발자들은 완전히 멘탈이 나가버렸습니다."
+    </div>
+  </section>
+
+  <!-- ③ 유출 규모 숫자 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+      <p class="context-label" data-step="1">npm 패키지 안에 소스맵 파일이 그냥 딸려 나온거에요</p>
+      <div style="display:flex;align-items:center;gap:48px;" data-step="2" data-anim="pop">
+        <div style="text-align:center;">
+          <p style="font-size:80px;font-weight:900;color:var(--accent);line-height:1;">512,000</p>
+          <p style="font-size:22px;color:#aaa;margin-top:4px;">줄</p>
+        </div>
+        <div style="width:1px;height:80px;background:#333;"></div>
+        <div style="text-align:center;">
+          <p style="font-size:80px;font-weight:900;color:#fff;line-height:1;">1,900</p>
+          <p style="font-size:22px;color:#aaa;margin-top:4px;">개 파일</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:32px;" data-step="3">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <path d="M11 2 L13.7 7.5 L20 8.4 L15.5 12.7 L16.6 19 L11 16.1 L5.4 19 L6.5 12.7 L2 8.4 L8.3 7.5 Z" stroke="#FFE600" stroke-width="1.8" fill="#FFE600" opacity="0.9"/>
+          </svg>
+          <span style="font-size:24px;color:#FFE600;font-weight:700;">1,100</span>
+          <span style="font-size:18px;color:#555;">GitHub 별</span>
+        </div>
+        <span style="color:#333;">·</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <path d="M6 4 C6 2.9 6.9 2 8 2 H14 C15.1 2 16 2.9 16 4 V6 H19 V8 H17.5 V19 H4.5 V8 H3 V6 H6 V4Z" stroke="#aaa" stroke-width="1.8"/>
+          </svg>
+          <span style="font-size:24px;color:#fff;font-weight:700;">1,900</span>
+          <span style="font-size:18px;color:#555;">포크 — 몇 시간 만에</span>
+        </div>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "512,000줄, 1,900개 파일. npm 패키지 안에 소스맵 파일이 그냥 딸려 나온거에요. 디버깅용 파일인데 — 프로덕션에 절대 나오면 안 되는 친구가 — 공개 스토리지 버킷을 가리키고 있었고, 몇 시간 만에 GitHub에 올라왔습니다."<br>
+      [step 3 클릭] "별 1,100개, 포크 1,900개를 달성했습니다."
+    </div>
+  </section>
+
+  <!-- ④ 테제: 빙산의 일각 -->
+  <section class="slide" data-layout="narrative" data-total-steps="2">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:32px;">
+      <p style="font-size:26px;color:#555;text-align:center;" data-step="1">
+        이 영상 끝까지 보시면 하나가 확실해져요
+      </p>
+      <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <svg width="120" height="90" viewBox="0 0 120 90" fill="none">
+          <!-- 수면 위 -->
+          <polygon points="60,4 84,36 36,36" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round" fill="rgba(255,85,0,0.12)"/>
+          <!-- 수면선 -->
+          <line x1="10" y1="40" x2="110" y2="40" stroke="#333" stroke-width="1.5"/>
+          <!-- 수면 아래 (더 큰 빙산) -->
+          <polygon points="60,44 104,84 16,84" stroke="#333" stroke-width="1.5" stroke-linejoin="round" fill="#111"/>
+          <line x1="20" y1="58" x2="100" y2="58" stroke="#222" stroke-width="1"/>
+          <line x1="26" y1="72" x2="94" y2="72" stroke="#222" stroke-width="1"/>
+        </svg>
+        <p style="font-size:72px;font-weight:900;color:var(--accent);line-height:1;">빙산의 일각</p>
+        <p style="font-size:26px;color:#aaa;">지금 우리가 쓰는 클로드 코드가 얼마나</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "이 영상 끝까지 보시면 하나가 확실해져요."<br>
+      [step 2 클릭] "지금 우리가 쓰는 클로드 코드가 얼마나 빙산의 일각인지."
+    </div>
+  </section>
+
+  <!-- ⑤ 섹션: 진짜냐 가짜냐 -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">AUTHENTICITY CHECK</p>
+    <h2 style="font-size:64px;font-weight:900;color:#fff;">진짜냐 가짜냐</h2>
+    <p style="font-size:24px;color:#555;">짚고 넘어갈게요</p>
+    <div class="speaker-notes">"잠깐, 유출 자체가 진짜냐 가짜냐부터 짚고 넘어갈게요."</div>
+  </section>
+
+  <!-- ⑥ 만우절 의심 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <rect x="8" y="12" width="48" height="44" rx="5" stroke="#FFE600" stroke-width="2"/>
+          <line x1="8" y1="24" x2="56" y2="24" stroke="#FFE600" stroke-width="2"/>
+          <line x1="20" y1="6" x2="20" y2="18" stroke="#FFE600" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="44" y1="6" x2="44" y2="18" stroke="#FFE600" stroke-width="2.5" stroke-linecap="round"/>
+          <text x="22" y="46" fill="#FFE600" font-size="18" font-weight="900" font-family="sans-serif">4/1</text>
+        </svg>
+        <p style="font-size:32px;font-weight:700;color:#FFE600;">처음엔 만우절 장난이라고 생각했어요</p>
+        <p style="font-size:20px;color:#555;">이 영상 찍는 기준이 4월 1일</p>
+      </div>
+      <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <p style="font-size:24px;color:#aaa;">npm에 소스맵이 포함되려면 <span class="code-tag">.npmignore</span> 설정을 누군가가 <span style="color:#fff;font-weight:700;">빼야</span> 해요</p>
+        <p style="font-size:22px;color:#555;">실수로 추가한 게 아니라 실수로 <span style="color:var(--accent);font-weight:700;">제거한</span> 거거든요</p>
+      </div>
+      <div data-step="3" class="highlight-box" style="text-align:center;">
+        <p style="font-size:22px;color:#aaa;">스테이징 · 프리스테이징 · CI 파이프라인을 전부 뚫고 나왔다는 게</p>
+        <p style="font-size:20px;color:#555;margin-top:6px;">— 개발자 입장에서 좀 이상하죠</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "솔직히 말씀드릴게요. 이 영상 찍는 기준이 4월 1일인데 저는 처음에 만우절 장난이라고 생각했어요. 이유가 있어요."<br>
+      [step 2 클릭] "npm에 소스맵이 포함되려면 원래 있던 .npmignore 설정을 누군가가 빼야 해요. 실수로 추가한 게 아니라 실수로 제거한 거거든요."<br>
+      [step 3 클릭] "스테이징, 프리스테이징, CI 파이프라인을 전부 뚫고서 이게 나왔다는 게 — 개발자 입장에서 좀 이상하죠."
+    </div>
+  </section>
+
+  <!-- ⑦ DMCA 확인 + 전환 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" style="display:flex;align-items:center;gap:20px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <path d="M32 6 L54 16 V34 C54 46 44 56 32 60 C20 56 10 46 10 34 V16 Z" stroke="#00FF87" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M22 32 L29 39 L42 26" stroke="#00FF87" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="text-align:left;">
+          <p style="font-size:30px;font-weight:700;color:#00FF87;">Anthropic이 빠르게 DMCA 통지를 날렸고</p>
+          <p style="font-size:24px;color:#aaa;margin-top:6px;">패키지를 패치했어요</p>
+        </div>
+      </div>
+      <p style="font-size:32px;font-weight:700;color:#fff;" data-step="2" data-anim="fast">
+        장난치는 사람이 할 행동은 아니죠
+      </p>
+      <div data-step="3" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px;">
+        <div style="width:40px;height:1px;background:#333;"></div>
+        <p style="font-size:24px;color:#555;">진짜든 아니든, 안에 든 내용이 너무 흥미로워서</p>
+        <p style="font-size:24px;color:#aaa;">오늘은 <span style="color:#fff;font-weight:600;">그걸</span> 얘기하려고 합니다</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "근데 Anthropic이 빠르게 DMCA 통지를 날렸고, 패키지를 패치했어요."<br>
+      [step 2 클릭] "장난치는 사람이 할 행동은 아니죠."<br>
+      [step 3 클릭] "진짜든 아니든, 안에 든 내용이 너무 흥미로워서 — 오늘은 그걸 얘기하려고 합니다."
+    </div>
+  </section>
+
+  <!-- ⑧ 섹션: 미공개 기능들 -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">UNRELEASED FEATURES</p>
+    <h2 style="font-size:52px;font-weight:900;color:#fff;line-height:1.2;">소스코드 안에서 발견된</h2>
+    <h2 style="font-size:52px;font-weight:900;color:var(--accent);line-height:1.2;">아직 공개 안 된 것들</h2>
+    <div class="speaker-notes">"소스코드 안에서 발견된 — 아직 공개 안 된 것들이에요."</div>
+  </section>
+
+  <!-- ⑨ 4개 기능 overview -->
+  <section class="slide" data-layout="title-content" data-total-steps="0">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <p class="eyebrow">미공개 기능 4종</p>
+      <div class="accent-line"></div>
+    </div>
+    <div class="auto-reveal" style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div class="indexed-item">
+        <span class="indexed-num">①</span>
+        <span class="indexed-content"><span style="color:var(--accent);font-weight:700;">드림(Dream)</span> — CLAUDE.md 자동 정리 시스템</span>
+      </div>
+      <div class="indexed-item">
+        <span class="indexed-num">②</span>
+        <span class="indexed-content"><span style="color:var(--accent);font-weight:700;">카이로스(Kairos)</span> — 항상 켜져 있는 클로드</span>
+      </div>
+      <div class="indexed-item">
+        <span class="indexed-num">③</span>
+        <span class="indexed-content"><span style="color:var(--accent);font-weight:700;">버디(Buddy)</span> — AI 다마고치</span>
+      </div>
+      <div class="indexed-item">
+        <span class="indexed-num">④</span>
+        <span class="indexed-content"><span style="color:var(--accent);font-weight:700;">울트라플랜(Ultra Plan)</span> — 원격 딥플래닝 세션</span>
+      </div>
+    </div>
+    <div class="speaker-notes">"소스코드 안에서 발견된 — 아직 공개 안 된 것들이에요. 드림, 카이로스, 버디, 울트라플랜."</div>
+  </section>
+
+  <!-- ⑩ 섹션: 드림(Dream) -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">FEATURE 01</p>
+    <h2 style="font-size:72px;font-weight:900;color:var(--accent);">드림(Dream)</h2>
+    <p style="font-size:24px;color:#555;">시스템</p>
+    <div class="speaker-notes">"드림(Dream) 시스템 — 이름부터 좀 특이하죠?"</div>
+  </section>
+
+  <!-- ⑪ Dream: 수면 메타포 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+          <path d="M46 16 C46 30.36 34.36 42 20 42 C16.72 42 13.6 41.4 10.72 40.32 C15.6 50.28 26.04 57 38 57 C54.56 57 68 43.56 68 27 C68 24.6 67.72 22.28 67.2 20.08 C62.24 18.72 54.52 16 46 16 Z" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="54" cy="10" r="3" fill="#FF5500" opacity="0.6"/>
+          <circle cx="62" cy="18" r="2" fill="#FF5500" opacity="0.4"/>
+          <circle cx="58" cy="4" r="1.5" fill="#FF5500" opacity="0.3"/>
+        </svg>
+        <p style="font-size:34px;font-weight:700;color:#fff;">사람도 자는 동안 뇌가 기억을 정리하잖아요</p>
+      </div>
+      <p style="font-size:28px;color:#aaa;" data-step="2">
+        쓸 건 <span style="color:#fff;">강화</span>하고, 불필요한 건 <span style="color:var(--accent);">지우고</span>
+      </p>
+      <div data-step="3" class="highlight-box" style="text-align:center;">
+        <p style="font-size:24px;color:#aaa;">드림은 그 메타포를 그대로 가져왔어요</p>
+        <p style="font-size:26px;font-weight:700;color:#fff;margin-top:8px;">내가 일 안 하는 사이에, 조용히, 알아서<br><span style="color:var(--accent);">claude.md를 정리해줘요</span></p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "사람도 자는 동안 뇌가 기억을 정리하잖아요."<br>
+      [step 2 클릭] "쓸 건 강화하고, 불필요한 건 지우고."<br>
+      [step 3 클릭] "드림은 그 메타포를 그대로 가져왔어요. 내가 일 안 하는 사이에, 조용히, 알아서 claude.md를 정리해줘요."
+    </div>
+  </section>
+
+  <!-- ⑫ Dream: CLAUDE.md 문제 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" style="display:flex;align-items:center;gap:16px;">
+        <svg width="56" height="56" viewBox="0 0 56 56" fill="none">
+          <rect x="10" y="8" width="36" height="44" rx="4" stroke="#FF5500" stroke-width="2"/>
+          <line x1="18" y1="18" x2="38" y2="18" stroke="#FF5500" stroke-width="1.5"/>
+          <line x1="18" y1="25" x2="38" y2="25" stroke="#FF5500" stroke-width="1.5"/>
+          <line x1="18" y1="32" x2="32" y2="32" stroke="#555" stroke-width="1.5"/>
+          <line x1="18" y1="39" x2="30" y2="39" stroke="#555" stroke-width="1.5"/>
+          <!-- stacked effect -->
+          <rect x="6" y="12" width="36" height="44" rx="4" stroke="#333" stroke-width="1.5" style="opacity:0.5"/>
+          <rect x="2" y="16" width="36" height="44" rx="4" stroke="#222" stroke-width="1.5" style="opacity:0.3"/>
+        </svg>
+        <div style="text-align:left;">
+          <p style="font-size:24px;color:#555;">클로드 코드는 세션이 끝나면 기억을 못 한다고 했죠</p>
+          <p style="font-size:28px;font-weight:700;color:#fff;">근데 사실 <span class="code-tag">CLAUDE.md</span>가 그 기억 역할을 해요</p>
+        </div>
+      </div>
+      <p style="font-size:28px;color:var(--accent);font-weight:700;" data-step="2">
+        문제는 이게 시간이 지날수록 덕지덕지 쌓인다는 거예요
+      </p>
+      <div data-step="3" style="display:flex;flex-direction:column;gap:8px;align-items:center;">
+        <div style="display:flex;gap:16px;align-items:center;font-size:22px;color:#555;">
+          <span>중복 생성</span>
+          <span style="color:#333;">·</span>
+          <span>오래된 규칙 잔류</span>
+          <span style="color:#333;">·</span>
+          <span style="color:var(--accent);">중요한 것이 묻혀버려요</span>
+        </div>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "클로드 코드는 세션이 끝나면 기억을 못 한다고 했죠. 근데 사실 CLAUDE.md가 그 기억 역할을 해요."<br>
+      [step 2 클릭] "문제는 이게 시간이 지날수록 덕지덕지 쌓인다는 거예요."<br>
+      [step 3 클릭] "처음엔 깔끔했는데 어느새 중복이 생기고, 오래된 규칙이 남아있고, 정작 중요한 게 묻혀버려요."
+    </div>
+  </section>
+
+  <!-- ⑬ Dream: 세 가지 조건 -->
+  <section class="slide" data-layout="title-content" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+        <circle cx="22" cy="22" r="18" stroke="#FF5500" stroke-width="2"/>
+        <path d="M14 22 L19 27 L30 16" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p class="eyebrow">세 가지 조건을 모두 충족해야 해요</p>
+      <p style="font-size:20px;color:#555;">근데 아무 때나 작동하진 않아요</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div class="indexed-item" data-step="1">
+        <span class="indexed-num">24h</span>
+        <span class="indexed-content">마지막으로 정리한 지 <span style="color:var(--accent);font-weight:700;">24시간</span>이 지났는지</span>
+      </div>
+      <div class="indexed-item" data-step="2">
+        <span class="indexed-num">5×</span>
+        <span class="indexed-content">그 사이에 세션을 <span style="color:var(--accent);font-weight:700;">5번 이상</span> 돌렸는지</span>
+      </div>
+      <div class="indexed-item" data-step="3">
+        <span class="indexed-num">⊘</span>
+        <span class="indexed-content">다른 정리 작업이 <span style="color:var(--accent);font-weight:700;">동시에</span> 안 돌아가고 있는지</span>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      "드림은 이걸 자동으로 정리해주는 시스템이에요. 근데 아무 때나 작동하진 않아요. 세 가지 조건을 모두 충족해야 해요."<br>
+      [step 1 클릭] "마지막으로 정리한 지 24시간이 지났는지,"<br>
+      [step 2 클릭] "그 사이에 세션을 5번 이상 돌렸는지,"<br>
+      [step 3 클릭] "다른 정리 작업이 동시에 안 돌아가고 있는지."
+    </div>
+  </section>
+
+  <!-- ⑭ Dream: 200줄 결과 -->
+  <section class="slide" data-layout="narrative" data-total-steps="2">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+      <p style="font-size:28px;color:#555;text-align:center;" data-step="1">
+        다 맞으면 그때 백그라운드에서 조용히
+      </p>
+      <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <rect x="10" y="6" width="44" height="52" rx="5" stroke="#FF5500" stroke-width="2"/>
+          <line x1="20" y1="18" x2="44" y2="18" stroke="#FF5500" stroke-width="1.8"/>
+          <line x1="20" y1="26" x2="44" y2="26" stroke="#FF5500" stroke-width="1.8"/>
+          <line x1="20" y1="34" x2="44" y2="34" stroke="#FF5500" stroke-width="1.8"/>
+          <line x1="20" y1="42" x2="36" y2="42" stroke="#FF5500" stroke-width="1.8"/>
+          <path d="M42 46 L50 54" stroke="#00FF87" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="46" cy="50" r="8" stroke="#00FF87" stroke-width="2"/>
+          <path d="M43 50 L45.5 52.5 L50 47.5" stroke="#00FF87" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <p style="font-size:52px;font-weight:900;color:var(--accent);line-height:1;">CLAUDE.md 앞부분 200줄</p>
+        <p style="font-size:26px;color:#aaa;">을 다듬어줘요</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "다 맞으면 그때 백그라운드에서 조용히"<br>
+      [step 2 클릭] "CLAUDE.md 앞부분 200줄을 다듬어줘요."
+    </div>
+  </section>
+
+  <!-- ⑮ 섹션: 카이로스(Kairos) -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">FEATURE 02</p>
+    <h2 style="font-size:72px;font-weight:900;color:var(--accent);">카이로스(Kairos)</h2>
+    <p style="font-size:24px;color:#555;">항상 켜져 있는 클로드</p>
+    <div class="speaker-notes">"카이로스(Kairos) — 쉽게 말하면 항상 켜져 있는 클로드예요."</div>
+  </section>
+
+  <!-- ⑯ Kairos: 항상 켜져 있는 클로드 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+          <circle cx="36" cy="36" r="22" stroke="#FF5500" stroke-width="2"/>
+          <ellipse cx="36" cy="36" rx="12" ry="18" stroke="#FF5500" stroke-width="1.5" opacity="0.5"/>
+          <circle cx="36" cy="36" r="5" fill="#FF5500"/>
+          <circle cx="36" cy="36" r="3" fill="#000"/>
+          <circle cx="38" cy="34" r="1.2" fill="#FF5500"/>
+        </svg>
+        <p style="font-size:30px;font-weight:700;color:#aaa;">지금 클로드 코드는 우리가 입력을 해야만 답변을 해줘요</p>
+      </div>
+      <p style="font-size:40px;font-weight:900;color:var(--accent);" data-step="2">
+        카이로스는 반대예요
+      </p>
+      <div data-step="3" class="highlight-box" style="text-align:center;">
+        <p style="font-size:24px;color:#aaa;">우리가 입력 안 해도 프로젝트를 <span style="color:#fff;">관찰</span>하고</p>
+        <p style="font-size:24px;color:#aaa;margin-top:6px;">매일 <span style="color:#fff;">관찰 로그를 쌓고</span>, 스스로 판단해서 <span style="color:var(--accent);font-weight:700;">개입할지 말지 결정해요</span></p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "지금 클로드 코드는 우리가 입력을 해야만 답변을 해주는데."<br>
+      [step 2 클릭] "카이로스는 반대예요."<br>
+      [step 3 클릭] "우리가 입력 안 해도 프로젝트를 관찰하고, 매일 관찰 로그를 쌓고, 스스로 판단해서 개입할지 말지 결정해요."
+    </div>
+  </section>
+
+  <!-- ⑰ Kairos: 15초 차단 예산 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+          <circle cx="36" cy="40" r="26" stroke="#FF5500" stroke-width="2.5"/>
+          <line x1="36" y1="40" x2="36" y2="22" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+          <line x1="36" y1="40" x2="50" y2="48" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="28" y1="8" x2="44" y2="8" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="36" y1="8" x2="36" y2="14" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <p style="font-size:40px;font-weight:800;color:#fff;"><span style="color:var(--accent);">15초</span> 차단 예산이라는 개념도 있어요</p>
+      </div>
+      <p style="font-size:26px;color:#aaa;text-align:center;" data-step="2">
+        우리의 흐름을 <span style="color:#fff;font-weight:700;">15초 이상 끊는</span> 선제 작업은 미룬다는 거예요
+      </p>
+      <p style="font-size:30px;font-weight:700;color:var(--accent);" data-step="3" data-anim="fast">
+        방해 안 하면서 도와준다는 설계죠
+      </p>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "15초 차단 예산이라는 개념도 있어요."<br>
+      [step 2 클릭] "우리의 흐름을 15초 이상 끊는 선제 작업은 미룬다는 거예요."<br>
+      [step 3 클릭] "방해 안 하면서 도와준다는 설계죠."
+    </div>
+  </section>
+
+  <!-- ⑱ 섹션: 버디(Buddy) -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">FEATURE 03</p>
+    <h2 style="font-size:72px;font-weight:900;color:var(--accent);">버디(Buddy)</h2>
+    <p style="font-size:24px;color:#555;">이건 진짜 웃겨요</p>
+    <div class="speaker-notes">"버디(Buddy) — 이건 진짜 웃겨요."</div>
+  </section>
+
+  <!-- ⑲ Buddy: 다마고치 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="72" height="80" viewBox="0 0 72 80" fill="none">
+          <!-- egg body -->
+          <ellipse cx="36" cy="46" rx="26" ry="30" stroke="#FF5500" stroke-width="2.5"/>
+          <!-- eyes -->
+          <circle cx="27" cy="40" r="5" stroke="#FF5500" stroke-width="2"/>
+          <circle cx="45" cy="40" r="5" stroke="#FF5500" stroke-width="2"/>
+          <circle cx="28" cy="40" r="2" fill="#FF5500"/>
+          <circle cx="46" cy="40" r="2" fill="#FF5500"/>
+          <!-- mouth -->
+          <path d="M28 52 Q36 58 44 52" stroke="#FF5500" stroke-width="2" stroke-linecap="round" fill="none"/>
+          <!-- hat -->
+          <rect x="28" y="14" width="16" height="4" rx="2" fill="#FF5500" opacity="0.7"/>
+          <rect x="30" y="6" width="12" height="10" rx="2" stroke="#FF5500" stroke-width="1.5"/>
+        </svg>
+        <p style="font-size:36px;font-weight:800;color:#fff;">클로드 코드 입력창 옆에 붙는 <span style="color:var(--accent);">다마고치</span>예요</p>
+      </div>
+      <div data-step="2" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+        <span class="code-tag">18종 종족</span>
+        <span style="font-size:20px;color:#555;align-self:center;">5가지 스탯:</span>
+        <span class="code-tag">디버깅</span>
+        <span class="code-tag">인내</span>
+        <span class="code-tag">카오스</span>
+        <span class="code-tag">지혜</span>
+        <span class="code-tag">빈정거림</span>
+      </div>
+      <div data-step="3" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:22px;color:#aaa;">눈 모양</span>
+          <span style="font-size:28px;font-weight:800;color:#fff;">6가지</span>
+        </div>
+        <span style="color:#333;">·</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:22px;color:#aaa;">모자</span>
+          <span style="font-size:28px;font-weight:800;color:#fff;">8가지</span>
+        </div>
+        <span style="color:#333;">·</span>
+        <p style="font-size:22px;color:#555;">클로드가 첫 부화 때 직접 캐릭터 설명을 써줘요</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "클로드 코드 입력창 옆에 붙는 다마고치예요."<br>
+      [step 2 클릭] "18종 종족, 5가지 스탯(디버깅, 인내, 카오스, 지혜, 빈정거림)."<br>
+      [step 3 클릭] "6가지 눈 모양, 8가지 모자. 클로드가 첫 부화 때 직접 캐릭터 설명을 써줘요."
+    </div>
+  </section>
+
+  <!-- ⑳ Buddy: 출시 일정 -->
+  <section class="slide" data-layout="narrative" data-total-steps="2">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+      <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <rect x="8" y="12" width="48" height="44" rx="5" stroke="#FF5500" stroke-width="2"/>
+          <line x1="8" y1="24" x2="56" y2="24" stroke="#FF5500" stroke-width="2"/>
+          <line x1="20" y1="6" x2="20" y2="18" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="44" y1="6" x2="44" y2="18" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+          <rect x="16" y="32" width="12" height="10" rx="2" fill="#FF5500" opacity="0.6"/>
+          <rect x="34" y="32" width="12" height="10" rx="2" fill="#555" opacity="0.6"/>
+        </svg>
+        <p style="font-size:28px;color:#aaa;text-align:center;">소스코드에 <span style="color:#FF5500;font-weight:700;">4월 1일~7일 티저</span>, <span style="color:#fff;font-weight:700;">5월 정식 출시 일정</span>까지 박혀 있었어요</p>
+      </div>
+      <p style="font-size:40px;font-weight:900;color:var(--accent);" data-step="2" data-anim="fast">
+        장난이 아닌 거죠
+      </p>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "소스코드에 4월 1일~7일 티저, 5월 정식 출시 일정까지 박혀 있었어요."<br>
+      [step 2 클릭] "장난이 아닌 거죠."
+    </div>
+  </section>
+
+  <!-- ㉑ 섹션: 울트라플랜(Ultra Plan) -->
+  <section class="slide" data-layout="section" data-total-steps="0">
+    <p style="font-size:20px;color:#333;letter-spacing:0.15em;">FEATURE 04</p>
+    <h2 style="font-size:64px;font-weight:900;color:var(--accent);">울트라플랜(Ultra Plan)</h2>
+    <p style="font-size:24px;color:#555;">원격 딥플래닝 세션</p>
+    <div class="speaker-notes">"울트라플랜(Ultra Plan) — 30분짜리 원격 딥플래닝 세션이에요."</div>
+  </section>
+
+  <!-- ㉒ Ultra Plan 설명 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+          <!-- server box -->
+          <rect x="10" y="20" width="52" height="32" rx="5" stroke="#FF5500" stroke-width="2"/>
+          <line x1="10" y1="32" x2="62" y2="32" stroke="#FF5500" stroke-width="1.5"/>
+          <circle cx="20" cy="26" r="3" fill="#FF5500" opacity="0.7"/>
+          <circle cx="30" cy="26" r="3" fill="#FF5500" opacity="0.4"/>
+          <line x1="18" y1="40" x2="54" y2="40" stroke="#333" stroke-width="1.5"/>
+          <line x1="18" y1="46" x2="46" y2="46" stroke="#333" stroke-width="1.5"/>
+          <!-- connection arrow -->
+          <path d="M36 52 L36 62" stroke="#FF5500" stroke-width="2" stroke-dasharray="3 2"/>
+          <path d="M30 58 L36 64 L42 58" stroke="#FF5500" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <p style="font-size:36px;font-weight:800;color:#fff;"><span style="color:var(--accent);">30분</span>짜리 원격 딥플래닝 세션이에요</p>
+      </div>
+      <p style="font-size:26px;color:#aaa;text-align:center;" data-step="2">
+        <span style="color:#fff;font-weight:700;">Opus 4.6</span>이 원격 컨테이너에서 혼자 생각하고
+      </p>
+      <div data-step="3" class="highlight-box" style="text-align:center;">
+        <p style="font-size:24px;color:#aaa;">결과물을 당신이 <span style="color:#fff;font-weight:700;">브라우저에서 승인</span>하는 구조예요</p>
+        <p style="font-size:22px;color:#555;margin-top:8px;">복잡한 계획 작업을 오프로드하는 거죠</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "30분짜리 원격 딥플래닝 세션이에요."<br>
+      [step 2 클릭] "Opus 4.6이 원격 컨테이너에서 혼자 생각하고,"<br>
+      [step 3 클릭] "결과물을 당신이 브라우저에서 승인하는 구조예요. 복잡한 계획 작업을 오프로드하는 거죠."
+    </div>
+  </section>
+
+  <!-- ㉓ 결론: 빙산의 일각 -->
+  <section class="slide" data-layout="narrative" data-total-steps="3">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:24px;">
+      <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <svg width="100" height="80" viewBox="0 0 100 80" fill="none">
+          <!-- 수면 위 -->
+          <polygon points="50,4 68,32 32,32" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round" fill="rgba(255,85,0,0.15)"/>
+          <!-- 수면선 -->
+          <line x1="6" y1="36" x2="94" y2="36" stroke="#444" stroke-width="1.5"/>
+          <!-- 수면 아래 (더 큰) -->
+          <polygon points="50,40 90,76 10,76" stroke="#444" stroke-width="1.5" stroke-linejoin="round" fill="#0a0a0a"/>
+          <line x1="16" y1="54" x2="84" y2="54" stroke="#222" stroke-width="1"/>
+          <line x1="22" y1="66" x2="78" y2="66" stroke="#222" stroke-width="1"/>
+        </svg>
+        <p style="font-size:36px;font-weight:800;color:#fff;">지금 우리가 쓰는 클로드 코드는 <span style="color:var(--accent);">빙산의 일각</span>이에요</p>
+      </div>
+      <p style="font-size:24px;color:#aaa;text-align:center;" data-step="2">
+        드림, 카이로스, 울트라플랜, 버디 —<br>
+        <span style="color:#fff;font-weight:700;">이게 다 이미 코드 안에 있어요</span>
+      </p>
+      <p style="font-size:22px;color:#555;text-align:center;" data-step="3">
+        Anthropic이 내부에서 먼저 쓰고 검증한 다음, <span style="color:#aaa;">순서대로 공개하는 구조예요</span>
+      </p>
+    </div>
+    <div class="speaker-notes">
+      "이 모든 게 뭘 말해주냐면요."<br>
+      [step 1 클릭] "지금 우리가 쓰는 클로드 코드는 빙산의 일각이에요."<br>
+      [step 2 클릭] "드림, 카이로스, 울트라플랜, 버디 — 이게 다 이미 코드 안에 있어요."<br>
+      [step 3 클릭] "Anthropic이 내부에서 먼저 쓰고 검증한 다음, 순서대로 공개하는 구조예요."
+    </div>
+  </section>
+
+  <!-- ㉔ 마무리: 한 발 빠르게 -->
+  <section class="slide" data-layout="narrative" data-total-steps="2">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:28px;">
+      <p style="font-size:28px;color:#555;text-align:center;" data-step="1">
+        그 말은 —<br>지금 이 구조를 이해하고 있는 사람이
+      </p>
+      <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+          <path d="M32 6 L32 44" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+          <path d="M20 32 L32 6 L44 32" stroke="#FF5500" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="16" y1="52" x2="48" y2="52" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="16" y1="58" x2="48" y2="58" stroke="#333" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p style="font-size:42px;font-weight:900;color:var(--accent);line-height:1.2;text-align:center;">
+          기능이 열릴 때마다<br>남들보다 한 발 빠르게
+        </p>
+        <p style="font-size:26px;color:#aaa;">쓸 수 있다는 거예요</p>
+      </div>
+    </div>
+    <div class="speaker-notes">
+      [step 1 클릭] "그 말은 — 지금 이 구조를 이해하고 있는 사람이"<br>
+      [step 2 클릭] "기능이 열릴 때마다 남들보다 한 발 빠르게 쓸 수 있다는 거예요."
+    </div>
+  </section>
+
+  <!-- ㉕ CTA -->
+  <section class="slide" data-layout="title" data-total-steps="0">
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.1) 0%, transparent 70%);"></div>
+    <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+        <path d="M36 10 C26 10 18 18 18 28 V42 L12 50 H60 L54 42 V28 C54 18 46 10 36 10 Z" stroke="#FF5500" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M28 52 C28 56.4 31.6 60 36 60 C40.4 60 44 56.4 44 52" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="36" cy="10" r="4" fill="#FF5500"/>
+      </svg>
+      <p style="font-size:48px;font-weight:900;color:#fff;">구독 좋아요 알림설정</p>
+      <p style="font-size:24px;color:#555;">또 재밌는 AI 소식을 들고 오겠습니다 감사합니다</p>
+    </div>
+    <div class="speaker-notes">"구독 좋아요 알림설정을 해주시면 또 재밌는 AI 소식을 들고 오겠습니다 감사합니다."</div>
+  </section>
+
+</div></div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT = 'fade', DURATION = 520;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
+const slides = [...document.querySelectorAll('.slide')];
+const state = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el] : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r = +fillEl.getAttribute('r'), circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => { fillEl.style.strokeDashoffset = circ * (1 - pct / 100); });
+    }
+    if (numEl) {
+      const dur = 1600, t0 = performance.now();
+      (function tick(now) {
+        const p = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(e * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const was = el.classList.contains('visible');
+    const will = +el.dataset.step <= n;
+    el.classList.toggle('visible', will);
+    if (!was && will) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1'; nxt.style.zIndex = '2'; cur.style.zIndex = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+  if (!REDUCED.matches) {
+    anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0'; cur.style.zIndex = ''; nxt.style.zIndex = '';
+  cur.classList.remove('active'); nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy || index < 0 || index >= slides.length || index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index; state.step = 0;
+  initSteps(slides[index]);
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(() => {});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx, dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? next() : prev();
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  if (['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => { goTo(e.state?.i ?? 0, false); });
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+})();
+</script>
+</body>
+</html>

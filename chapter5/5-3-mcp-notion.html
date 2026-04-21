@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5-3. MCP로 외부 툴 연동하기 — Notion 자동화 실습</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --green:    #00FF87;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+/* ── Layouts ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 160px; gap: 0;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 60px 160px; gap: 40px;
+  text-align: center;
+}
+.slide[data-layout="code"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 140px; gap: 28px;
+  text-align: center;
+}
+
+/* ── Title slide styles ── */
+.chapter-label {
+  font-size: 18px;
+  color: var(--accent);
+  letter-spacing: 0.22em;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+.title-text {
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1.18;
+  color: var(--text);
+  word-break: keep-all;
+  letter-spacing: -0.01em;
+}
+.title-divider {
+  width: 56px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin: 36px 0 28px 0;
+}
+.subtitle-text {
+  font-size: 22px;
+  color: #9a9a9a;
+  letter-spacing: 0.04em;
+  font-weight: 400;
+  word-break: keep-all;
+}
+
+/* ── Typography ── */
+.eyebrow {
+  font-size: 16px; color: var(--accent);
+  letter-spacing: 0.18em; font-weight: 600;
+  text-transform: uppercase;
+}
+.context-label {
+  font-size: 22px; color: var(--muted);
+  letter-spacing: 0.02em; font-weight: 400;
+  word-break: keep-all;
+}
+.heading {
+  font-size: 52px; font-weight: 700;
+  line-height: 1.2; color: var(--text);
+  word-break: keep-all;
+}
+.heading-sm {
+  font-size: 40px; font-weight: 700;
+  line-height: 1.25; color: var(--text);
+  word-break: keep-all;
+}
+.impact-text {
+  font-size: 88px; font-weight: 800;
+  color: var(--accent); line-height: 1.05;
+  word-break: keep-all; letter-spacing: -0.02em;
+}
+.body-text {
+  font-size: 26px; line-height: 1.65;
+  color: var(--subtext); word-break: keep-all;
+}
+.caption {
+  font-size: 18px; color: var(--muted);
+  word-break: keep-all;
+}
+.accent-text { color: var(--accent); }
+.white-text  { color: #ffffff; }
+.muted-text  { color: var(--muted); }
+
+/* ── Accent divider ── */
+.accent-line {
+  width: 48px; height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* ── Code block ── */
+.code-block {
+  background: #0d0d0d;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  padding: 22px 28px;
+  font-family: 'SF Mono', 'Menlo', 'D2Coding', monospace;
+  font-size: 22px;
+  line-height: 1.6;
+  color: #e0e0e0;
+  text-align: left;
+  word-break: break-all;
+  max-width: 900px;
+  width: 100%;
+}
+.code-block.small { font-size: 18px; padding: 18px 22px; }
+.code-block .tok-accent { color: var(--accent); }
+.code-block .tok-green  { color: var(--green); }
+.code-block .tok-comment { color: #666; }
+
+/* ── Terminal mockup ── */
+.terminal {
+  background: #0d0d0d;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  width: 100%; max-width: 880px;
+  overflow: hidden;
+  text-align: left;
+}
+.terminal-head {
+  background: #1c1c1c;
+  padding: 10px 16px;
+  display: flex; gap: 8px; align-items: center;
+  border-bottom: 1px solid #2a2a2a;
+}
+.terminal-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+}
+.terminal-dot.r { background: #ff5f56; }
+.terminal-dot.y { background: #ffbd2e; }
+.terminal-dot.g { background: #27c93f; }
+.terminal-title {
+  margin-left: 12px; font-size: 13px;
+  color: #888; font-family: 'SF Mono', monospace;
+}
+.terminal-body {
+  padding: 20px 26px;
+  font-family: 'SF Mono', 'Menlo', monospace;
+  font-size: 18px; line-height: 1.7;
+  color: #d0d0d0;
+}
+.terminal-prompt { color: var(--green); }
+.terminal-cmd { color: #fff; }
+.terminal-out { color: #999; }
+
+/* ── Highlight box ── */
+.highlight-box {
+  background: rgba(255,85,0,0.06);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 12px;
+  padding: 24px 32px;
+}
+.pill-box {
+  display: inline-flex; align-items: center; gap: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50px;
+  padding: 14px 32px;
+  font-size: 24px; font-weight: 700; color: #fff;
+}
+
+/* ── Icon row ── */
+.icon-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 56px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 12px;
+  font-size: 18px; color: var(--subtext); font-weight: 500;
+  word-break: keep-all;
+}
+.icon-emoji {
+  font-size: 56px;
+  line-height: 1;
+}
+
+/* ── 3-step flow ── */
+.step-flow {
+  display: flex; align-items: center; justify-content: center;
+  gap: 24px; width: 100%;
+}
+.step-flow-item {
+  flex: 1; max-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+  border-radius: 14px;
+  padding: 28px 20px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 12px;
+}
+.step-flow-num {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #000;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 18px;
+}
+.step-flow-label {
+  font-size: 20px; font-weight: 700;
+  color: var(--text); word-break: keep-all;
+  text-align: center;
+}
+.step-flow-arrow {
+  color: var(--accent);
+  font-size: 28px;
+  flex-shrink: 0;
+}
+
+/* ── Indexed item (정리용) ── */
+.indexed-item {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  column-gap: 24px;
+  align-items: baseline;
+}
+.indexed-num {
+  font-size: 26px; font-weight: 800;
+  color: var(--accent);
+  text-align: right;
+}
+.indexed-content {
+  font-size: 26px; color: var(--text);
+  line-height: 1.5;
+  word-break: keep-all;
+  text-align: left;
+}
+
+/* ── Compare two-col ── */
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  width: 100%; align-items: center;
+  gap: 0;
+}
+.compare-col {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 16px;
+  padding: 0 28px;
+}
+.compare-divider {
+  width: 1px; background: #2a2a2a;
+  align-self: stretch;
+}
+.compare-col-label {
+  font-size: 18px; color: var(--muted);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  font-weight: 600;
+}
+.compare-col-main {
+  font-size: 34px; font-weight: 700;
+  color: var(--text); word-break: keep-all;
+  text-align: center;
+}
+.compare-col-main.accent { color: var(--accent); }
+
+/* ── Card grid ── */
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px; width: 100%;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+  border-radius: 12px;
+  padding: 24px 20px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 10px;
+}
+.card-icon { font-size: 42px; line-height: 1; }
+.card-title {
+  font-size: 20px; font-weight: 700;
+  color: var(--accent);
+  word-break: keep-all; text-align: center;
+}
+.card-body {
+  font-size: 16px; color: var(--subtext);
+  line-height: 1.5; text-align: center;
+  word-break: keep-all;
+}
+
+/* ── Step animations ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 0.8s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 240ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 380ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 520ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 660ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 800ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Speaker notes ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.92);
+  color: var(--text); padding: 14px 40px;
+  font-size: 15px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+#progress-bar, #slide-counter { display: none; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ================= SLIDE 1 : TITLE ================= -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 58%, rgba(255,85,0,0.18) 0%, rgba(255,85,0,0.05) 45%, transparent 75%);pointer-events:none;"></div>
+      <div style="position:relative;display:flex;flex-direction:column;align-items:center;">
+        <p class="chapter-label">CHAPTER 5 · 5-3</p>
+        <h1 class="title-text">MCP로 외부 툴<br>연동하기</h1>
+        <div class="title-divider"></div>
+        <p class="subtitle-text">Notion 자동화 실습</p>
+      </div>
+      <div class="speaker-notes">안녕하세요, 김민성입니다. 이번 강의에서는 MCP를 활용해서 Claude Code를 Notion과 연동하는 실습을 진행합니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 2 : OPENING HOOK ================= -->
+    <section class="slide" data-layout="narrative" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <p class="context-label" data-step="1">지금까지는</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:20px;">
+          <span style="font-size:64px;">💻</span>
+          <span class="heading-sm muted-text">내 컴퓨터 파일만</span>
+        </div>
+        <p class="context-label" data-step="3" style="margin-top:20px;">오늘부터는</p>
+        <div data-step="4" data-anim="pop" style="display:flex;align-items:center;gap:20px;">
+          <span style="font-size:64px;">📝</span>
+          <span class="heading-sm accent-text">Notion 자동 생성</span>
+        </div>
+      </div>
+      <div class="speaker-notes">지금까지는 Claude Code가 내 컴퓨터 파일만 다뤘어요. 오늘은 Notion에 직접 접근해서 페이지를 만들어주는 걸 경험하게 됩니다. 강의가 끝나면 Claude Code 한 마디로 Notion 페이지가 자동으로 생성됩니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 3 : MCP란? ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:40px;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:14px;" data-step="1">
+          <p class="eyebrow">MCP 란?</p>
+          <h2 class="heading">Model Context Protocol</h2>
+          <div class="accent-line"></div>
+        </div>
+        <p class="body-text" data-step="2" style="font-size:28px;">
+          Claude Code가 <span style="color:var(--accent);font-weight:700;">외부 도구</span>와 연결되는
+        </p>
+        <div class="pill-box" data-step="3" data-anim="pop">
+          표준 통신 규약
+        </div>
+      </div>
+      <div class="speaker-notes">MCP는 Model Context Protocol의 약자입니다. Claude Code가 외부 도구와 연결될 수 있도록 만들어진 표준 통신 규약이에요.</div>
+    </section>
+
+    <!-- ================= SLIDE 4 : USB 비유 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:36px;width:100%;">
+        <p class="context-label" data-step="1">비유하자면</p>
+        <div data-step="2" style="display:flex;align-items:center;gap:24px;">
+          <span style="font-size:72px;">🔌</span>
+          <span class="heading-sm">USB 포트</span>
+        </div>
+        <div class="icon-row" data-step="3" style="gap:48px;">
+          <div class="icon-row-item"><span class="icon-emoji">📝</span><span>Notion</span></div>
+          <div class="icon-row-item"><span class="icon-emoji">💬</span><span>Slack</span></div>
+          <div class="icon-row-item"><span class="icon-emoji">📅</span><span>Calendar</span></div>
+          <div class="icon-row-item"><span class="icon-emoji">🗄️</span><span>Database</span></div>
+        </div>
+        <div class="pill-box" data-step="4" data-anim="pop" style="margin-top:8px;">
+          Claude Code의 USB 포트
+        </div>
+      </div>
+      <div class="speaker-notes">USB 포트를 생각해보세요. USB 포트가 있으면 어떤 기기든 꽂아서 쓸 수 있습니다. MCP는 Claude Code의 USB 포트 같은 역할이에요. Notion, 슬랙, 캘린더, 데이터베이스 어떤 외부 도구든 연결할 수 있습니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 5 : 실습 순서 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:40px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="eyebrow">오늘 실습 순서</p>
+          <h2 class="heading">3단계 플로우</h2>
+        </div>
+        <div class="step-flow">
+          <div class="step-flow-item" data-step="1">
+            <div class="step-flow-num">1</div>
+            <span class="icon-emoji" style="font-size:36px;">🔑</span>
+            <div class="step-flow-label">Notion<br>API 키 발급</div>
+          </div>
+          <div class="step-flow-arrow" data-step="2">→</div>
+          <div class="step-flow-item" data-step="2">
+            <div class="step-flow-num">2</div>
+            <span class="icon-emoji" style="font-size:36px;">🔌</span>
+            <div class="step-flow-label">MCP 서버<br>연결</div>
+          </div>
+          <div class="step-flow-arrow" data-step="3">→</div>
+          <div class="step-flow-item" data-step="3">
+            <div class="step-flow-num">3</div>
+            <span class="icon-emoji" style="font-size:36px;">📝</span>
+            <div class="step-flow-label">페이지<br>자동 생성</div>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 실습 순서는 이렇습니다. Notion API 키 발급, MCP 서버 연결, 그리고 Notion 페이지 자동 생성 실습. Notion 계정이 없으시면 notion.so에서 먼저 가입해 주세요.</div>
+    </section>
+
+    <!-- ================= SLIDE 6 : 1단계 API 키 발급 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">STEP 1</p>
+          <h2 class="heading">Notion API 키 발급</h2>
+        </div>
+        <div class="code-block" data-step="2" style="max-width:720px;text-align:center;">
+          <span class="tok-comment"># 브라우저에서 접속</span><br>
+          <span class="tok-accent">notion.so/profile/integrations</span>
+        </div>
+        <div class="highlight-box" data-step="3" style="max-width:720px;">
+          <p class="body-text" style="font-size:24px;">
+            <span style="color:var(--accent);font-weight:700;">새 통합 만들기</span> 클릭 →
+            이름 <span style="color:var(--accent);font-weight:700;">Claude Code</span> 입력 →
+            워크스페이스 선택 → 저장
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">Claude Code가 Notion에 접근하려면 API 키가 필요합니다. 브라우저에서 notion.so/profile/integrations 접속. 새 통합 만들기 버튼 클릭하고, 이름을 Claude Code라고 입력하세요. 워크스페이스 선택하고 저장.</div>
+    </section>
+
+    <!-- ================= SLIDE 7 : 1단계 시크릿 키 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="eyebrow">STEP 1 — 시크릿 키</p>
+          <h2 class="heading-sm">저장하면 키 발급</h2>
+        </div>
+        <div class="code-block" data-step="1" data-anim="pop" style="max-width:720px;text-align:center;font-size:26px;">
+          <span class="tok-accent">ntn_</span><span style="color:#666;">xxxxxxxxxxxxxxxx...</span>
+        </div>
+        <p class="body-text" data-step="2" style="font-size:24px;">
+          복사해서 <span class="accent-text" style="font-weight:700;">안전한 곳</span>에 보관
+        </p>
+        <div class="highlight-box" data-step="3" style="max-width:640px;border-color:rgba(255,85,0,0.6);">
+          <p class="body-text" style="font-size:22px;color:#fff;">
+            ⚠ <span class="accent-text" style="font-weight:700;">외부 공유 절대 금지</span>
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">저장하면 시크릿 키가 발급됩니다. ntn_으로 시작하는 긴 문자열이에요. 이 키를 복사해서 안전한 곳에 임시로 붙여넣어 두세요. 외부에 공유하면 절대 안 됩니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 8 : 2단계 권한 부여 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">STEP 2</p>
+          <h2 class="heading">페이지 권한 부여</h2>
+        </div>
+        <p class="body-text" data-step="2" style="font-size:24px;">
+          API 키만으론 <span class="muted-text">부족</span> — 페이지마다 따로 연결 필요
+        </p>
+        <div class="step-flow" data-step="3" style="max-width:900px;">
+          <div class="step-flow-item" style="max-width:220px;">
+            <span class="icon-emoji" style="font-size:32px;">⋯</span>
+            <div class="step-flow-label">더보기 메뉴</div>
+          </div>
+          <div class="step-flow-arrow">→</div>
+          <div class="step-flow-item" style="max-width:220px;">
+            <span class="icon-emoji" style="font-size:32px;">🔗</span>
+            <div class="step-flow-label">연결 추가</div>
+          </div>
+          <div class="step-flow-arrow">→</div>
+          <div class="step-flow-item" style="max-width:220px;">
+            <span class="icon-emoji" style="font-size:32px;">✅</span>
+            <div class="step-flow-label">Claude Code<br>선택</div>
+          </div>
+        </div>
+        <p class="caption" data-step="4" style="font-size:20px;color:var(--subtext);">
+          → 이 페이지 + <span class="accent-text" style="font-weight:700;">하위 페이지까지</span> 접근 가능
+        </p>
+      </div>
+      <div class="speaker-notes">API 키만 있다고 모든 페이지에 접근되는 건 아닙니다. 페이지별로 따로 권한을 부여해야 해요. 실습에 쓸 페이지 열고, 우측 상단 점 세 개, 연결 추가, Claude Code 선택. 이 페이지와 하위 페이지까지 접근 가능해집니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 9 : 3단계 MCP 명령어 ================= -->
+    <section class="slide" data-layout="code" data-total-steps="2">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="eyebrow">STEP 3 — MCP 서버 등록</p>
+          <h2 class="heading-sm">VSCode 터미널에서 한 줄</h2>
+        </div>
+        <div class="terminal" data-step="1">
+          <div class="terminal-head">
+            <span class="terminal-dot r"></span>
+            <span class="terminal-dot y"></span>
+            <span class="terminal-dot g"></span>
+            <span class="terminal-title">Terminal</span>
+          </div>
+          <div class="terminal-body">
+<span class="terminal-prompt">$</span> <span class="terminal-cmd">claude mcp add --transport http notion \</span>
+    <span class="terminal-cmd">https://mcp.notion.com/mcp</span>
+          </div>
+        </div>
+        <p class="body-text" data-step="2" style="font-size:22px;">
+          <span class="accent-text" style="font-weight:700;">Enter</span> → MCP 서버 등록 완료
+        </p>
+      </div>
+      <div class="speaker-notes">Notion 준비가 됐으면 Claude Code에 MCP를 연결합니다. VSCode 내장 터미널 열고 claude mcp add 명령어 한 줄 입력. Enter 누르면 Notion MCP 서버가 등록됩니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 10 : 3단계 인증 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="eyebrow">STEP 3 — 확인 & 인증</p>
+          <h2 class="heading-sm">Claude Code에서 실행</h2>
+        </div>
+        <div class="code-block" data-step="1" style="max-width:520px;text-align:center;font-size:28px;">
+          <span class="tok-accent">/mcp</span>
+        </div>
+        <p class="body-text" data-step="2" style="font-size:22px;">
+          목록에 <span class="accent-text" style="font-weight:700;">notion</span> 확인 → 첫 사용 시 OAuth 자동 실행
+        </p>
+        <div class="highlight-box" data-step="3" style="max-width:680px;">
+          <p class="body-text" style="font-size:22px;color:#fff;">
+            🌐 브라우저 열림 → Notion 로그인 →
+            <span class="accent-text" style="font-weight:700;">허용</span> 클릭
+          </p>
+        </div>
+      </div>
+      <div class="speaker-notes">Claude Code 실행하고 /mcp 입력. 현재 연결된 MCP 서버 목록이 나옵니다. notion이 보이면 등록 완료. 처음 Notion 도구 사용할 때 OAuth 인증 화면이 뜹니다. 브라우저에서 Notion 계정으로 로그인하고 허용 클릭.</div>
+    </section>
+
+    <!-- ================= SLIDE 11 : 4단계 연결 확인 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">STEP 4</p>
+          <h2 class="heading">연결 확인</h2>
+        </div>
+        <div class="code-block" data-step="2" style="max-width:800px;font-size:22px;">
+          내 Notion 워크스페이스에 어떤 페이지들이 있는지 확인해줘
+        </div>
+        <div class="compare-grid" data-step="3" style="max-width:780px;">
+          <div class="compare-col">
+            <span class="compare-col-label">성공</span>
+            <span style="font-size:40px;">✅</span>
+            <p class="body-text" style="font-size:20px;">페이지 목록 출력</p>
+          </div>
+          <div class="compare-divider"></div>
+          <div class="compare-col">
+            <span class="compare-col-label">실패</span>
+            <span style="font-size:40px;">⚠️</span>
+            <p class="body-text" style="font-size:20px;">STEP 2 권한 부여 재확인</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">연결이 제대로 됐는지 확인해봅니다. 이 프롬프트를 입력하세요. Claude Code가 Notion에 접근해서 페이지 목록을 가져옵니다. 페이지 이름들이 출력되면 성공. 오류가 나면 2단계 권한 부여한 페이지가 있는지 다시 확인하세요.</div>
+    </section>
+
+    <!-- ================= SLIDE 12 : 실습 - 주간 보고서 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">실습</p>
+          <h2 class="heading-sm">주간 보고서 페이지 자동 생성</h2>
+        </div>
+        <div class="code-block small" data-step="2" style="max-width:820px;">
+<span class="tok-comment"># 초기화</span>
+<span class="tok-accent">/clear</span>
+
+<span class="tok-comment"># 프롬프트</span>
+Notion에 주간 업무 보고서 페이지를 만들어줘
+
+<span class="tok-green">페이지 제목:</span> 2024년 10월 4주차 주간 보고서
+<span class="tok-green">페이지 내용:</span>
+## 이번 주 완료 업무 / 진행 중인 업무
+## 다음 주 계획 / 이슈 및 요청 사항
+        </div>
+        <div class="pill-box" data-step="3" data-anim="pop">
+          <span style="font-size:24px;">✨</span>
+          Notion에 페이지 자동 생성
+        </div>
+      </div>
+      <div class="speaker-notes">연결이 확인됐으면 본격 실습입니다. /clear로 초기화하고, 주간 업무 보고서 프롬프트를 입력하세요. Claude Code가 Notion API를 호출해서 페이지를 생성합니다. 권한을 부여한 페이지 하위에 새 페이지가 만들어져 있을 거예요.</div>
+    </section>
+
+    <!-- ================= SLIDE 13 : 한 발 더 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">한 발 더</p>
+          <h2 class="heading-sm">로컬 파일 → Notion 바로 옮기기</h2>
+        </div>
+        <div class="code-block" data-step="2" style="max-width:820px;font-size:20px;">
+<span class="tok-accent">@sales-report.md</span> 파일 내용을 Notion 페이지로 만들어줘
+<span class="tok-green">페이지 제목:</span> 2024년 영업 실적 분석 보고서
+        </div>
+        <div class="compare-grid" data-step="3" style="max-width:820px;">
+          <div class="compare-col">
+            <span class="compare-col-label">기존 방식</span>
+            <p class="compare-col-main muted-text" style="font-size:24px;">Notion 열기 → 복사 → 붙여넣기</p>
+          </div>
+          <div class="compare-divider"></div>
+          <div class="compare-col">
+            <span class="compare-col-label">MCP 방식</span>
+            <p class="compare-col-main accent" style="font-size:24px;">한 마디로 끝</p>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">이번에는 로컬 파일 내용을 Notion으로 바로 옮겨봅니다. 챕터 3에서 만든 보고서 파일 활용. @sales-report.md 파일 내용을 Notion 페이지로 만들어줘. 매번 복사해서 붙여넣는 과정 없이, 한 마디로 올라갑니다. 이게 MCP 연동의 실무 활용 방식이에요.</div>
+    </section>
+
+    <!-- ================= SLIDE 14 : MCP 확장 가능성 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <p class="eyebrow">MCP의 확장 가능성</p>
+          <h2 class="heading-sm">연결 가능한 외부 도구들</h2>
+        </div>
+        <div class="card-grid" style="max-width:920px;">
+          <div class="card" data-step="1">
+            <span class="card-icon">💬</span>
+            <p class="card-title">Slack</p>
+            <p class="card-body">채널에 메시지 직접 전송</p>
+          </div>
+          <div class="card" data-step="2">
+            <span class="card-icon">📅</span>
+            <p class="card-title">Google Calendar</p>
+            <p class="card-body">일정 읽기 & 추가</p>
+          </div>
+          <div class="card" data-step="3">
+            <span class="card-icon">🐙</span>
+            <p class="card-title">GitHub</p>
+            <p class="card-body">이슈 생성 & 코드 커밋</p>
+          </div>
+        </div>
+        <p class="body-text" data-step="4" style="font-size:22px;">
+          모두 <span class="accent-text" style="font-weight:700;">MCP</span>를 통해 Claude Code와 연결
+        </p>
+      </div>
+      <div class="speaker-notes">오늘은 Notion을 연결했지만 MCP로 연결할 수 있는 외부 도구는 훨씬 다양합니다. 슬랙은 채널에 메시지 직접 전송. 구글 캘린더는 일정 읽고 추가. GitHub는 이슈 생성하고 코드 커밋. 모두 MCP를 통해 Claude Code와 연결됩니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 15 : 하네스 연결 ================= -->
+    <section class="slide" data-layout="narrative" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <p class="context-label" data-step="1">5-2강 하네스 엔지니어링 + MCP</p>
+        <div data-step="2" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <span style="font-size:72px;">🛤️</span>
+          <p class="impact-text" style="font-size:60px;">외부로 확장되는 길</p>
+        </div>
+        <p class="body-text" data-step="3" style="font-size:24px;">
+          연결하는 도구가 늘수록 → Claude Code의 <span class="accent-text" style="font-weight:700;">작업 범위 확장</span>
+        </p>
+      </div>
+      <div class="speaker-notes">챕터 5-2강에서 배운 하네스 엔지니어링 개념과 연결해보면, MCP는 AI라는 말이 달릴 수 있는 길을 외부로 확장해주는 하네스입니다. 연결하는 도구가 많아질수록 Claude Code가 할 수 있는 일의 범위가 넓어져요.</div>
+    </section>
+
+    <!-- ================= SLIDE 16 : 오늘의 정리 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:24px;width:100%;align-items:center;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <span style="font-size:48px;">✅</span>
+          <p class="eyebrow">오늘의 정리</p>
+          <h2 class="heading-sm">MCP로 외부 툴 연동</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:20px;max-width:720px;width:100%;">
+          <div class="indexed-item">
+            <span class="indexed-num">1번째</span>
+            <span class="indexed-content">MCP = Claude Code의 USB 포트</span>
+          </div>
+          <div class="indexed-item">
+            <span class="indexed-num">2번째</span>
+            <span class="indexed-content">Notion API 키 발급 & 권한 부여</span>
+          </div>
+          <div class="indexed-item">
+            <span class="indexed-num">3번째</span>
+            <span class="indexed-content">MCP 서버 연결 & OAuth 인증</span>
+          </div>
+          <div class="indexed-item">
+            <span class="indexed-num">4번째</span>
+            <span class="indexed-content">Claude Code 한 마디로 Notion 자동화</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">오늘 학습한 내용을 정리합니다. MCP가 Claude Code의 USB 포트처럼 외부 도구와 연결해주는 표준 규약. Notion API 키 발급하고 MCP 서버 연결. Claude Code 한 마디로 Notion 페이지를 자동 생성하는 실습을 완료했어요. 로컬 파일 내용을 Notion으로 바로 옮기는 활용법도 경험했습니다.</div>
+    </section>
+
+    <!-- ================= SLIDE 17 : 다음 강의 예고 ================= -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;width:100%;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;" data-step="1">
+          <p class="eyebrow">NEXT · 다음 강의</p>
+          <h2 class="heading">나만의 AI 회사 설계</h2>
+          <div class="accent-line"></div>
+        </div>
+        <div class="card-grid" data-step="2" style="max-width:880px;">
+          <div class="card">
+            <span class="card-icon">📊</span>
+            <p class="card-title">데이터 담당</p>
+          </div>
+          <div class="card">
+            <span class="card-icon">🎨</span>
+            <p class="card-title">디자인 담당</p>
+          </div>
+          <div class="card">
+            <span class="card-icon">📝</span>
+            <p class="card-title">보고서 담당</p>
+          </div>
+        </div>
+        <div class="pill-box" data-step="3" data-anim="pop">
+          <span style="font-size:22px;">📄</span>
+          각자의 SKILL.md 작성 실습
+        </div>
+      </div>
+      <div class="speaker-notes">다음 강의에서는 나만의 AI 회사를 설계합니다. 데이터 담당, 디자인 담당, 보고서 담당 AI 직원 3명의 역할을 정의하고 각자의 SKILL.md를 작성하는 실습을 진행합니다. 그럼 다음 강의에서 만나요!</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    el.classList.toggle('visible', +el.dataset.step <= n);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  if (!REDUCED.matches) {
+    const anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    await Promise.all(anims.map(a => a.finished));
+    anims.forEach(a => a.cancel());
+  }
+  cur.style.opacity = '0';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+  state.busy = true;
+  await runTransition(slides[state.current], slides[index]);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+
+</body>
+</html>

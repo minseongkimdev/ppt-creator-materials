@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-7강. ChatGPT vs Claude Code</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #000000; --surface: #111111; --surface2: #1c1c1c;
+  --text: #ffffff; --subtext: #cccccc; --muted: #888888;
+  --accent: #FF5500; --green: #00FF87; --blue: #4A9EFF;
+}
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  font-family:'Apple SD Gothic Neo','Noto Sans KR','Segoe UI',sans-serif; }
+#deck-wrapper { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+#deck { position:relative; width:1280px; height:720px; flex-shrink:0; transform-origin:center center; }
+.slide { position:absolute; inset:0; background:var(--bg); color:var(--text); overflow:hidden; opacity:0; pointer-events:none; }
+.slide.active { opacity:1; pointer-events:auto; }
+
+.slide[data-layout="title"]         { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:20px; }
+.slide[data-layout="title-content"] { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:48px 320px; gap:24px; text-align:center; }
+.slide[data-layout="narrative"]     { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:60px 320px; gap:0; }
+.slide[data-layout="wide"]          { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:44px 140px; gap:20px; text-align:center; }
+
+.context-label { font-size:20px; color:#888; text-align:center; letter-spacing:0.02em; font-weight:400; word-break:keep-all; }
+.heading  { font-size:44px; font-weight:700; line-height:1.2; color:var(--text); word-break:keep-all; }
+.subtitle { font-size:27px; color:var(--subtext); line-height:1.5; word-break:keep-all; }
+.highlight-box { background:rgba(255,85,0,0.07); border:1px solid rgba(255,85,0,0.35); border-radius:14px; padding:20px 26px; }
+.card { background:var(--surface); border-radius:12px; padding:20px 22px; border:1px solid var(--surface2); }
+.pill-box { display:inline-flex; align-items:center; gap:12px; border:2px solid var(--accent); border-radius:50px; padding:12px 28px; font-size:24px; font-weight:700; color:#fff; }
+
+/* 비교 테이블 */
+.cmp-table { width:100%; border-collapse:collapse; }
+.cmp-table th { padding:10px 14px; font-size:16px; font-weight:700; border-bottom:2px solid #222; }
+.cmp-table td { padding:9px 14px; font-size:15px; border-bottom:1px solid #1a1a1a; vertical-align:middle; }
+.cmp-table tr:last-child td { border-bottom:none; }
+.cmp-label { color:#888; text-align:left; width:36%; }
+.cmp-gpt   { color:#cccccc; text-align:center; width:32%; }
+.cmp-claude { color:var(--accent); text-align:center; width:32%; font-weight:600; }
+.cmp-gpt-head   { color:#cccccc; }
+.cmp-claude-head { color:var(--accent); }
+.ok  { color:var(--green); }
+.no  { color:#444; }
+
+/* step */
+[data-step] { opacity:0; transform:translateY(14px); transition:opacity 0.35s ease, transform 0.35s ease; }
+[data-step].visible { opacity:1; transform:translateY(0); }
+[data-step][data-anim="pop"].visible  { animation:_stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards; transition:none; }
+[data-step][data-anim="fast"].visible { transition:opacity 0.22s ease, transform 0.22s ease; }
+@keyframes _stepPop { from{opacity:0;transform:scale(0.85)} to{opacity:1;transform:scale(1)} }
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity:0; transform:translateY(16px); }
+.slide.active .auto-reveal > * { animation:_fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay:100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay:260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay:420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay:580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay:740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay:900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay:1060ms; }
+@keyframes _fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ending */
+.ending-card,.ending-final { opacity:0; }
+.slide.active .ending-card { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+.slide.active .ending-card:nth-child(1) { animation-delay:0.20s; }
+.slide.active .ending-card:nth-child(2) { animation-delay:0.55s; }
+.slide.active .ending-card:nth-child(3) { animation-delay:0.90s; }
+.slide.active .ending-card:nth-child(4) { animation-delay:1.25s; }
+.slide.active .ending-final { animation:_endFadeUp 0.7s cubic-bezier(0.25,0.46,0.45,0.94) 1.60s forwards; }
+@keyframes _endFadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+#progress-bar,#slide-counter { display:none; }
+.speaker-notes { display:none; }
+body.presenter-mode .slide.active .speaker-notes { display:block; position:fixed; bottom:0; left:0; right:0; background:rgba(0,0,0,0.9); color:#fff; padding:14px 40px; font-size:15px; line-height:1.7; border-top:2px solid var(--accent); z-index:9998; max-height:28vh; overflow-y:auto; }
+</style>
+</head>
+<body>
+<div id="deck-wrapper"><div id="deck">
+
+<!-- ── 1. 타이틀 ── -->
+<section class="slide active" data-layout="narrative" data-total-steps="0" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 55% at 50% 50%, rgba(255,85,0,0.18) 0%, transparent 68%);pointer-events:none;"></div>
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:0;position:relative;">
+    <p style="font-size:17px;font-weight:600;color:var(--accent);letter-spacing:0.18em;text-transform:uppercase;margin-bottom:20px;">CHAPTER 2 · 2-7</p>
+    <p style="font-size:72px;font-weight:800;color:#fff;line-height:1.1;word-break:keep-all;text-align:center;">ChatGPT vs Claude Code</p>
+    <div style="width:56px;height:4px;background:var(--accent);border-radius:2px;margin:24px auto 28px;"></div>
+    <p style="font-size:24px;color:#999;word-break:keep-all;">언제 무엇을 쓸까?</p>
+  </div>
+  <div class="speaker-notes">챕터 2 마지막 강의입니다. 오늘은 좀 가볍게 가볼게요. 딱 10분입니다. 두 도구의 차이를 정리하고, 언제 뭘 쓰면 좋은지 기준을 잡아드릴게요.</div>
+</section>
+
+<!-- ── 2. 가장 큰 차이 — 실행 능력 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:48px;">🔍</span>
+      <p class="context-label">가장 큰 차이</p>
+    </div>
+    <p style="font-size:52px;font-weight:800;color:var(--accent);text-align:center;" data-step="1" data-anim="pop">실행 능력</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;" data-step="2">
+      <div class="card" style="text-align:center;padding:24px 16px;">
+        <p style="font-size:22px;font-weight:800;color:#ccc;margin-bottom:10px;">ChatGPT</p>
+        <p style="font-size:36px;margin-bottom:8px;">💬</p>
+        <p style="font-size:16px;color:#666;word-break:keep-all;">질문 → 답변<br>여기서 끝</p>
+      </div>
+      <div class="card" style="text-align:center;padding:24px 16px;border-color:rgba(255,85,0,0.3);">
+        <p style="font-size:22px;font-weight:800;color:var(--accent);margin-bottom:10px;">Claude Code</p>
+        <p style="font-size:36px;margin-bottom:8px;">⚡</p>
+        <p style="font-size:16px;color:#888;word-break:keep-all;">파일 만들고<br><span style="color:#fff;font-weight:600;">저장까지</span> 실행</p>
+      </div>
+    </div>
+    <div class="pill-box" data-step="3" data-anim="pop" style="font-size:20px;">
+      상담사 vs <span style="color:var(--accent);margin-left:6px;">실무 담당자</span>
+    </div>
+  </div>
+  <div class="speaker-notes">가장 큰 차이는 실행 능력입니다. ChatGPT는 대화 창 안에서 텍스트를 주고받는 구조예요. Claude Code는 내 컴퓨터 파일에 직접 접근해서 파일을 만들고, 수정하고, 저장까지 합니다. ChatGPT는 굉장히 똑똑한 상담사, Claude Code는 상담도 하고 직접 실행까지 해주는 실무 담당자예요.</div>
+</section>
+
+<!-- ── 3. 기능 비교표 ── -->
+<section class="slide" data-layout="wide" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+      <span style="font-size:36px;">📊</span>
+      <p class="context-label">기능 비교</p>
+    </div>
+    <div style="width:100%;background:#0a0a0a;border:1px solid #1e1e1e;border-radius:14px;overflow:hidden;">
+      <table class="cmp-table">
+        <thead>
+          <tr style="background:#111;">
+            <th class="cmp-label" style="text-align:left;color:#555;font-size:13px;">항목</th>
+            <th class="cmp-gpt-head" style="text-align:center;">ChatGPT</th>
+            <th class="cmp-claude-head" style="text-align:center;">Claude Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="cmp-label">실행 환경</td>
+            <td class="cmp-gpt">웹 브라우저</td>
+            <td class="cmp-claude">VSCode 터미널</td>
+          </tr>
+          <tr style="background:#0d0d0d;">
+            <td class="cmp-label">파일 생성 · 저장</td>
+            <td class="cmp-gpt no">✗ 불가</td>
+            <td class="cmp-claude ok">✓ 가능</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">내 컴퓨터 파일 접근</td>
+            <td class="cmp-gpt no">✗ 불가</td>
+            <td class="cmp-claude ok">✓ 가능</td>
+          </tr>
+          <tr style="background:#0d0d0d;">
+            <td class="cmp-label">이미지 생성</td>
+            <td class="cmp-gpt ok">✓ 가능 (DALL-E)</td>
+            <td class="cmp-claude no" style="color:#555;">✗ 불가</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">실시간 웹 검색</td>
+            <td class="cmp-gpt ok">✓ 가능</td>
+            <td class="cmp-claude no" style="color:#555;">✗ 불가</td>
+          </tr>
+          <tr style="background:#0d0d0d;">
+            <td class="cmp-label">자동화 파이프라인</td>
+            <td class="cmp-gpt no">✗ 불가</td>
+            <td class="cmp-claude ok">✓ 가능</td>
+          </tr>
+          <tr>
+            <td class="cmp-label">접근 난이도</td>
+            <td class="cmp-gpt">낮음</td>
+            <td class="cmp-claude">중간</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="speaker-notes">두 도구의 차이를 표로 정리했습니다. 파일 생성·저장, 내 컴퓨터 접근, 자동화는 Claude Code만 가능합니다. 이미지 생성, 실시간 웹 검색은 ChatGPT만 가능합니다.</div>
+</section>
+
+<!-- ── 4. ChatGPT가 유리한 상황 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:40px;">💬</span>
+      <p class="context-label" style="font-size:18px;font-weight:600;">ChatGPT가 유리한 상황</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="card" data-step="1" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">💡</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">빠르게 아이디어가 필요할 때</p>
+          <p style="font-size:15px;color:#666;word-break:keep-all;">브레인스토밍 · 카피라이팅 · 블로그 주제 — 브라우저만 열면 바로</p>
+        </div>
+      </div>
+      <div class="card" data-step="2" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">🖼️</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">이미지가 필요할 때</p>
+          <p style="font-size:15px;color:#666;word-break:keep-all;">프레젠테이션 이미지 · 썸네일 초안 · 시각 자료 — DALL-E 활용</p>
+        </div>
+      </div>
+      <div class="card" data-step="3" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">🌐</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">최신 정보가 필요할 때</p>
+          <p style="font-size:15px;color:#666;word-break:keep-all;">오늘자 뉴스 · 최신 트렌드 · 실시간 데이터 — 웹 검색 활용</p>
+        </div>
+      </div>
+      <div class="card" data-step="4" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">⚡</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">가볍게 질문하고 싶을 때</p>
+          <p style="font-size:15px;color:#666;word-break:keep-all;">간단한 번역 · 짧은 글 교정 · 빠른 질문 — VSCode 없이 바로</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">[step 1] 빠르게 아이디어가 필요할 때. [step 2] 이미지가 필요할 때. ChatGPT의 DALL-E 이미지 생성 기능을 활용하세요. [step 3] 최신 정보가 필요할 때. Claude Code는 실시간 웹 검색이 되지 않아요. [step 4] 가볍게 질문하고 싶을 때. 간단한 번역, 짧은 글 교정, 궁금한 것을 빠르게 물어볼 때는 ChatGPT를 바로 쓰는 게 훨씬 편합니다.</div>
+</section>
+
+<!-- ── 5. Claude Code가 유리한 상황 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="4" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:40px;">⚡</span>
+      <p class="context-label" style="font-size:18px;font-weight:600;color:var(--accent);">Claude Code가 압도적인 상황</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;width:100%;">
+      <div class="highlight-box" data-step="1" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">📁</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">파일을 직접 만들고 저장해야 할 때</p>
+          <p style="font-size:15px;color:#888;word-break:keep-all;">HTML · 보고서 · 분석 파일 — ChatGPT는 텍스트로만 알려줌</p>
+        </div>
+      </div>
+      <div class="highlight-box" data-step="2" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">🔄</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">반복 작업을 자동화할 때</p>
+          <p style="font-size:15px;color:#888;word-break:keep-all;">매주 같은 형식 보고서 · 여러 파일 일괄 처리 — 자동화 파이프라인</p>
+        </div>
+      </div>
+      <div class="highlight-box" data-step="3" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">📊</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">내 컴퓨터 파일을 분석할 때</p>
+          <p style="font-size:15px;color:#888;word-break:keep-all;">엑셀 · CSV · PDF 직접 읽기 — ChatGPT는 업로드 + 용량 제한</p>
+        </div>
+      </div>
+      <div class="highlight-box" data-step="4" style="display:flex;gap:16px;align-items:center;text-align:left;">
+        <span style="font-size:28px;flex-shrink:0;">⚙️</span>
+        <div>
+          <p style="font-size:18px;font-weight:700;color:#fff;margin-bottom:3px;">CLAUDE.md로 규칙을 설정했을 때</p>
+          <p style="font-size:15px;color:#888;word-break:keep-all;">나만의 커스터마이징 — Claude Code에서만 가능</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">[step 1] 파일을 직접 만들고 저장해야 할 때. ChatGPT는 텍스트로 내용을 알려줄 뿐, 직접 파일을 만들어주지 않습니다. [step 2] 반복 작업을 자동화할 때. [step 3] 내 컴퓨터 파일을 분석할 때. Claude Code가 직접 파일을 읽고 처리해 줍니다. [step 4] CLAUDE.md로 규칙을 설정했을 때. 이런 커스터마이징은 Claude Code에서만 가능합니다.</div>
+</section>
+
+<!-- ── 6. 병행 활용 전략 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:48px;">🤝</span>
+      <p class="context-label">병행 활용 전략</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;width:100%;">
+      <div class="card" data-step="2" style="text-align:left;padding:18px 22px;">
+        <p style="font-size:15px;color:var(--accent);font-weight:700;margin-bottom:8px;letter-spacing:0.05em;">아이디어 → 실행 흐름</p>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="background:#1a1a1a;border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">💬</span>
+            <span style="font-size:15px;color:#ccc;">ChatGPT로 주제·목차 아이디어</span>
+          </div>
+          <span style="font-size:18px;color:#444;">→</span>
+          <div style="background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">⚡</span>
+            <span style="font-size:15px;color:#fff;">Claude Code로 실제 파일 작성</span>
+          </div>
+        </div>
+      </div>
+      <div class="card" data-step="3" style="text-align:left;padding:18px 22px;">
+        <p style="font-size:15px;color:var(--accent);font-weight:700;margin-bottom:8px;letter-spacing:0.05em;">검색 → 분석 흐름</p>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div style="background:#1a1a1a;border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">🌐</span>
+            <span style="font-size:15px;color:#ccc;">ChatGPT로 최신 트렌드 검색</span>
+          </div>
+          <span style="font-size:18px;color:#444;">→</span>
+          <div style="background:rgba(255,85,0,0.08);border:1px solid rgba(255,85,0,0.25);border-radius:8px;padding:8px 14px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;">📊</span>
+            <span style="font-size:15px;color:#fff;">Claude Code로 우리 데이터와 비교 분석</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:18px;color:#666;word-break:keep-all;text-align:center;" data-step="3">굳이 하나만 쓸 필요 없어요 — <span style="color:#fff;">두 강점을 상황에 맞게 골라 쓰는 것이 AI를 잘 활용하는 방법</span></p>
+  </div>
+  <div class="speaker-notes">두 도구를 상황에 맞게 함께 쓰는 게 가장 효율적입니다. [step 2] 아이디어→실행 흐름: ChatGPT로 아이디어를 빠르게 뽑아내고, Claude Code로 실제 결과물을 만드는 거예요. [step 3] 검색→분석 흐름: ChatGPT로 최신 트렌드를 검색하고, 그 내용을 Claude Code에 넘겨서 우리 데이터와 비교 분석합니다. 굳이 하나만 써야 한다는 생각은 버리세요.</div>
+</section>
+
+<!-- ── 7. 챕터 2 전체 요약 ── -->
+<section class="slide" data-layout="title-content" data-total-steps="0" style="background:#000;">
+  <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:40px;">🏁</span>
+      <p class="context-label">챕터 2 전체 정리</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;width:100%;">
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-2</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">좋은 프롬프트 작성 — <span style="color:#fff;">역할·독자·제약 조건</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-3</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">자주 쓰는 명령어 — <span style="color:#fff;">/compact · /resume · 병렬 작업</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-4</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">문서 자동 정리 — <span style="color:#fff;">회의록·이메일·보고서 자동화</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-5</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">파일 읽고 분석 — <span style="color:#fff;">CSV·TXT·PDF → 구조화 보고서</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-6</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">CLAUDE.md 규칙 설정 — <span style="color:#fff;">나만의 커스터마이징</span></p>
+      </div>
+      <div style="display:grid;grid-template-columns:36px 1fr;column-gap:16px;align-items:center;">
+        <span style="font-size:15px;font-weight:800;color:var(--accent);text-align:right;">2-7</span>
+        <p style="font-size:18px;color:#ccc;word-break:keep-all;">ChatGPT vs Claude Code — <span style="color:#fff;">상황에 맞게 골라 쓰기</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">챕터 2 전체 내용을 정리해 드릴게요. 좋은 프롬프트를 작성하는 방법을 배웠고, 실무에서 자주 쓰는 명령어를 익혔습니다. 문서 자동 정리와 파일 분석 실습을 진행했고, CLAUDE.md로 나만의 규칙도 설정했습니다. 그리고 오늘 ChatGPT와 Claude Code를 상황에 맞게 활용하는 기준을 잡았습니다.</div>
+</section>
+
+<!-- ── 8. 다음 챕터 예고 ── -->
+<section class="slide" data-layout="narrative" data-total-steps="3" style="background:#000;">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,85,0,0.10) 0%, transparent 70%);pointer-events:none;"></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:22px;position:relative;width:100%;">
+    <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <span style="font-size:48px;">🚀</span>
+      <p class="context-label">다음은 — Chapter 3</p>
+    </div>
+    <p style="font-size:52px;font-weight:800;color:#fff;word-break:keep-all;text-align:center;" data-step="2"><span style="color:var(--accent);">데이터 분석</span>과 시각화</p>
+    <div style="display:flex;gap:14px;align-items:center;" data-step="3">
+      <div class="card" style="padding:14px 20px;text-align:center;display:flex;flex-direction:column;gap:6px;">
+        <span style="font-size:24px;">📊</span>
+        <p style="font-size:15px;color:#888;">엑셀 · CSV</p>
+      </div>
+      <span style="font-size:20px;color:#444;">→</span>
+      <div class="card" style="padding:14px 20px;text-align:center;display:flex;flex-direction:column;gap:6px;">
+        <span style="font-size:24px;">🤖</span>
+        <p style="font-size:15px;color:#888;">Claude Code</p>
+      </div>
+      <span style="font-size:20px;color:#444;">→</span>
+      <div class="highlight-box" style="padding:14px 20px;text-align:center;display:flex;flex-direction:column;gap:6px;">
+        <span style="font-size:24px;">📈</span>
+        <p style="font-size:15px;color:var(--accent);font-weight:700;">차트 자동 생성</p>
+      </div>
+    </div>
+  </div>
+  <div class="speaker-notes">다음 챕터에서는 데이터 분석과 시각화를 다룹니다. 엑셀이나 CSV 파일을 Claude Code에 넘기면 차트까지 자동으로 만들어주는 실습이 기다리고 있어요. 그럼 챕터 3에서 만나요!</div>
+</section>
+
+</div></div>
+<div id="progress-bar"></div><div id="slide-counter"></div>
+
+<script>
+const EFFECT='fade',DURATION=630,REDUCED=window.matchMedia('(prefers-reduced-motion:reduce)');
+const slides=[...document.querySelectorAll('.slide')],state={current:0,step:0,busy:false};
+const deck=document.getElementById('deck');
+function scaleDeck(){const s=Math.min(window.innerWidth/1280,window.innerHeight/720);deck.style.transform=`scale(${s})`;}
+scaleDeck();window.addEventListener('resize',scaleDeck);
+function getStepEls(s){return[...s.querySelectorAll('[data-step]')].sort((a,b)=>+a.dataset.step-+b.dataset.step);}
+function revealStep(s,n){getStepEls(s).forEach(el=>el.classList.toggle('visible',+el.dataset.step<=n));}
+function initSteps(s){const t=+(s.dataset.totalSteps||0);revealStep(s,t===0?Infinity:0);}
+async function runTransition(cur,nxt){
+  nxt.style.opacity='1';nxt.style.zIndex='2';cur.style.zIndex='1';
+  const t={duration:DURATION,easing:'cubic-bezier(0.25,0.46,0.45,0.94)',fill:'forwards'};
+  if(!REDUCED.matches){const a=[nxt.animate([{opacity:0},{opacity:1}],t),cur.animate([{opacity:1},{opacity:0}],t)];await Promise.all(a.map(x=>x.finished));a.forEach(x=>x.cancel());}
+  cur.style.opacity='0';cur.style.zIndex='';nxt.style.zIndex='';cur.classList.remove('active');nxt.classList.add('active');
+}
+async function goTo(i,push=true){
+  if(state.busy||i<0||i>=slides.length||i===state.current)return;
+  state.busy=true;await runTransition(slides[state.current],slides[i]);
+  state.current=i;state.step=0;initSteps(slides[i]);
+  try{if(push)history.pushState({i},'',`#slide-${i+1}`);}catch(e){}
+  state.busy=false;
+}
+function next(){const s=slides[state.current],t=+(s.dataset.totalSteps||0);if(state.step<t){state.step++;revealStep(s,state.step);}else goTo(state.current+1);}
+function prev(){if(state.step>0){state.step--;revealStep(slides[state.current],state.step);}else goTo(state.current-1);}
+document.addEventListener('keydown',e=>{
+  if(state.busy)return;
+  if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev();}
+  if(e.key==='Home')goTo(0);if(e.key==='End')goTo(slides.length-1);
+  if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});}
+  if(e.key==='n'||e.key==='N')document.body.classList.toggle('presenter-mode');
+});
+let tx=0,ty=0,tt=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].pageX;ty=e.touches[0].pageY;tt=Date.now();},{passive:true});
+document.addEventListener('touchmove',e=>{if(Math.abs(e.touches[0].pageX-tx)>Math.abs(e.touches[0].pageY-ty))e.preventDefault();},{passive:false});
+document.addEventListener('touchend',e=>{if(state.busy)return;const dx=e.changedTouches[0].pageX-tx,dy=e.changedTouches[0].pageY-ty;if(Date.now()-tt<500&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){dx<0?next():prev();}},{passive:true});
+document.addEventListener('click',e=>{if(state.busy)return;if(['A','BUTTON','INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;next();});
+window.addEventListener('popstate',e=>{const i=e.state?.i??0;goTo(i,false);});
+(function init(){
+  const m=location.hash.match(/^#slide-(\d+)$/);
+  const start=m?Math.min(+m[1]-1,slides.length-1):0;
+  state.current=start;
+  slides.forEach((s,i)=>{s.classList.remove('active');s.style.opacity=i===start?'1':'0';});
+  slides[start].classList.add('active');initSteps(slides[start]);
+  try{history.replaceState({i:start},'',`#slide-${start+1}`);}catch(e){}
+})();
+</script>
+</body>
+</html>

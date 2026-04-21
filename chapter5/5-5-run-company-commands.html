@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5-5강. 사장 commands 만들기 — /run-company</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px; align-items: stretch; width: 100%;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 28px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 24px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.impact-text { font-size: 84px; font-weight: 800; color: var(--accent); line-height: 1.1; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+
+.card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 28px 30px;
+  border: 1px solid var(--surface2);
+  text-align: left;
+}
+.card-title { font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 14px; word-break: keep-all; }
+.card-body  { font-size: 20px; color: var(--subtext); line-height: 1.7; word-break: keep-all; }
+
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 15px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 22px 28px;
+}
+
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 14px 32px;
+  font-size: 26px; font-weight: 700; color: #ffffff;
+}
+
+/* 터미널 목업 */
+.terminal {
+  background: #0e0e0e;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 620px;
+  text-align: left;
+  overflow: hidden;
+}
+.terminal-chrome {
+  background: #1c1c1c;
+  padding: 10px 14px;
+  display: flex; gap: 8px; align-items: center;
+  border-bottom: 1px solid #2a2a2a;
+}
+.terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
+.terminal-body {
+  padding: 24px 28px;
+  font-family: 'Fira Code', 'D2Coding', monospace;
+  font-size: 20px;
+  line-height: 1.9;
+  color: #e0e0e0;
+  min-height: 80px;
+}
+.terminal-prompt { color: var(--accent); font-weight: 700; }
+.terminal-cmd    { color: #ffffff; }
+.terminal-ok     { color: var(--green); }
+.terminal-muted  { color: #888; }
+
+/* 폴더 트리 */
+.tree {
+  font-family: 'Fira Code', 'D2Coding', monospace;
+  font-size: 16px;
+  line-height: 1.8;
+  color: #cccccc;
+  text-align: left;
+  white-space: pre;
+  background: #0e0e0e;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 22px 28px;
+  max-width: 640px;
+  width: 100%;
+}
+.tree .highlight { color: var(--accent); font-weight: 700; }
+.tree .label { color: #666; }
+
+/* 파이프라인 플로우 */
+.flow-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: 16px; width: 100%;
+}
+.flow-node {
+  background: var(--surface);
+  border: 1.5px solid var(--surface2);
+  border-radius: 12px;
+  padding: 18px 22px;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px;
+  min-width: 150px;
+}
+.flow-node .flow-icon { font-size: 36px; }
+.flow-node .flow-name { font-size: 18px; font-weight: 700; color: var(--text); }
+.flow-node .flow-role { font-size: 14px; color: var(--muted); }
+.flow-arrow { font-size: 28px; color: var(--accent); font-weight: 700; }
+
+/* step 애니메이션 */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.45s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* auto-reveal */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 0.8s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay: 1060ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+.green-text   { color: var(--green); }
+
+.indexed-item {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  column-gap: 24px;
+  align-items: baseline;
+  text-align: left;
+}
+.indexed-num {
+  font-size: 22px; font-weight: 800; color: var(--accent);
+  text-align: right;
+}
+.indexed-content {
+  font-size: 24px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- Slide 1: 강의 제목 (챕터 타이틀) -->
+    <section class="slide active" data-layout="title" data-total-steps="0" style="gap:0; padding:60px 200px;">
+      <!-- 하단 중앙 radial glow -->
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 75%, rgba(255,85,0,0.22) 0%, transparent 70%);pointer-events:none;"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;position:relative;">
+        <p style="font-size:16px;color:var(--accent);letter-spacing:0.28em;font-weight:600;">CHAPTER 5 · 5-5</p>
+        <h1 style="font-size:78px;font-weight:800;line-height:1.2;color:#ffffff;word-break:keep-all;">
+          사장 commands 만들기<br>
+          <span style="white-space:nowrap;">/run-company로 3명 실행</span>
+        </h1>
+        <div style="width:52px;height:3px;background:var(--accent);border-radius:2px;margin:6px 0;"></div>
+        <p style="font-size:22px;color:#aaaaaa;letter-spacing:0.02em;font-weight:400;">analyst · designer · reporter</p>
+      </div>
+    </section>
+
+    <!-- Slide 2: 후킹 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.14) 0%, transparent 70%);pointer-events:none;"></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;position:relative;">
+        <p class="context-label" data-step="1">이번 과정 전체에서</p>
+        <p class="impact-text" data-step="2" data-anim="pop">가장 핵심적인 순간</p>
+        <p class="subtitle" data-step="3">명령 한 줄로 <span class="accent-text" style="font-weight:700;">AI 회사</span>가 움직인다</p>
+      </div>
+      <div class="speaker-notes">
+        지난 강의에서 AI 직원 3명을 각각 설계하고 단독 동작을 검증했습니다.
+        이번 강의에서는 그 직원들을 명령 한 번으로 순서대로 실행하는 파이프라인을 완성합니다.
+        이 강의가 이 과정 전체에서 가장 핵심적인 순간입니다.
+      </div>
+    </section>
+
+    <!-- Slide 2: 오늘 끝나면 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:32px;text-align:center;width:100%;">
+        <p class="context-label" data-step="1">오늘 강의가 끝나면</p>
+        <div class="terminal" data-step="2" data-anim="pop">
+          <div class="terminal-chrome">
+            <span class="terminal-dot" style="background:#FF5F56;"></span>
+            <span class="terminal-dot" style="background:#FFBD2E;"></span>
+            <span class="terminal-dot" style="background:#27C93F;"></span>
+          </div>
+          <div class="terminal-body">
+            <span class="terminal-prompt">&gt;</span> <span class="terminal-cmd">/run-company @파일명</span>
+          </div>
+        </div>
+        <p class="subtitle" data-step="3">분석부터 보고서까지 <span class="accent-text" style="font-weight:700;">한 줄로 완성</span></p>
+      </div>
+      <div class="speaker-notes">
+        오늘 강의가 끝나면 /run-company @파일명 한 줄로 데이터 분석부터 보고서 저장까지 자동으로 완성되는 AI 회사가 완성됩니다.
+      </div>
+    </section>
+
+    <!-- Slide 3: commands vs Skill -->
+    <section class="slide" data-layout="two-column" data-total-steps="3">
+      <h2 class="heading" data-step="1" style="opacity:0;">commands와 Skill의 차이</h2>
+      <div class="slide-body">
+        <div class="card" data-step="2">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="font-size:32px;">🧠</span>
+            <span class="card-title" style="margin:0;">Skill</span>
+          </div>
+          <div class="card-body">
+            <div style="margin-bottom:8px;">• <span class="white-text">자동 호출</span>되는 작업 절차</div>
+            <div style="margin-bottom:8px;">• 상황에 맞게 Claude가 꺼내 씀</div>
+            <div>• <span class="accent-text" style="font-weight:700;">직원</span> 역할</div>
+          </div>
+        </div>
+        <div class="card" data-step="3" style="border-color:rgba(255,85,0,0.35);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="font-size:32px;">📋</span>
+            <span class="card-title" style="margin:0;">commands</span>
+          </div>
+          <div class="card-body">
+            <div style="margin-bottom:8px;">• <span class="white-text">명시적 실행</span> 명령어 파일</div>
+            <div style="margin-bottom:8px;">• 여러 Skill을 순서대로 호출</div>
+            <div>• <span class="accent-text" style="font-weight:700;">사장</span> 역할</div>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        Skill은 Claude Code가 상황에 맞게 자동으로 불러오는 작업 절차입니다. 직원 역할이에요.
+        commands는 사람이 명시적으로 실행하는 명령어 파일입니다. 여러 Skill을 순서대로 호출하는 파이프라인에 적합해요. 사장 역할이죠.
+      </div>
+    </section>
+
+    <!-- Slide 4: 실습 준비 -->
+    <section class="slide" data-layout="title-content" data-total-steps="2">
+      <h2 class="heading" data-step="1" style="opacity:0;">실습 준비 — 직원 3명 확인</h2>
+      <div data-step="2" style="width:100%;display:flex;justify-content:center;">
+        <div class="tree" style="max-width:560px;">
+.claude/
+└── skills/
+    ├── analyst/<span class="highlight">SKILL.md</span>    <span class="label">← 직원 1</span>
+    ├── designer/<span class="highlight">SKILL.md</span>   <span class="label">← 직원 2</span>
+    └── reporter/<span class="highlight">SKILL.md</span>   <span class="label">← 직원 3</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        지난 강의에서 만든 SKILL.md 3개가 폴더에 있는지 확인해 주세요. 3개 모두 있으면 실습을 시작합니다.
+      </div>
+    </section>
+
+    <!-- Slide 5: run-company.md 작성 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;width:100%;">
+        <p class="context-label" data-step="1">1단계. 사장 명령어 파일 작성</p>
+        <div class="terminal" data-step="2" style="max-width:580px;">
+          <div class="terminal-chrome">
+            <span class="terminal-dot" style="background:#FF5F56;"></span>
+            <span class="terminal-dot" style="background:#FFBD2E;"></span>
+            <span class="terminal-dot" style="background:#27C93F;"></span>
+          </div>
+          <div class="terminal-body" style="font-size:18px;">
+            <span class="terminal-muted"># 경로</span><br>
+            .claude/commands/<span class="terminal-prompt">run-company.md</span>
+          </div>
+        </div>
+        <p class="subtitle" data-step="3">analyst → designer → reporter <span class="accent-text" style="font-weight:700;">순서</span>를 정의</p>
+      </div>
+      <div class="speaker-notes">
+        .claude/commands/ 폴더에 run-company.md 파일을 만듭니다. 이 파일이 세 직원을 순서대로 호출하는 파이프라인이에요.
+      </div>
+    </section>
+
+    <!-- Slide 6: 파이프라인 흐름 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <h2 class="heading" data-step="1" style="opacity:0;">파이프라인 — 3단계 흐름</h2>
+      <div style="display:flex;flex-direction:column;gap:20px;align-items:center;width:100%;">
+        <div class="flow-row">
+          <div class="flow-node" data-step="2">
+            <span class="flow-icon">📊</span>
+            <span class="flow-name">analyst</span>
+            <span class="flow-role">데이터 분석</span>
+          </div>
+          <span class="flow-arrow" data-step="3">→</span>
+          <div class="flow-node" data-step="3">
+            <span class="flow-icon">🎨</span>
+            <span class="flow-name">designer</span>
+            <span class="flow-role">차트·대시보드</span>
+          </div>
+          <span class="flow-arrow" data-step="4">→</span>
+          <div class="flow-node" data-step="4">
+            <span class="flow-icon">📝</span>
+            <span class="flow-name">reporter</span>
+            <span class="flow-role">최종 보고서</span>
+          </div>
+        </div>
+        <div class="highlight-box" data-step="4" style="text-align:center;">
+          <span class="body-text" style="color:var(--text);">각 단계 완료 후 <span class="accent-text" style="font-weight:700;">파일 생성 여부 검증</span> → 없으면 중단</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        파이프라인은 세 단계로 흐릅니다. analyst가 분석 결과를 만들면 designer가 그걸 받아 차트와 대시보드를 만들고, reporter가 최종 보고서를 작성합니다.
+        각 단계가 끝날 때마다 다음 단계에 필요한 파일이 생성됐는지 확인하고, 없으면 파이프라인을 중단해요.
+      </div>
+    </section>
+
+    <!-- Slide 7: /run-company 실행 -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;width:100%;">
+        <p class="context-label" data-step="1">2단계. 파이프라인 가동</p>
+        <div class="terminal" data-step="2" data-anim="pop">
+          <div class="terminal-chrome">
+            <span class="terminal-dot" style="background:#FF5F56;"></span>
+            <span class="terminal-dot" style="background:#FFBD2E;"></span>
+            <span class="terminal-dot" style="background:#27C93F;"></span>
+          </div>
+          <div class="terminal-body" style="font-size:22px;">
+            <span class="terminal-prompt">&gt;</span> <span class="terminal-cmd">/run-company @sales-data.csv</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        /clear로 초기화하고, /run-company @sales-data.csv 를 입력합니다. Enter를 누르고 화면을 주목해 주세요.
+      </div>
+    </section>
+
+    <!-- Slide 8: 실행 진행 상황 -->
+    <section class="slide" data-layout="title-content" data-total-steps="5">
+      <h2 class="heading" data-step="1" style="opacity:0;">세 직원이 순서대로 일한다</h2>
+      <div class="terminal" style="max-width:600px;">
+        <div class="terminal-chrome">
+          <span class="terminal-dot" style="background:#FF5F56;"></span>
+          <span class="terminal-dot" style="background:#FFBD2E;"></span>
+          <span class="terminal-dot" style="background:#27C93F;"></span>
+        </div>
+        <div class="terminal-body" style="font-size:18px;line-height:2;min-height:280px;">
+          <div data-step="1" style="display:block;">🏢 <span class="accent-text" style="font-weight:700;">AI 회사 가동 시작</span></div>
+          <div data-step="1" style="display:block;"><span class="terminal-muted">📂 분석 파일: sales-data.csv</span></div>
+          <div data-step="2" style="display:block;margin-top:6px;"><span class="terminal-ok">✅ 직원 1 (데이터 담당) 완료</span></div>
+          <div data-step="3" style="display:block;"><span class="terminal-ok">✅ 직원 2 (디자인 담당) 완료</span></div>
+          <div data-step="4" style="display:block;"><span class="terminal-ok">✅ 직원 3 (보고서 담당) 완료</span></div>
+          <div data-step="5" data-anim="pop" style="display:block;margin-top:10px;font-weight:700;">🎉 <span class="accent-text">AI 회사 업무 완료</span></div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        "🏢 AI 회사 가동 시작" 메시지가 출력되면서 파이프라인이 시작됩니다.
+        첫 번째 직원 analyst가 실행되고, 완료되면 두 번째 직원 designer, 그다음 reporter 순서로 실행됩니다.
+        "🎉 AI 회사 업무 완료" 메시지가 출력되면 파이프라인이 성공한 겁니다.
+      </div>
+    </section>
+
+    <!-- Slide 9: 결과물 검증 -->
+    <section class="slide" data-layout="title-content" data-total-steps="4">
+      <h2 class="heading" data-step="1" style="opacity:0;">3단계. 결과물 3개 검증</h2>
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:600px;">
+        <div class="card" data-step="2" style="display:flex;align-items:center;gap:16px;padding:18px 24px;">
+          <span style="font-size:32px;">📊</span>
+          <div style="flex:1;text-align:left;">
+            <div style="font-size:20px;font-weight:700;color:var(--accent);">analysis-result.md</div>
+            <div style="font-size:16px;color:var(--subtext);">기초 통계 + 핵심 인사이트</div>
+          </div>
+        </div>
+        <div class="card" data-step="3" style="display:flex;align-items:center;gap:16px;padding:18px 24px;">
+          <span style="font-size:32px;">🖼️</span>
+          <div style="flex:1;text-align:left;">
+            <div style="font-size:20px;font-weight:700;color:var(--accent);">dashboard.html</div>
+            <div style="font-size:16px;color:var(--subtext);">핵심 지표 + 차트 3종 대시보드</div>
+          </div>
+        </div>
+        <div class="card" data-step="4" style="display:flex;align-items:center;gap:16px;padding:18px 24px;">
+          <span style="font-size:32px;">📝</span>
+          <div style="flex:1;text-align:left;">
+            <div style="font-size:20px;font-weight:700;color:var(--accent);">final-report.md</div>
+            <div style="font-size:16px;color:var(--subtext);">전체 요약 → 종합 의견까지</div>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        analysis-result.md는 analyst의 작품. 기초 통계와 핵심 인사이트가 담겨 있어야 합니다.
+        dashboard.html은 designer의 작품. 브라우저에서 열어 지표 카드와 차트 3종을 확인합니다.
+        final-report.md는 reporter의 작품. 전체 요약부터 종합 의견까지 보고서 형태로 완성되어 있어야 합니다.
+      </div>
+    </section>
+
+    <!-- Slide 10: 재사용의 가치 -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;width:100%;">
+        <p class="context-label" data-step="1">새 데이터가 생길 때마다</p>
+        <div class="terminal" data-step="2" data-anim="pop" style="max-width:580px;">
+          <div class="terminal-chrome">
+            <span class="terminal-dot" style="background:#FF5F56;"></span>
+            <span class="terminal-dot" style="background:#FFBD2E;"></span>
+            <span class="terminal-dot" style="background:#27C93F;"></span>
+          </div>
+          <div class="terminal-body" style="font-size:20px;">
+            <span class="terminal-prompt">&gt;</span> <span class="terminal-cmd">/run-company @<span class="accent-text">new-data.csv</span></span>
+          </div>
+        </div>
+        <p class="subtitle" data-step="3"><span class="accent-text" style="font-weight:700;">파일명만</span> 바꾸면 동일 파이프라인 재적용</p>
+      </div>
+      <div class="speaker-notes">
+        파이프라인의 진짜 가치는 재사용입니다. 새로운 데이터가 생길 때마다 파일명만 바꿔 이 한 줄을 입력하면 됩니다.
+        지난 강의들에서 각각 입력했던 프롬프트 전체가 이 한 줄로 실행됩니다.
+      </div>
+    </section>
+
+    <!-- Slide 11: MCP + Skill + commands 통합 -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <h2 class="heading" data-step="1" style="opacity:0;">MCP + Skill + commands 통합</h2>
+      <div data-step="2" style="width:100%;max-width:600px;">
+        <div class="terminal">
+          <div class="terminal-chrome">
+            <span class="terminal-dot" style="background:#FF5F56;"></span>
+            <span class="terminal-dot" style="background:#FFBD2E;"></span>
+            <span class="terminal-dot" style="background:#27C93F;"></span>
+          </div>
+          <div class="terminal-body" style="font-size:16px;line-height:1.9;">
+            <span class="terminal-muted"># run-company.md 4단계 추가</span><br>
+            <span class="terminal-prompt">### 4단계: Notion 저장</span><br>
+            final-report.md 내용을 <br>
+            <span class="accent-text">Notion에 자동 페이지 생성</span>
+          </div>
+        </div>
+      </div>
+      <div class="pill-box" data-step="3">
+        <span style="font-size:26px;">🔗</span>
+        <span>MCP · Skill · commands 모두 연결</span>
+      </div>
+      <div class="speaker-notes">
+        5-3강에서 연결한 Notion MCP가 있다면 보고서가 Notion에도 자동으로 저장됩니다.
+        MCP와 Skill과 commands가 모두 연결되는 지점이에요. 이게 오늘 과정의 꽃입니다.
+      </div>
+    </section>
+
+    <!-- Slide 12: 전체 구조 -->
+    <section class="slide" data-layout="title-content" data-total-steps="2">
+      <h2 class="heading" data-step="1" style="opacity:0;">AI 회사 전체 구조</h2>
+      <div data-step="2" style="width:100%;display:flex;justify-content:center;">
+        <div class="tree">
+claude-practice/
+├── .claude/
+│   ├── skills/
+│   │   ├── analyst/SKILL.md     <span class="label">← 직원 1</span>
+│   │   ├── designer/SKILL.md    <span class="label">← 직원 2</span>
+│   │   └── reporter/SKILL.md    <span class="label">← 직원 3</span>
+│   └── commands/
+│       └── <span class="highlight">run-company.md</span>       <span class="label">← 사장</span>
+├── sales-data.csv               <span class="label">← 입력</span>
+├── analysis-result.md
+├── analysis-data.csv
+├── chart-bar.png / chart-line.png / chart-pie.png
+├── dashboard.html
+└── final-report.md              <span class="label">← 최종</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        사장인 여러분이 /run-company @파일명 한 줄을 입력하면, 직원 3명이 순서대로 일하고 7개의 결과물이 만들어집니다.
+      </div>
+    </section>
+
+    <!-- Slide 13: 오늘 배운 것 정리 -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:18px;width:100%;max-width:640px;">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;margin-bottom:8px;">
+          <span style="font-size:48px;">✅</span>
+          <p class="context-label">오늘 배운 거 정리해 볼게요</p>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">1번째</span>
+          <span class="indexed-content">commands와 Skill의 차이</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">2번째</span>
+          <span class="indexed-content">run-company.md 파일 작성</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">3번째</span>
+          <span class="indexed-content">한 줄로 직원 3명 순서대로 실행</span>
+        </div>
+        <div class="indexed-item">
+          <span class="indexed-num">4번째</span>
+          <span class="indexed-content">결과물 7개 자동 생성 파이프라인</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        commands와 Skill의 차이를 이해하고, run-company.md commands 파일을 작성했습니다.
+        /run-company @sales-data.csv 한 줄로 analyst → designer → reporter가 순서대로 실행되는 파이프라인을 완성했어요.
+        결과물 7개를 검증하고, 새 데이터로 재실행하는 것까지 확인했습니다.
+        다음 강의는 챕터 5의 마지막 강의입니다. 지금까지 배운 모든 것을 연결해서 전체 파이프라인을 최종으로 통합 실행합니다.
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    el.classList.toggle('visible', +el.dataset.step <= n);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    anims = [
+      nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+      cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+    ];
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+})();
+</script>
+
+</body>
+</html>

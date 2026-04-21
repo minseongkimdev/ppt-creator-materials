@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>클로드 코드 입문 — 핵심 개념 23가지</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #aaaaaa;
+  --muted:    #555555;
+  --accent:   #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --blue:     #4D9FFF;
+  --red:      #FF2D55;
+}
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 48px 320px; gap: 28px;
+  text-align: center; align-items: start; justify-items: center;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="summary"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 48px 320px; gap: 20px;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 14px; color: var(--accent); letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; }
+.context-label { font-size: 20px; color: #555555; text-align: center; letter-spacing: 0.02em; font-weight: 400; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); }
+.caption  { font-size: 17px; color: var(--muted); }
+.impact-text { font-size: 88px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; }
+
+/* ── 카드 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.3);
+  border-radius: 14px;
+  padding: 22px 32px;
+}
+
+/* ── 파트 인디케이터 ── */
+.part-tag {
+  font-size: 12px; letter-spacing: 0.18em;
+  font-weight: 700; text-transform: uppercase;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.5s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 250ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 400ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 550ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 700ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 850ms; }
+.slide.active .auto-reveal > *:nth-child(7) { animation-delay: 1000ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.9);
+  color: var(--text); padding: 14px 40px;
+  font-size: 15px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 28vh; overflow-y: auto;
+}
+
+/* ── 인덱스 아이템 (summary용) ── */
+.indexed-item {
+  display: flex; align-items: center; gap: 24px;
+  background: #0d0d0d; border-left: 4px solid var(--accent);
+  border-radius: 10px; padding: 16px 28px; width: 100%;
+}
+.indexed-num {
+  font-size: 20px; font-weight: 800; color: var(--accent);
+  min-width: 72px; text-align: center; flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 22px; color: var(--text); line-height: 1.4; text-align: left;
+}
+.indexed-sub {
+  font-size: 14px; color: #555; margin-top: 2px;
+}
+
+/* ── 섹션 배경 그라디언트 ── */
+.section-bg-green  { background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(0,255,135,0.08) 0%, transparent 70%); }
+.section-bg-yellow { background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(255,230,0,0.08) 0%, transparent 70%); }
+.section-bg-blue   { background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(77,159,255,0.08) 0%, transparent 70%); }
+.section-bg-red    { background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(255,45,85,0.08) 0%, transparent 70%); }
+
+/* ── 막대 그래프 ── */
+.bar-chart { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.bar-row   { display: flex; align-items: center; gap: 20px; }
+.bar-lbl   { font-size: 22px; font-weight: 700; min-width: 90px; text-align: right; color: #aaa; flex-shrink: 0; }
+.bar-track { flex: 1; height: 52px; background: #1e1e1e; border-radius: 8px; overflow: hidden; }
+.bar-fill  {
+  height: 100%; border-radius: 8px; width: 0;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 18px;
+  font-size: 20px; font-weight: 700; color: #000; white-space: nowrap;
+  animation: barFill 1.1s cubic-bezier(0.22,1,0.36,1) forwards;
+  animation-delay: 0.3s;
+}
+.bar-fill.accent-bar { background: var(--accent); color: #fff; }
+.bar-fill.white-bar  { background: #e8e8e8; color: #111; }
+@keyframes barFill {
+  from { width: 0; }
+  to   { width: var(--bar-w, 80%); }
+}
+
+/* ── 파트 카드 (Agenda) ── */
+.part-card {
+  display: flex; align-items: center; gap: 20px;
+  padding: 18px 24px;
+  background: #0d0d0d;
+  border-radius: 12px;
+  width: 100%;
+}
+.part-card-num {
+  font-size: 26px; font-weight: 800; min-width: 52px; text-align: center; flex-shrink: 0;
+}
+.part-card-title { font-size: 24px; color: #fff; font-weight: 600; }
+.part-card-sub   { font-size: 14px; color: #555; margin-top: 2px; }
+.part-card-count { font-size: 14px; color: #333; margin-left: auto; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 1 · 타이틀 (블랙 + starburst)
+    ══════════════════════════════════════════════════ -->
+    <section class="slide active" data-layout="title" data-total-steps="0"
+      style="background:#000; justify-content:center; align-items:center; padding:0;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%,rgba(255,85,0,0.14) 0%,transparent 70%);pointer-events:none;"></div>
+      <svg width="500" height="500" viewBox="0 0 500 500" style="position:absolute;">
+        <g stroke="#FF5500" stroke-width="1" opacity="0.22">
+          <line x1="250" y1="250" x2="250" y2="20"/>
+          <line x1="250" y1="250" x2="250" y2="480"/>
+          <line x1="250" y1="250" x2="20" y2="250"/>
+          <line x1="250" y1="250" x2="480" y2="250"/>
+          <line x1="250" y1="250" x2="87" y2="87"/>
+          <line x1="250" y1="250" x2="413" y2="413"/>
+          <line x1="250" y1="250" x2="413" y2="87"/>
+          <line x1="250" y1="250" x2="87" y2="413"/>
+          <line x1="250" y1="250" x2="168" y2="30"/>
+          <line x1="250" y1="250" x2="332" y2="470"/>
+          <line x1="250" y1="250" x2="470" y2="168"/>
+          <line x1="250" y1="250" x2="30" y2="332"/>
+          <line x1="250" y1="250" x2="30" y2="168"/>
+          <line x1="250" y1="250" x2="470" y2="332"/>
+          <line x1="250" y1="250" x2="168" y2="470"/>
+          <line x1="250" y1="250" x2="332" y2="30"/>
+          <line x1="250" y1="250" x2="48" y2="120"/>
+          <line x1="250" y1="250" x2="452" y2="380"/>
+          <line x1="250" y1="250" x2="380" y2="48"/>
+          <line x1="250" y1="250" x2="120" y2="452"/>
+        </g>
+      </svg>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 2 · 인트로 훅
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <p class="context-label" data-step="1">클로드 코드, 설치까지 했는데...</p>
+        <p class="impact-text" data-step="2" data-anim="pop">막막하셨나요?</p>
+        <div data-step="3" data-anim="fast">
+          <p style="font-size:28px;color:#aaa;line-height:1.7;">저도 처음엔 그랬어요.<br>그게 당연한 거예요.</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        혹시 클로드 코드 써보고 싶어서 설치까지 했는데 막상 켜보니까 어디서부터 손대야 할지 모르겠는 분 계세요?
+        유튜브에서 "클로드 코드 튜토리얼" 찾아봤는데 MCP, RAG, 컨텍스트 윈도우… 어려운 용어가 나와서 꺼버린 분?
+        저도 개발 처음 시작할 때 비슷한 심정이었습니다. 근데 돌이켜 보면 그게 당연한 거였어요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 3 · 오늘의 4파트 안내
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <p class="eyebrow">오늘의 여정</p>
+        <h2 style="font-size:40px;font-weight:700;color:#fff;">딱 필요한 만큼만, 순서대로</h2>
+      </div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:14px;width:100%;">
+        <div class="part-card" style="border-left:4px solid #00FF87;">
+          <span class="part-card-num" style="color:#00FF87;">01</span>
+          <div><div class="part-card-title">나만의 코딩 작업실 세팅</div><div class="part-card-sub">에디터, 터미널, CLI, Repo, Git, GitHub</div></div>
+          <span class="part-card-count">6개 개념</span>
+        </div>
+        <div class="part-card" style="border-left:4px solid #FFE600;">
+          <span class="part-card-num" style="color:#FFE600;">02</span>
+          <div><div class="part-card-title">AI와 대화하기</div><div class="part-card-sub">프롬프트, 역할부여, CLAUDE.md, 컨텍스트 윈도우, 토큰, 등급</div></div>
+          <span class="part-card-count">6개 개념</span>
+        </div>
+        <div class="part-card" style="border-left:4px solid #4D9FFF;">
+          <span class="part-card-num" style="color:#4D9FFF;">03</span>
+          <div><div class="part-card-title">시스템의 비밀</div><div class="part-card-sub">프론트엔드, 백엔드, API, MCP, JSON, RAG</div></div>
+          <span class="part-card-count">6개 개념</span>
+        </div>
+        <div class="part-card" style="border-left:4px solid #FF2D55;">
+          <span class="part-card-num" style="color:#FF2D55;">04</span>
+          <div><div class="part-card-title">프로의 기술</div><div class="part-card-sub">자동화 도구, 작업 모드, Sub-agent, 세션 복구, 배포</div></div>
+          <span class="part-card-count">5개 개념</span>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        총 네 파트입니다. 작업 환경 세팅하고, AI랑 대화하는 법 익히고, 시스템 원리 이해하고, 마지막엔 실전 팁까지.
+        이 영상을 끝까지 보고 이 순서 그대로 이해하면 클로드 코드를 바로 사용하실 수 있을거에요. 바로 시작할게요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 4 · SECTION — PART 1
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;" class="section-bg-green"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;position:relative;">
+        <p style="font-size:13px;color:#00FF87;letter-spacing:0.25em;font-weight:700;text-transform:uppercase;">PART 01</p>
+        <h1 style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;">나만의 코딩<br>작업실 세팅</h1>
+        <p style="font-size:24px;color:#555;">공방을 열기 전에 공구부터 이해해요</p>
+      </div>
+      <div class="speaker-notes">
+        클로드 코드 시작하기 전에, 내 컴퓨터 안에 무엇이 필요한지부터 알아야 해요.
+        공방에서 일하려면 작업대, 공구, 서랍장이 있어야 하잖아요. 코딩도 마찬가지예요. 환경부터 이해하면 나머지가 훨씬 쉬워집니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 5 · 개념 01 · 에디터 VS Code
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">에디터</h2>
+        <p style="font-size:22px;color:#555;">Editor — VS Code / Cursor</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Monitor -->
+            <rect x="10" y="12" width="80" height="58" rx="5" stroke="#FF5500" stroke-width="3"/>
+            <!-- Stand -->
+            <line x1="40" y1="70" x2="60" y2="70" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <line x1="33" y1="80" x2="67" y2="80" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <!-- Code lines -->
+            <line x1="22" y1="32" x2="55" y2="32" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="22" y1="44" x2="70" y2="44" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="22" y1="56" x2="48" y2="56" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Bullet dots -->
+            <circle cx="17" cy="32" r="2.5" fill="#FF5500"/>
+            <circle cx="17" cy="44" r="2.5" fill="#FF5500"/>
+            <circle cx="17" cy="56" r="2.5" fill="#FF5500"/>
+          </svg>
+          <p class="context-label">코딩 전용 메모장</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"안녕하세여" 치면 빨간 줄 긋는<br>맞춤법 검사기처럼 — 코드의 오타를 잡고<br>자동완성까지 해줘요</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">VS Code (기본) · Cursor (AI 탑재 버전)</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">클로드 코드 + 에디터 = 결과물을 눈으로 바로 확인</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        코딩 전용 메모장이에요. 일반 메모장이랑 뭐가 다르냐고요?
+        여러분이 "안녕하세여"라고 치면 빨간 줄 그어주는 맞춤법 검사기 있잖아요. 에디터는 코드에서 그걸 해줘요.
+        오타 잡아주고, 자동완성 해주고, 색깔로 구분까지 해줘서 읽기 편하게 만들어줍니다.
+        대표적인 게 VS Code고, Cursor는 여기에 AI 기능을 더 얹은 버전이에요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 6 · 개념 02 · 터미널
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">터미널</h2>
+        <p style="font-size:22px;color:#555;">Terminal — 까만 창, 흰 글자</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Terminal window -->
+            <rect x="8" y="15" width="84" height="68" rx="7" stroke="#FF5500" stroke-width="3"/>
+            <!-- Title bar -->
+            <line x1="8" y1="32" x2="92" y2="32" stroke="#FF5500" stroke-width="1.5" opacity="0.4"/>
+            <!-- Dots -->
+            <circle cx="21" cy="23" r="3.5" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <circle cx="34" cy="23" r="3.5" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <circle cx="47" cy="23" r="3.5" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <!-- Prompt > -->
+            <polyline points="18,52 27,58 18,64" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Cursor line -->
+            <line x1="31" y1="64" x2="48" y2="64" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <!-- Command text -->
+            <line x1="31" y1="52" x2="72" y2="52" stroke="#FF5500" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+            <line x1="31" y1="58" x2="60" y2="58" stroke="#FF5500" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">글자로 컴퓨터에게 말 거는 창</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">카카오톡이랑 원리가 같아요<br>내가 타이핑하면 컴퓨터가 읽고 실행</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">클로드 코드는 바로 이 터미널에서 돌아가요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">오늘부터 "컴퓨터랑 문자하는 창"으로 생각하세요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        까만 창에 흰 글자 나오는 거, 본 적 있죠? 그게 터미널이에요.
+        마우스로 클릭클릭 하는 대신, 글자로 컴퓨터한테 말을 거는 창이에요.
+        처음엔 낯설어 보이는데, 사실 카카오톡이랑 원리가 같아요. 내가 타이핑하면 컴퓨터가 읽고 실행하는 거거든요.
+        클로드 코드는 바로 이 터미널에서 돌아가요.
+        터미널이 무서우셨다면, 오늘부터 그냥 "컴퓨터랑 문자하는 창"으로 생각하세요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 7 · 개념 03 · CLI 명령어
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">명령어</h2>
+        <p style="font-size:22px;color:#555;">CLI — Command Line Interface</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- CLI lines -->
+            <rect x="8" y="18" width="84" height="64" rx="5" stroke="#FF5500" stroke-width="3"/>
+            <!-- Line 1 with prompt -->
+            <polyline points="16,38 24,43 16,48" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="28" y1="43" x2="78" y2="43" stroke="#FF5500" stroke-width="2" opacity="0.8" stroke-linecap="round"/>
+            <!-- Line 2 -->
+            <polyline points="16,55 24,60 16,65" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+            <line x1="28" y1="60" x2="66" y2="60" stroke="#FF5500" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+            <!-- Line 3 -->
+            <polyline points="16,70 24,75 16,80" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+            <line x1="28" y1="75" x2="52" y2="75" stroke="#FF5500" stroke-width="2" opacity="0.3" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">터미널에 입력하는 텍스트 주문서</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"파일 실행해", "이 폴더로 이동해"<br>"클로드 코드 시작해" — 글자로 지시하는 방식</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">자주 쓰는 명령어는 다섯 개도 안 돼요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">쓰다 보면 "이게 마우스보다 빠르네?" 하는 순간이 옵니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        터미널에 실제로 입력하는 텍스트 주문서예요.
+        "이 파일 실행해", "이 폴더로 이동해", "클로드 코드 시작해" — 이런 지시를 글자로 치는 방식을 CLI, 즉 Command Line Interface라고 해요.
+        처음엔 명령어가 영어라서 어색하게 느껴지는데, 자주 쓰는 건 다섯 개도 안 돼요.
+        쓰다 보면 "이게 마우스보다 빠르네?" 하는 순간이 옵니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 8 · 개념 04 · 저장소 Repo
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">저장소</h2>
+        <p style="font-size:22px;color:#555;">Repository — Repo</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Folder body -->
+            <path d="M12 38 L12 82 Q12 87 17 87 L83 87 Q88 87 88 82 L88 42 Q88 37 83 37 L52 37 L44 28 L17 28 Q12 28 12 33 Z" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Files inside -->
+            <line x1="26" y1="58" x2="74" y2="58" stroke="#FF5500" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+            <line x1="26" y1="68" x2="62" y2="68" stroke="#FF5500" stroke-width="2" opacity="0.45" stroke-linecap="round"/>
+            <line x1="26" y1="78" x2="50" y2="78" stroke="#FF5500" stroke-width="2" opacity="0.3" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">내 프로젝트 전용 폴더</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">코드 파일, 이미지, 설정 파일,<br>AI한테 주는 지침까지 — 프로젝트와 관련된 건 전부 여기에</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"레포 클론했어?" = "그 폴더 복사했어?"</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">그냥 전용 폴더예요. 어렵지 않아요.</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        내 프로젝트 파일이 담긴 일종의 전용 폴더예요.
+        코드 파일, 이미지, 설정 파일, AI한테 주는 지침까지 프로젝트와 관련된 건 전부 여기에 들어가요.
+        "레포 클론했어?"라는 말이 들리면 "아, 그 폴더 복사한 거구나" 하고 이해하면 됩니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 9 · 개념 05 · Git 버전관리
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">버전 관리</h2>
+        <p style="font-size:22px;color:#555;">Git — 프로젝트의 타임머신</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Main branch vertical -->
+            <line x1="35" y1="18" x2="35" y2="85" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <!-- Commits on main -->
+            <circle cx="35" cy="22" r="6" stroke="#FF5500" stroke-width="3" fill="#000"/>
+            <circle cx="35" cy="50" r="6" stroke="#FF5500" stroke-width="3" fill="#000"/>
+            <circle cx="35" cy="80" r="6" stroke="#FF5500" stroke-width="3" fill="#000"/>
+            <!-- Feature branch -->
+            <path d="M35 22 Q35 36 65 36 L65 64 Q65 78 35 80" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-dasharray="5,3"/>
+            <circle cx="65" cy="50" r="5" stroke="#FF5500" stroke-width="2.5" fill="#000"/>
+          </svg>
+          <p class="context-label">저장 기록을 날짜별, 작업별로 쌓는 도구</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">영상 편집의 Ctrl+Z 히스토리가<br>내 프로젝트 전체에 적용되는 버전</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"수정하기 전 상태로 돌아가줘"</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">클로드 코드가 코드를 막 수정했는데 이상하면 → Git으로 즉시 복구</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        프로젝트의 타임머신이에요.
+        클로드 코드가 코드를 막 수정했는데 뭔가 이상해졌다고 해봐요.
+        Git이 있으면 "수정하기 전 상태로 돌아가줘" 한 마디로 복구돼요.
+        영상 편집할 때 Ctrl+Z 히스토리 있잖아요. Git은 그게 내 컴퓨터 전체 프로젝트에 적용되는 버전이에요.
+        저장 기록을 날짜별, 작업별로 다 쌓아두는 도구입니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 10 · 개념 06 · GitHub 공유허브
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#00FF87;">◆ PART 01 · 코딩 작업실 세팅</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">공유 허브</h2>
+        <p style="font-size:22px;color:#555;">GitHub — 개발자들의 구글 드라이브</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Cloud shape -->
+            <path d="M28 68 Q14 68 14 54 Q14 40 28 40 Q29 26 42 22 Q56 18 63 30 Q74 27 78 38 Q90 38 90 54 Q90 68 76 68 Z" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Upload arrow -->
+            <line x1="50" y1="76" x2="50" y2="48" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <polyline points="40,58 50,48 60,58" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <p class="context-label">프로젝트를 온라인에 올려두는 공간</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">백업, 공유, 팀 협업까지<br>오픈소스 프로젝트가 모두 여기에</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">클로드 코드 소스코드도 GitHub에서 볼 수 있어요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">Git (로컬 타임머신) + GitHub (온라인 보관소)</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        Git으로 관리하는 그 폴더를 온라인에 올려두는 공간이에요.
+        개발자들의 구글 드라이브라고 보면 딱 맞아요.
+        내 프로젝트를 백업해두는 용도도 되고, 다른 사람 프로젝트를 가져다 쓸 수도 있고, 팀원이랑 같이 작업할 수도 있어요.
+        오픈소스 프로젝트들이 다 여기 올라와 있어서, 클로드 코드 실제 소스코드도 GitHub에서 볼 수 있습니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 11 · SECTION — PART 2
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;" class="section-bg-yellow"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;position:relative;">
+        <p style="font-size:13px;color:#FFE600;letter-spacing:0.25em;font-weight:700;text-transform:uppercase;">PART 02</p>
+        <h1 style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;">AI와<br>대화하기</h1>
+        <p style="font-size:24px;color:#555;">똑똑한 조수를 제대로 다루는 법</p>
+      </div>
+      <div class="speaker-notes">
+        작업 환경은 갖춰졌어요. 이제 클로드 코드한테 실제로 일을 시켜야 하는데,
+        어떻게 말해야 잘 듣는지, 기억은 어떻게 작동하는지, 요금은 어떻게 나가는지 이 파트에서 다 다룹니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 12 · 개념 07 · Prompt 지시어
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">지시어</h2>
+        <p style="font-size:22px;color:#555;">Prompt — AI에게 내리는 구체적인 요청</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Chat bubble -->
+            <path d="M18 18 Q18 12 24 12 L76 12 Q82 12 82 18 L82 62 Q82 68 76 68 L48 68 L38 80 L41 68 L24 68 Q18 68 18 62 Z" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Text lines -->
+            <line x1="28" y1="32" x2="72" y2="32" stroke="#FF5500" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+            <line x1="28" y1="44" x2="68" y2="44" stroke="#FF5500" stroke-width="2" opacity="0.55" stroke-linecap="round"/>
+            <line x1="28" y1="56" x2="56" y2="56" stroke="#FF5500" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">프롬프트 품질 = 결과물 품질</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"음식 주세요" vs<br>"해물 없는 거로, 맵지 않게 주세요"</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">구체적으로 말할수록 원하는 결과가 나와요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">AI도 식당 주문처럼 — 원하는 걸 정확히 말해야 원하는 게 나와요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI한테 내리는 구체적인 요청 사항이에요.
+        프롬프트 품질이 곧 결과물 품질이에요.
+        식당에 가서 "음식 주세요"라고 하면 뭐가 나올지 모르잖아요.
+        "오늘 저녁 메뉴 중에 해물 없는 거로, 맵지 않게 주세요"라고 해야 원하는 게 나오듯이,
+        AI도 구체적으로 말할수록 잘 알아들어요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 13 · 개념 08 · Persona 역할부여
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">역할 부여</h2>
+        <p style="font-size:22px;color:#555;">Persona / Role — AI에게 완장 달기</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Crown -->
+            <polyline points="28,34 34,16 50,28 66,16 72,34" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="25" y1="38" x2="75" y2="38" stroke="#FF5500" stroke-width="2.5"/>
+            <!-- Head -->
+            <circle cx="50" cy="56" r="15" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Body -->
+            <path d="M26 90 Q26 74 50 74 Q74 74 74 90" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">AI에게 "너는 누구야"라고 완장 달기</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"10년 차 백엔드 개발자야, 로그인 짜줘"<br>→ 깊이가 달라져요</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">상황에 맞게 역할을 바꿔주세요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">코드 리뷰 → "시니어 개발자" · 입문 설명 → "친절한 튜터"</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI한테 "너는 누구야"라고 완장을 달아주는 것이에요.
+        그냥 "로그인 코드 짜줘"라고 하는 것보다,
+        "너는 보안에 강한 10년 차 백엔드 개발자야. 로그인 코드 짜줘"라고 하면 대답의 깊이가 달라져요.
+        역할을 줄수록 AI가 그 역할에 맞는 관점으로 생각하거든요.
+        코드 리뷰 받고 싶을 땐 "시니어 개발자", 초보자 설명이 필요할 땐 "친절한 튜터"처럼 상황에 맞게 바꿔주세요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 14 · 개념 09 · CLAUDE.md
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">기억 저장소</h2>
+        <p style="font-size:22px;color:#555;">CLAUDE.md — AI의 수첩</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Notebook -->
+            <rect x="22" y="10" width="60" height="80" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <!-- Spiral binding -->
+            <line x1="22" y1="10" x2="22" y2="90" stroke="#FF5500" stroke-width="4"/>
+            <circle cx="22" cy="24" r="4.5" stroke="#FF5500" stroke-width="2.5" fill="#000"/>
+            <circle cx="22" cy="50" r="4.5" stroke="#FF5500" stroke-width="2.5" fill="#000"/>
+            <circle cx="22" cy="76" r="4.5" stroke="#FF5500" stroke-width="2.5" fill="#000"/>
+            <!-- Lines -->
+            <line x1="32" y1="34" x2="72" y2="34" stroke="#FF5500" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+            <line x1="32" y1="46" x2="72" y2="46" stroke="#FF5500" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+            <line x1="32" y1="58" x2="72" y2="58" stroke="#FF5500" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+            <line x1="32" y1="70" x2="58" y2="70" stroke="#FF5500" stroke-width="2" opacity="0.3" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">AI가 매번 기억하고 지켜주는 약속들</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"이 프로젝트에서는 항상 TypeScript 써줘"<br>"변수명은 영어로만" — 새 대화마다 기억</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">/init 명령어로 자동 생성 → 잘 써두는 게 핵심 습관</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">AI는 새 대화마다 기억을 잃어요. CLAUDE.md가 그 기억을 대신해요.</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI의 수첩이에요.
+        대화를 새로 시작할 때마다 AI는 이전 대화를 기억 못 해요.
+        근데 CLAUDE.md 파일에 중요한 내용을 미리 써두면
+        "이 프로젝트에서는 항상 TypeScript 써줘", "변수명은 영어로만"
+        이런 약속들을 AI가 매번 기억하고 지켜줘요.
+        /init 명령어 치면 자동으로 만들어지는 파일인데,
+        이거 잘 써두는 게 클로드 코드 잘 쓰는 핵심 습관 중 하나예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 15 · 개념 10 · Context Window
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">기억 용량</h2>
+        <p style="font-size:22px;color:#555;">Context Window — 대화의 총량</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Window frame -->
+            <rect x="8" y="16" width="84" height="68" rx="6" stroke="#FF5500" stroke-width="3"/>
+            <line x1="8" y1="32" x2="92" y2="32" stroke="#FF5500" stroke-width="1.5" opacity="0.4"/>
+            <!-- Fading content lines -->
+            <line x1="18" y1="46" x2="82" y2="46" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="18" y1="56" x2="82" y2="56" stroke="#FF5500" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+            <line x1="18" y1="66" x2="76" y2="66" stroke="#FF5500" stroke-width="1.5" opacity="0.4" stroke-linecap="round"/>
+            <line x1="18" y1="74" x2="64" y2="74" stroke="#FF5500" stroke-width="1" opacity="0.2" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">AI가 한 번에 머릿속에 담을 수 있는 분량</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">사람도 대화가 너무 길면 "아까 뭐라고 했죠?"<br>AI도 꽉 차면 초반 대화를 잊기 시작해요</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">코드가 많은 작업일수록 빨리 찬다</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">관리법은 파트 4에서 알려드릴게요 (/clear, /compact)</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI가 한 번에 머릿속에 담을 수 있는 대화의 총량이에요.
+        사람도 대화가 너무 길면 "아까 뭐라고 했죠?" 하잖아요.
+        AI도 똑같아요. 컨텍스트 윈도우가 꽉 차면 초반에 나눴던 대화 내용을 잊어버리기 시작해요.
+        특히 코드가 많이 쌓이는 작업할 때 이 한계가 빨리 차요.
+        이걸 관리하는 팁은 파트 4에서 알려드릴게요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 16 · 개념 11 · Tokens 사용료
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">사용료</h2>
+        <p style="font-size:22px;color:#555;">Tokens — 글자 수 기반 요금 단위</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Stack of coins -->
+            <ellipse cx="50" cy="30" rx="30" ry="10" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <line x1="20" y1="30" x2="20" y2="48" stroke="#FF5500" stroke-width="3"/>
+            <line x1="80" y1="30" x2="80" y2="48" stroke="#FF5500" stroke-width="3"/>
+            <ellipse cx="50" cy="48" rx="30" ry="10" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <line x1="20" y1="48" x2="20" y2="66" stroke="#FF5500" stroke-width="3"/>
+            <line x1="80" y1="48" x2="80" y2="66" stroke="#FF5500" stroke-width="3"/>
+            <ellipse cx="50" cy="66" rx="30" ry="10" stroke="#FF5500" stroke-width="3" fill="none"/>
+          </svg>
+          <p class="context-label">AI 데이터 요금 — 글자 수에 비례</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">카카오톡 많이 보내면 데이터 쓰듯<br>긴 프롬프트 + 긴 답변 = 토큰 더 소비</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">핵심만 짚는 게 결과도 좋고 비용도 아껴요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">불필요하게 길게 쓰는 것보다 정확하고 간결하게</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI가 읽고 쓰는 글자 수에 비례해서 나가는 요금 단위예요.
+        "토큰"이라고 하면 어렵게 들리는데, 그냥 데이터 요금이에요.
+        카카오톡 문자 많이 보내면 데이터 더 쓰는 것처럼,
+        AI한테 긴 프롬프트 보내고 긴 답변 받으면 토큰이 더 나가요.
+        불필요하게 길게 쓰는 것보다 핵심만 짚는 게 결과도 좋고 비용도 아끼는 방법입니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 17 · 개념 12 · Haiku / Sonnet / Opus
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FFE600;">◆ PART 02 · AI와 대화하기</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">AI 등급</h2>
+        <p style="font-size:22px;color:#555;">Haiku · Sonnet · Opus</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;gap:48px;align-items:flex-end;justify-content:center;">
+          <!-- Haiku: small -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <svg width="44" height="72" viewBox="0 0 44 72" fill="none">
+              <circle cx="22" cy="14" r="10" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+              <line x1="22" y1="24" x2="22" y2="48" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="10" y1="36" x2="34" y2="36" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="22" y1="48" x2="14" y2="64" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="22" y1="48" x2="30" y2="64" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:20px;font-weight:700;color:#FF5500;">Haiku</p>
+            <p style="font-size:14px;color:#555;">빠르고 저렴</p>
+            <p style="font-size:13px;color:#444;">알바생</p>
+          </div>
+          <!-- Sonnet: medium -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <svg width="56" height="88" viewBox="0 0 56 88" fill="none">
+              <circle cx="28" cy="16" r="13" stroke="#FF5500" stroke-width="3" fill="none"/>
+              <line x1="28" y1="29" x2="28" y2="58" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+              <line x1="12" y1="44" x2="44" y2="44" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+              <line x1="28" y1="58" x2="18" y2="78" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+              <line x1="28" y1="58" x2="38" y2="78" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:22px;font-weight:700;color:#FF5500;">Sonnet</p>
+            <p style="font-size:14px;color:#aaa;">밸런스 최고</p>
+            <p style="font-size:13px;color:#555;">대리님</p>
+          </div>
+          <!-- Opus: large with graduation cap -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <svg width="68" height="100" viewBox="0 0 68 100" fill="none">
+              <!-- Graduation cap -->
+              <polygon points="16,26 34,16 52,26 34,36" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+              <circle cx="34" cy="42" r="16" stroke="#FF5500" stroke-width="3" fill="none"/>
+              <line x1="34" y1="58" x2="34" y2="76" stroke="#FF5500" stroke-width="3.5" stroke-linecap="round"/>
+              <line x1="14" y1="68" x2="54" y2="68" stroke="#FF5500" stroke-width="3.5" stroke-linecap="round"/>
+              <line x1="34" y1="76" x2="22" y2="96" stroke="#FF5500" stroke-width="3.5" stroke-linecap="round"/>
+              <line x1="34" y1="76" x2="46" y2="96" stroke="#FF5500" stroke-width="3.5" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:24px;font-weight:700;color:#FF5500;">Opus</p>
+            <p style="font-size:14px;color:#aaa;">가장 똑똑함</p>
+            <p style="font-size:13px;color:#555;">교수님</p>
+          </div>
+        </div>
+        <p data-step="2" style="font-size:26px;color:#fff;line-height:1.6;">대부분의 작업에는 <span style="color:#FF5500;font-weight:700;">Sonnet</span>이 정답<br>Haiku는 반복 작업 · Opus는 복잡한 문제</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">권한에 맞게 골라 쓰면 비용과 품질 모두 잡아요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        클로드에는 세 가지 버전이 있어요. 알바생, 대리님, 교수님이라고 보면 돼요.
+        Haiku: 빠르고 저렴해요. 간단한 거 처리하는 알바생.
+        Sonnet: 속도랑 실력의 밸런스가 제일 좋아요. 대부분의 작업에는 이 대리님.
+        Opus: 가장 똑똑하고 가장 비싸요. 복잡한 설계나 검토할 때 부르는 교수님.
+        대부분의 상황에서 Sonnet이 정답이에요.
+        Haiku는 반복 작업, Opus는 정말 어려운 문제에서 꺼내세요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 18 · SECTION — PART 3
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;" class="section-bg-blue"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;position:relative;">
+        <p style="font-size:13px;color:#4D9FFF;letter-spacing:0.25em;font-weight:700;text-transform:uppercase;">PART 03</p>
+        <h1 style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;">시스템의<br>비밀</h1>
+        <p style="font-size:24px;color:#555;">앱이 돌아가는 원리 — 알면 세계가 달라진다</p>
+      </div>
+      <div class="speaker-notes">
+        클로드 코드로 실제로 뭔가를 만들면,
+        그게 어떤 구조로 이뤄져 있는지 알아야 제대로 지시할 수 있어요.
+        코드를 짜는 사람이 아니어도 이 개념은 알아두면 완전히 다른 세계가 열립니다.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 19 · 개념 13 · 프론트엔드
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">프론트엔드</h2>
+        <p style="font-size:22px;color:#555;">Front-end — 사용자 눈에 보이는 모든 것</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Monitor -->
+            <rect x="8" y="12" width="84" height="58" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <line x1="36" y1="70" x2="64" y2="70" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <line x1="28" y1="78" x2="72" y2="78" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            <!-- UI: nav bar -->
+            <rect x="16" y="20" width="68" height="10" rx="2" stroke="#FF5500" stroke-width="1.5" opacity="0.5"/>
+            <!-- UI: card block -->
+            <rect x="16" y="35" width="30" height="25" rx="3" stroke="#FF5500" stroke-width="2" opacity="0.8"/>
+            <!-- UI: button -->
+            <rect x="52" y="35" width="32" height="10" rx="4" stroke="#FF5500" stroke-width="2" opacity="0.7"/>
+            <!-- UI: text lines -->
+            <line x1="52" y1="50" x2="78" y2="50" stroke="#FF5500" stroke-width="1.5" opacity="0.4" stroke-linecap="round"/>
+            <line x1="52" y1="57" x2="70" y2="57" stroke="#FF5500" stroke-width="1.5" opacity="0.3" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">시계의 숫자판과 시침 — 사람이 읽는 부분</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">버튼, 텍스트, 화면 레이아웃<br>사용자의 눈에 보이는 건 다 프론트엔드</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"버튼 예쁘게 만들어줘" = 프론트엔드 작업</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">화면 구성, UI 디자인, 색상, 레이아웃 — 모두 여기</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        버튼, 텍스트, 화면 레이아웃 — 사용자의 눈에 보이는 건 다 프론트엔드예요.
+        시계 앞면의 숫자판과 시침처럼, 사람이 읽고 조작하는 부분이죠.
+        클로드 코드한테 "버튼 예쁘게 만들어줘", "화면 구성 바꿔줘"라고 시키면 이 영역을 건드리는 거예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 20 · 개념 14 · 백엔드
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">백엔드</h2>
+        <p style="font-size:22px;color:#555;">Back-end — 보이지 않는 엔진</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Server rack: 3 units -->
+            <rect x="14" y="14" width="72" height="20" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <rect x="14" y="40" width="72" height="20" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <rect x="14" y="66" width="72" height="20" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <!-- Status lights on each -->
+            <circle cx="26" cy="24" r="3" fill="none" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="36" cy="24" r="3" fill="#FF5500"/>
+            <circle cx="26" cy="50" r="3" fill="none" stroke="#FF5500" stroke-width="2"/>
+            <circle cx="36" cy="50" r="3" fill="#FF5500"/>
+            <circle cx="26" cy="76" r="3" fill="none" stroke="#FF5500" stroke-width="2"/>
+            <!-- Drive slots -->
+            <line x1="46" y1="22" x2="78" y2="22" stroke="#FF5500" stroke-width="1.5" opacity="0.4" stroke-linecap="round"/>
+            <line x1="46" y1="27" x2="78" y2="27" stroke="#FF5500" stroke-width="1.5" opacity="0.3" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">시계 뚜껑 안의 톱니바퀴 — 겉에서는 안 보이는 핵심</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">로그인 비밀번호 확인, DB에서 정보 꺼내오기<br>실제로 앱을 돌아가게 하는 부분</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">데이터가 저장되고 계산이 이뤄지는 모든 것</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">사용자는 못 보지만 — 없으면 앱이 죽어요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        데이터가 저장되고 계산이 이뤄지는 보이지 않는 모든 것이 백엔드예요.
+        시계 뚜껑 열면 나오는 톱니바퀴처럼, 겉에서는 안 보이지만 실제로 앱을 돌아가게 하는 핵심 부분이에요.
+        "로그인할 때 비밀번호 확인하는 로직", "데이터베이스에서 정보 꺼내오는 코드" 이런 게 다 백엔드예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 21 · 개념 15 · API
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">연결 고리</h2>
+        <p style="font-size:22px;color:#555;">API — Application Programming Interface</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Left app block -->
+            <rect x="8" y="28" width="32" height="44" rx="5" stroke="#FF5500" stroke-width="3"/>
+            <circle cx="24" cy="50" r="8" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <!-- Right app block -->
+            <rect x="60" y="28" width="32" height="44" rx="5" stroke="#FF5500" stroke-width="3"/>
+            <circle cx="76" cy="50" r="8" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <!-- Connection bridge -->
+            <line x1="40" y1="44" x2="60" y2="44" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="40" y1="56" x2="60" y2="56" stroke="#FF5500" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Arrows -->
+            <polyline points="54,40 60,44 54,48" stroke="#FF5500" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="46,52 40,56 46,60" stroke="#FF5500" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <p class="context-label">서로 다른 앱끼리 소통하는 약속</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">"내 구글 캘린더 일정 가져와줘"<br>"날씨 정보 알려줘" — 이게 가능한 이유</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"이렇게 물어보면 이렇게 답해줄게"라는 공개 약속</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">클로드 코드도 API를 통해 외부 서비스와 연결돼요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        서로 다른 앱끼리 소통할 때 쓰는 연결 고리예요.
+        "내 구글 캘린더 일정 가져와줘", "날씨 정보 알려줘"
+        이런 게 가능한 이유가 API 때문이에요.
+        각 서비스가 "이렇게 물어보면 이렇게 답해줄게"라는 약속을 공개해두는 거거든요.
+        클로드 코드도 이 API를 통해서 외부 서비스와 연결돼요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 22 · 개념 16 · MCP
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">통합 프로토콜</h2>
+        <p style="font-size:22px;color:#555;">MCP — Model Context Protocol</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Hub center -->
+            <circle cx="50" cy="50" r="13" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Spokes + outer nodes -->
+            <line x1="50" y1="37" x2="50" y2="20" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="50" cy="16" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+
+            <line x1="61" y1="42" x2="74" y2="28" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="78" cy="24" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+
+            <line x1="63" y1="57" x2="76" y2="70" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="80" cy="74" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+
+            <line x1="50" y1="63" x2="50" y2="78" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="50" cy="82" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+
+            <line x1="37" y1="57" x2="24" y2="70" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="20" cy="74" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+
+            <line x1="39" y1="42" x2="26" y2="28" stroke="#FF5500" stroke-width="2.5"/>
+            <circle cx="22" cy="24" r="6" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+          </svg>
+          <p class="context-label">앤트로픽이 만든 표준 연결 방식</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">API: "노션 페이지 하나 읽어와"<br>MCP: "전체 프로젝트 파악해서 주간 보고서 써줘"</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">요즘 클로드 코드 관련 가장 뜨거운 키워드</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">AI가 여러 앱을 자유자재로 드나들며 데이터를 읽고 조작</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        앤트로픽이 만든 표준 연결 방식인데,
+        AI가 여러 앱을 자유자재로 드나들면서 데이터를 읽고 조작할 수 있게 해줘요.
+        API로는 "노션 페이지 하나 읽어와"가 가능하다면,
+        MCP로는 "노션 전체 프로젝트 파악해서 주간 보고서 써줘"가 가능해요.
+        요즘 클로드 코드 관련해서 제일 뜨거운 키워드 중 하나예요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 23 · 개념 17 · JSON
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">데이터 규격</h2>
+        <p style="font-size:22px;color:#555;">JSON — 컴퓨터가 읽는 정리 형식</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Curly braces -->
+            <path d="M38 12 Q26 12 26 24 L26 42 Q26 50 16 50 Q26 50 26 58 L26 76 Q26 88 38 88" stroke="#FF5500" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <path d="M62 12 Q74 12 74 24 L74 42 Q74 50 84 50 Q74 50 74 58 L74 76 Q74 88 62 88" stroke="#FF5500" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- Key-value pairs inside -->
+            <line x1="36" y1="35" x2="64" y2="35" stroke="#FF5500" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+            <line x1="36" y1="50" x2="64" y2="50" stroke="#FF5500" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+            <line x1="36" y1="65" x2="64" y2="65" stroke="#FF5500" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">컴퓨터끼리 정보를 주고받는 약속된 틀</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">이름: 홍길동, 나이: 20, 직업: 개발자<br>→ 컴퓨터가 읽기 좋게 정해진 형식으로 정리</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"이 내용 JSON 형식으로 만들어줘" → 클로드가 다 해줘요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">직접 쓸 줄 몰라도 전혀 문제없어요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        컴퓨터끼리 정보를 주고받을 때 쓰는 약속된 정리 형식이에요.
+        예를 들면 이름은 홍길동, 나이는 20, 직업은 개발자 —
+        이걸 컴퓨터가 읽기 좋게 정해진 틀로 써놓은 거예요.
+        직접 쓸 줄 몰라도 전혀 문제없어요.
+        "이 내용 JSON 형식으로 만들어줘" 하면 클로드가 다 해줘요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 24 · 개념 18 · RAG
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#4D9FFF;">◆ PART 03 · 시스템의 비밀</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">지식 검색</h2>
+        <p style="font-size:22px;color:#555;">RAG — Retrieval-Augmented Generation</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Book -->
+            <rect x="8" y="14" width="52" height="72" rx="3" stroke="#FF5500" stroke-width="3"/>
+            <line x1="8" y1="14" x2="8" y2="86" stroke="#FF5500" stroke-width="5"/>
+            <!-- Pages -->
+            <line x1="18" y1="32" x2="50" y2="32" stroke="#FF5500" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+            <line x1="18" y1="44" x2="50" y2="44" stroke="#FF5500" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+            <line x1="18" y1="56" x2="42" y2="56" stroke="#FF5500" stroke-width="1.5" opacity="0.4" stroke-linecap="round"/>
+            <!-- Magnifying glass -->
+            <circle cx="72" cy="64" r="20" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <line x1="86" y1="78" x2="95" y2="87" stroke="#FF5500" stroke-width="4" stroke-linecap="round"/>
+            <!-- Search highlight inside -->
+            <line x1="63" y1="62" x2="80" y2="62" stroke="#FF5500" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+            <line x1="63" y1="68" x2="76" y2="68" stroke="#FF5500" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">내가 준 자료를 먼저 뒤져서 답하는 방식</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">오픈북 시험이에요<br>자료를 줘두면 AI가 그걸 먼저 읽고 답해요</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">내 회사 내부 문서 기반으로 AI가 답하게 하고 싶을 때</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">모르는 걸 지어내는 것보다 훨씬 정확해져요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        AI가 내가 준 문서를 먼저 뒤져서 답하는 방식이에요.
+        AI는 기본적으로 학습된 데이터로만 대답해요.
+        근데 내 회사 내부 문서나 최신 자료는 AI가 알 리가 없잖아요.
+        RAG는 오픈북 시험이에요.
+        내가 자료를 줘두면, AI가 그걸 먼저 읽고 나서 답변해요.
+        모르는 걸 지어내는 것보다 훨씬 정확해지죠.
+        내 데이터 기반으로 움직이는 AI를 만들고 싶을 때 핵심 기술이에요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 25 · SECTION — PART 4
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <div style="position:absolute;inset:0;" class="section-bg-red"></div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:16px;position:relative;">
+        <p style="font-size:13px;color:#FF2D55;letter-spacing:0.25em;font-weight:700;text-transform:uppercase;">PART 04</p>
+        <h1 style="font-size:68px;font-weight:800;color:#fff;line-height:1.1;">프로의<br>기술</h1>
+        <p style="font-size:24px;color:#555;">시간과 실수를 줄이는 실전 팁</p>
+      </div>
+      <div class="speaker-notes">
+        이제 마지막 파트예요. 앞에서 배운 걸 실제로 써먹을 때 알면 확 달라지는 기능들이에요.
+        이걸 모르고 쓰면 시간을 낭비하거나 실수를 복구 못 하는 경우가 생겨요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 26 · 개념 19 · Read / Write / Bash
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FF2D55;">◆ PART 04 · 프로의 기술</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">자동화 도구</h2>
+        <p style="font-size:22px;color:#555;">Read · Write · Bash — 클로드의 손발</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;gap:40px;align-items:center;justify-content:center;">
+          <!-- Read: Eye -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <svg width="60" height="60" viewBox="0 0 100 100" fill="none">
+              <path d="M10 50 Q30 22 50 22 Q70 22 90 50 Q70 78 50 78 Q30 78 10 50 Z" stroke="#FF5500" stroke-width="3" fill="none"/>
+              <circle cx="50" cy="50" r="14" stroke="#FF5500" stroke-width="3" fill="none"/>
+              <circle cx="50" cy="50" r="5" fill="#FF5500"/>
+            </svg>
+            <p style="font-size:20px;font-weight:700;color:#FF5500;">Read</p>
+            <p style="font-size:15px;color:#555;">파일 읽기</p>
+          </div>
+          <!-- Write: Pencil -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <svg width="60" height="60" viewBox="0 0 100 100" fill="none">
+              <path d="M70 14 L86 30 L36 80 L14 86 L20 64 Z" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="60" y1="24" x2="76" y2="40" stroke="#FF5500" stroke-width="2.5"/>
+            </svg>
+            <p style="font-size:20px;font-weight:700;color:#FF5500;">Write</p>
+            <p style="font-size:15px;color:#555;">파일 쓰기</p>
+          </div>
+          <!-- Bash: Terminal -->
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <svg width="60" height="60" viewBox="0 0 100 100" fill="none">
+              <rect x="10" y="18" width="80" height="64" rx="6" stroke="#FF5500" stroke-width="3"/>
+              <polyline points="20,55 32,62 20,69" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="37" y1="69" x2="56" y2="69" stroke="#FF5500" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <p style="font-size:20px;font-weight:700;color:#FF5500;">Bash</p>
+            <p style="font-size:15px;color:#555;">명령 실행</p>
+          </div>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">Read: "이 코드 파악해줘" · Write: "수정해줘"<br>Bash: 설치/빌드/테스트를 AI가 직접 실행</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">이 세 가지가 클로드 코드를 진짜 코딩 조수로 만들어요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">단순한 채팅이 아니라 — 실제로 내 컴퓨터에서 움직이는 조수</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        클로드가 내 컴퓨터에서 실제로 움직이는 세 가지 손발이에요.
+        Read: 내 파일을 읽어요. "이 코드 파악해줘"가 가능한 이유.
+        Write: 파일에 직접 써요. "코드 수정해줘" 하면 진짜로 파일이 바뀌어요.
+        Bash: 명령어를 실행해요. 설치, 빌드, 테스트를 AI가 직접 돌려요.
+        이 세 가지가 있어야 클로드 코드가 단순한 채팅이 아니라 진짜 코딩 조수가 돼요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 27 · 개념 20 · Plan / Permission
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FF2D55;">◆ PART 04 · 프로의 기술</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">작업 모드</h2>
+        <p style="font-size:22px;color:#555;">Plan · Permission — 안전장치</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Clipboard -->
+            <rect x="22" y="22" width="56" height="68" rx="4" stroke="#FF5500" stroke-width="3"/>
+            <!-- Clipboard top -->
+            <rect x="38" y="16" width="24" height="12" rx="4" stroke="#FF5500" stroke-width="2.5" fill="#000"/>
+            <!-- Checkmarks and items -->
+            <polyline points="32,42 38,48 48,36" stroke="#FF5500" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="54" y1="42" x2="70" y2="42" stroke="#FF5500" stroke-width="2" opacity="0.6" stroke-linecap="round"/>
+            <polyline points="32,58 38,64 48,52" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+            <line x1="54" y1="58" x2="70" y2="58" stroke="#FF5500" stroke-width="2" opacity="0.5" stroke-linecap="round"/>
+            <!-- Shield outline (3rd item) -->
+            <path d="M32 72 Q32 66 38 66 Q44 66 44 72 Q44 79 38 81 Q32 79 32 72 Z" stroke="#FF5500" stroke-width="2" fill="none" opacity="0.6"/>
+            <line x1="54" y1="74" x2="70" y2="74" stroke="#FF5500" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+          </svg>
+          <p class="context-label">알아서 고칠지, 허락 받고 고칠지 정하는 안전장치</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;"><span style="color:#FF5500;font-weight:700;">Plan 모드</span>: "이렇게 해도 될까요?" 먼저 질문<br><span style="color:#aaa;font-weight:700;">Bypass 모드</span>: 허락 없이 알아서 처리</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">초보 때는 반드시 Plan 모드로 시작하세요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">AI가 뭘 왜 하는지 이해한 다음에 Bypass로 → 권한을 줄 때는 이유를 알고</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        클로드가 알아서 고칠지, 허락 받고 고칠지 정하는 안전장치예요.
+        Plan 모드: 뭔가 하기 전에 "이렇게 해도 될까요?" 먼저 물어봐요.
+        Bypass 모드: 허락 없이 알아서 쭉 처리해요.
+        초보 때는 반드시 Plan 모드로 시작하세요.
+        AI가 뭘 왜 하는지 이해한 다음에 Bypass로 넘어가야 나중에 믿고 맡길 수 있어요.
+        권한을 줄 때는 이유를 알고 줘야 해요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 28 · 개념 21 · Sub-agent
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FF2D55;">◆ PART 04 · 프로의 기술</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">보조 요원</h2>
+        <p style="font-size:22px;color:#555;">Sub-agent — AI가 AI를 부르는 기능</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Center main agent -->
+            <circle cx="50" cy="50" r="14" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <circle cx="50" cy="43" r="5" stroke="#FF5500" stroke-width="2" fill="none"/>
+            <path d="M40 62 Q40 54 50 54 Q60 54 60 62" stroke="#FF5500" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <!-- Sub-agents orbiting -->
+            <circle cx="22" cy="28" r="9" stroke="#FF5500" stroke-width="2" fill="none" opacity="0.8"/>
+            <line x1="30" y1="34" x2="38" y2="40" stroke="#FF5500" stroke-width="2" opacity="0.6"/>
+
+            <circle cx="78" cy="28" r="9" stroke="#FF5500" stroke-width="2" fill="none" opacity="0.8"/>
+            <line x1="70" y1="34" x2="62" y2="40" stroke="#FF5500" stroke-width="2" opacity="0.6"/>
+
+            <circle cx="50" cy="85" r="9" stroke="#FF5500" stroke-width="2" fill="none" opacity="0.7"/>
+            <line x1="50" y1="76" x2="50" y2="64" stroke="#FF5500" stroke-width="2" opacity="0.6"/>
+          </svg>
+          <p class="context-label">팀장 AI가 전문 AI들을 지휘</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">코드 짜는 AI · 테스트하는 AI · 문서 쓰는 AI<br>각각 역할을 나눠 동시에 처리</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">대규모 프로젝트에서 빠르고 실수도 적어요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">이게 된다는 걸 알아두는 것만으로도 생각의 폭이 달라져요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        복잡한 작업을 할 때 AI가 다른 AI를 불러서 역할을 나누는 기능이에요.
+        팀장 AI가 전체 흐름을 지휘하고,
+        코드 짜는 AI, 테스트하는 AI, 문서 쓰는 AI를 따로 굴리는 거예요.
+        혼자 다 하는 것보다 빠르고 실수도 적어요.
+        클로드 코드에서 대규모 프로젝트를 진행할 때 쓰는 고급 기능인데,
+        이게 된다는 걸 알아두는 것만으로도 생각의 폭이 달라져요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 29 · 개념 22 · Clear / Resume / Compact
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FF2D55;">◆ PART 04 · 프로의 기술</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">세션 복구</h2>
+        <p style="font-size:22px;color:#555;">/clear · /resume · /compact</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Refresh arrow circle -->
+            <path d="M20 50 A30 30 0 1 1 50 80" stroke="#FF5500" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <polyline points="44,88 50,80 58,86" stroke="#FF5500" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Bookmark/resume -->
+            <path d="M62 18 L78 18 L78 48 L70 42 L62 48 Z" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+          </svg>
+          <p class="context-label">대화창 초기화 / 이어받기 / 용량 확보</p>
+        </div>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;">
+          <div style="display:flex;align-items:center;gap:16px;padding:14px 20px;background:#0d0d0d;border-radius:10px;">
+            <span style="font-size:20px;font-weight:700;color:#FF5500;min-width:110px;font-family:monospace;">/clear</span>
+            <span style="font-size:20px;color:#aaa;">기억 리셋 → 속도 회복</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;padding:14px 20px;background:#0d0d0d;border-radius:10px;">
+            <span style="font-size:20px;font-weight:700;color:#FF5500;min-width:110px;font-family:monospace;">/resume</span>
+            <span style="font-size:20px;color:#aaa;">자리 비웠다 돌아올 때 이전 대화 이어받기</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;padding:14px 20px;background:#0d0d0d;border-radius:10px;">
+            <span style="font-size:20px;font-weight:700;color:#FF5500;min-width:110px;font-family:monospace;">/compact</span>
+            <span style="font-size:20px;color:#aaa;">대화 요약 → 기억 용량 확보</span>
+          </div>
+        </div>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">긴 작업할 때 /compact를 틈틈이 써주면 효율이 확 달라져요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        대화창을 깨끗이 초기화하거나, 끊긴 대화를 다시 불러오는 기능이에요.
+        컨텍스트 윈도우가 꽉 찼을 때 /clear로 초기화하면 기억이 리셋되면서 속도가 다시 빨라져요.
+        작업 중간에 자리를 비웠다가 돌아왔을 때 /resume으로 이전 대화를 이어받을 수 있고요.
+        그리고 /compact 명령어도 기억해두세요.
+        대화 내용을 통째로 요약해서 기억 용량을 확보해주는 기능이에요.
+        긴 작업할 때 틈틈이 써주면 효율이 확 달라져요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 30 · 개념 23 · Deployment 출시
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="3">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <span class="part-tag" style="color:#FF2D55;">◆ PART 04 · 프로의 기술</span>
+        <h2 style="font-size:48px;font-weight:800;color:#fff;">출시</h2>
+        <p style="font-size:22px;color:#555;">Deployment — 세상 밖으로 꺼내기</p>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;width:100%;align-self:stretch;">
+        <div data-step="1" data-anim="drop" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <svg width="90" height="90" viewBox="0 0 100 100" fill="none">
+            <!-- Rocket body -->
+            <path d="M50 14 Q62 14 68 28 L70 58 Q70 64 50 64 Q30 64 30 58 L32 28 Q38 14 50 14 Z" stroke="#FF5500" stroke-width="3" fill="none"/>
+            <!-- Rocket tip -->
+            <path d="M50 8 Q44 14 44 20 L56 20 Q56 14 50 8 Z" stroke="#FF5500" stroke-width="2.5" fill="none"/>
+            <!-- Wings -->
+            <path d="M30 54 L18 68 L30 66 Z" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+            <path d="M70 54 L82 68 L70 66 Z" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+            <!-- Flame -->
+            <path d="M42 64 Q44 78 50 82 Q56 78 58 64" stroke="#FF5500" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <!-- Window -->
+            <circle cx="50" cy="38" r="8" stroke="#FF5500" stroke-width="2" fill="none"/>
+          </svg>
+          <p class="context-label">지금은 내 컴퓨터 안에만 있어요</p>
+        </div>
+        <p data-step="2" style="font-size:28px;color:#fff;line-height:1.6;">배포 → 인터넷 주소가 생기고<br>다른 사람들이 들어올 수 있어요</p>
+        <div data-step="3" class="highlight-box" style="width:100%;text-align:center;">
+          <p style="font-size:22px;color:#FF5500;font-weight:600;">"Vercel에 배포해줘" → 클로드가 알아서 해줄 수도 있어요</p>
+          <p style="font-size:18px;color:#aaa;margin-top:8px;">Vercel / Netlify — 요즘은 몇 분 만에 끝나요</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        내가 만든 걸 세상 밖으로 꺼내는 것이에요.
+        클로드 코드로 웹사이트나 앱을 만들었다면, 그건 지금 내 컴퓨터 안에만 있어요.
+        나만 볼 수 있는 거죠.
+        배포를 하면 인터넷 주소가 생기고, 다른 사람들이 들어올 수 있어요.
+        Vercel이나 Netlify 같은 서비스를 쓰면 요즘은 몇 분 만에 끝나요.
+        클로드 코드한테 "Vercel에 배포해줘"라고 하면 알아서 해줄 수도 있어요.
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════
+         SLIDE 31 · 아웃트로 / 핵심 정리
+    ══════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="title-content" data-total-steps="0">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <p class="eyebrow">오늘 배운 것</p>
+        <h2 style="font-size:38px;font-weight:700;color:#fff;">핵심은 하나씩 써보는 것</h2>
+      </div>
+      <div class="auto-reveal" style="display:flex;flex-direction:column;gap:12px;width:100%;">
+        <div class="indexed-item" style="border-left-color:#00FF87;">
+          <span class="indexed-num" style="color:#00FF87;font-size:16px;">PART 01</span>
+          <div>
+            <div class="indexed-content">에디터 · 터미널 · CLI · Repo · Git · GitHub</div>
+            <div class="indexed-sub">내 코딩 작업실의 공구들</div>
+          </div>
+        </div>
+        <div class="indexed-item" style="border-left-color:#FFE600;">
+          <span class="indexed-num" style="color:#FFE600;font-size:16px;">PART 02</span>
+          <div>
+            <div class="indexed-content">프롬프트 · 역할부여 · CLAUDE.md · 컨텍스트 · 토큰 · AI등급</div>
+            <div class="indexed-sub">AI를 똑똑하게 다루는 법</div>
+          </div>
+        </div>
+        <div class="indexed-item" style="border-left-color:#4D9FFF;">
+          <span class="indexed-num" style="color:#4D9FFF;font-size:16px;">PART 03</span>
+          <div>
+            <div class="indexed-content">프론트엔드 · 백엔드 · API · MCP · JSON · RAG</div>
+            <div class="indexed-sub">앱이 돌아가는 구조</div>
+          </div>
+        </div>
+        <div class="indexed-item" style="border-left-color:#FF2D55;">
+          <span class="indexed-num" style="color:#FF2D55;font-size:16px;">PART 04</span>
+          <div>
+            <div class="indexed-content">Read/Write/Bash · Plan모드 · Sub-agent · Clear/Resume · 배포</div>
+            <div class="indexed-sub">시간과 실수를 줄이는 실전 팁</div>
+          </div>
+        </div>
+        <div style="text-align:center;padding:18px 0 0;">
+          <p style="font-size:26px;color:#FF5500;font-weight:700;">오늘 하나 써보고, 내일 또 하나 써보고</p>
+          <p style="font-size:18px;color:#555;margin-top:6px;">쓰다 보면 자연스럽게 체득돼요 — 다음 영상에서 봬요!</p>
+        </div>
+      </div>
+      <div class="speaker-notes">
+        어떠세요? 처음에 봤을 때랑 느낌이 좀 달라졌나요?
+        MCP, RAG, 컨텍스트 윈도우 — 다 알고 보면 별거 없어요.
+        그냥 도구 이름이에요. 연장 이름을 알아야 뭘 어디에 쓸지 알듯이,
+        이 개념들을 알아야 클로드 코드가 "그냥 AI 채팅"이 아니라 진짜 작업 도구가 돼요.
+        중요한 건 한 번에 다 외우려고 하지 않는 거예요.
+        오늘 하나 써보고, 내일 또 하나 써보고. 쓰다 보면 자연스럽게 체득돼요.
+        이 영상이 도움이 됐다면 좋아요와 구독 부탁드리고, 다음 영상에서는 이 개념들을 가지고 실제로 뭔가를 만드는 걸 보여드릴게요. 그때 봬요!
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+// ── 전환 설정 ──────────────────────────────────────
+const EFFECT   = 'fade';
+const DURATION = 600;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 상태 ──────────────────────────────────────────
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+// ── 스케일 ────────────────────────────────────────
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+// ── Step ──────────────────────────────────────────
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+  });
+}
+
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+// ── 전환 애니메이션 ───────────────────────────────
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    } else if (EFFECT === 'slide') {
+      const e = dir === 'forward' ? '100%' : '-100%';
+      const x = dir === 'forward' ? '-100%' : '100%';
+      anims = [
+        nxt.animate([{ transform: `translateX(${e})` }, { transform: 'translateX(0)' }], t),
+        cur.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${x})` }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+// ── 슬라이드 이동 ─────────────────────────────────
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+  else      history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+// ── UI 업데이트 ───────────────────────────────────
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+// ── 입력 이벤트 ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+// ── 초기화 ───────────────────────────────────────
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => { s.style.opacity = i === start ? '1' : '0'; });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  history.replaceState({ i: start }, '', `#slide-${start + 1}`);
+  updateUI();
+})();
+</script>
+
+</body>
+</html>
