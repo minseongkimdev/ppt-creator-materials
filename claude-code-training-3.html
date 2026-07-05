@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 교육 3차시</title>
+<style>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── 테마 변수 ── */
+:root {
+  --bg:       #000000;
+  --surface:  #111111;
+  --surface2: #1c1c1c;
+  --text:     #ffffff;
+  --subtext:  #cccccc;
+  --muted:    #888888;
+  --accent:   #FF5500;
+  --accent2:  #FF5500;
+  --green:    #00FF87;
+  --yellow:   #FFE600;
+  --red:      #FF2D55;
+}
+
+/* ── 레이아웃 ── */
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+#deck-wrapper {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+
+#deck {
+  position: relative;
+  width: 1280px; height: 720px;
+  flex-shrink: 0;
+  transform-origin: center center;
+}
+
+/* ── 슬라이드 기본 ── */
+.slide {
+  position: absolute; inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: auto;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── 레이아웃 타입별 ── */
+.slide[data-layout="title"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center;
+  padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="title-content"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="two-column"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="section"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 16px;
+}
+.slide[data-layout="narrative"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 28px;
+}
+.slide[data-layout="narrative-split"] {
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  padding: 52px 320px; gap: 32px;
+  text-align: center;
+}
+.slide[data-layout="narrative-split"] .slide-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px; align-items: start;
+}
+.slide[data-layout="person"] {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 60px 320px; gap: 20px;
+}
+.slide[data-layout="quote"] {
+  display: flex; align-items: center; justify-content: center;
+  padding: 80px 320px; text-align: center;
+}
+.slide[data-layout="code"] {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 52px 320px; gap: 28px;
+  text-align: center; align-items: start; justify-items: center;
+}
+
+/* ── 타이포그래피 ── */
+.eyebrow  { font-size: 18px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; }
+.context-label { font-size: 20px; color: #888888; text-align: center; letter-spacing: 0.02em; font-weight: 400; word-break: keep-all; }
+.title    { font-size: 64px; font-weight: 700; line-height: 1.15; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.subtitle { font-size: 30px; color: var(--subtext); line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
+.heading  { font-size: 46px; font-weight: 600; line-height: 1.2; color: var(--text); word-break: keep-all; overflow-wrap: break-word; }
+.body-text { font-size: 26px; line-height: 1.75; color: var(--subtext); word-break: keep-all; overflow-wrap: break-word; }
+.caption  { font-size: 17px; color: var(--muted); word-break: keep-all; }
+.quote-text { font-size: 36px; line-height: 1.55; word-break: keep-all; overflow-wrap: break-word; }
+.quote-text span, .body-text span, .heading span, .subtitle span { white-space: nowrap; }
+.quote-cite { font-size: 22px; color: var(--muted); margin-top: 24px; }
+.impact-text { font-size: 96px; font-weight: 800; color: var(--accent); line-height: 1.05; text-align: center; word-break: keep-all; overflow-wrap: break-word; }
+.sub-impact {
+  font-size: 44px; font-weight: 700; color: #ffffff;
+  display: flex; align-items: center; gap: 16px; justify-content: center;
+}
+.sub-impact::before { content: '|'; color: var(--accent); }
+
+/* ── 리스트 ── */
+.bullet-list { list-style: none; display: flex; flex-direction: column; gap: 18px; }
+.bullet-list li {
+  display: flex; align-items: flex-start; gap: 14px;
+  font-size: 28px; line-height: 1.6; color: var(--subtext);
+}
+.bullet-list li::before {
+  content: '▸';
+  color: var(--accent); flex-shrink: 0; margin-top: 2px;
+}
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 32px;
+  border: 1px solid var(--surface2);
+}
+.card-title { font-size: 22px; font-weight: 600; color: var(--accent); margin-bottom: 12px; word-break: keep-all; overflow-wrap: break-word; }
+.card-body  { font-size: 22px; color: var(--subtext); line-height: 1.65; word-break: keep-all; overflow-wrap: break-word; }
+
+/* ── 태그/뱃지 ── */
+.tag {
+  display: inline-block;
+  padding: 4px 14px; border-radius: 20px;
+  background: var(--surface); color: var(--accent);
+  font-size: 16px; font-weight: 500;
+  border: 1px solid var(--accent);
+}
+
+/* ── 강조 박스 ── */
+.highlight-box {
+  background: rgba(255,85,0,0.07);
+  border: 1px solid rgba(255,85,0,0.35);
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+
+/* ── pill-box ── */
+.pill-box {
+  display: inline-flex; align-items: center; gap: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50px; padding: 16px 36px;
+  font-size: 28px; font-weight: 700; color: #ffffff;
+}
+
+/* ── 가로 아이콘 행 ── */
+.icon-row {
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 48px;
+}
+.icon-row-item {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  font-size: 18px; color: #cccccc; font-weight: 500;
+}
+
+/* ── 장식 요소 ── */
+.accent-line {
+  width: 60px; height: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  margin: 8px 0;
+}
+.divider {
+  height: 1px; background: var(--surface2);
+  margin: 20px 0;
+}
+.big-number {
+  font-size: 96px; font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; line-height: 1;
+}
+
+/* ── 텍스트 색상 ── */
+.accent-text  { color: var(--accent); }
+.white-text   { color: #ffffff; }
+.gray-text    { color: #cccccc; }
+
+/* ── 딤 처리 ── */
+.dimmed { opacity: 0.3; }
+
+/* ── 인덱스 아이템 ── */
+.indexed-item {
+  display: grid; grid-template-columns: 90px 1fr; column-gap: 24px; align-items: baseline;
+}
+.indexed-num {
+  font-size: 32px; font-weight: 800; color: var(--accent);
+  text-align: right; flex-shrink: 0;
+}
+.indexed-content {
+  font-size: 30px; color: var(--text); line-height: 1.5;
+  word-break: keep-all; overflow-wrap: break-word; text-align: left;
+}
+
+/* ── step 애니메이션 ── */
+[data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+[data-step].visible { opacity: 1; transform: translateY(0); }
+[data-step].visible:nth-child(1) { transition-delay: 0ms; }
+[data-step].visible:nth-child(2) { transition-delay: 60ms; }
+[data-step].visible:nth-child(3) { transition-delay: 120ms; }
+[data-step].visible:nth-child(4) { transition-delay: 180ms; }
+[data-step].visible:nth-child(5) { transition-delay: 240ms; }
+[data-step].visible:nth-child(6) { transition-delay: 300ms; }
+
+/* ── step 애니메이션 변형 ── */
+[data-step][data-anim="pop"].visible {
+  animation: _stepPop 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  transition: none;
+}
+[data-step][data-anim="fast"].visible {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+[data-step][data-anim="drop"].visible {
+  animation: _stepDrop 0.45s ease forwards;
+  transition: none;
+}
+@keyframes _stepPop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes _stepDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── auto-reveal ── */
+.slide:not(.active) .auto-reveal > * { opacity: 0; transform: translateY(16px); }
+.slide.active .auto-reveal > * { animation: _fadeUp 1.6s ease both; }
+.slide.active .auto-reveal > *:nth-child(1) { animation-delay: 100ms; }
+.slide.active .auto-reveal > *:nth-child(2) { animation-delay: 260ms; }
+.slide.active .auto-reveal > *:nth-child(3) { animation-delay: 420ms; }
+.slide.active .auto-reveal > *:nth-child(4) { animation-delay: 580ms; }
+.slide.active .auto-reveal > *:nth-child(5) { animation-delay: 740ms; }
+.slide.active .auto-reveal > *:nth-child(6) { animation-delay: 900ms; }
+@keyframes _fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── 진행 표시 ── */
+#progress-bar { display: none; }
+#slide-counter { display: none; }
+
+/* ── 화자 노트 ── */
+.speaker-notes { display: none; }
+body.presenter-mode .slide.active .speaker-notes {
+  display: block;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(0,0,0,0.88);
+  color: var(--text); padding: 14px 40px;
+  font-size: 16px; line-height: 1.7;
+  border-top: 2px solid var(--accent);
+  z-index: 9998; backdrop-filter: blur(8px);
+  max-height: 26vh; overflow-y: auto;
+}
+
+/* ── 코드 블록 ── */
+.code-block {
+  background: #13131f;
+  border-radius: 12px;
+  padding: 28px 36px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 20px; line-height: 1.8;
+  overflow: hidden;
+  border: 1px solid var(--surface);
+}
+.code-block .line {
+  display: block; padding: 1px 10px; margin: 0 -10px;
+  border-left: 3px solid transparent;
+  color: #a9b1d6; white-space: pre;
+}
+
+/* ── 터미널 목업 ── */
+.terminal-mock {
+  background: #0e0e0e;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  overflow: hidden;
+  width: 100%; max-width: 560px;
+}
+.terminal-chrome {
+  background: #1c1c1c;
+  padding: 10px 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.terminal-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+}
+.terminal-body {
+  padding: 20px 24px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 16px; line-height: 1.8;
+  color: #e0e0e0;
+}
+.terminal-body .prompt { color: var(--green); }
+.terminal-body .cmd { color: #ffffff; }
+.terminal-body .output { color: #888888; }
+.terminal-body .accent-out { color: var(--accent); }
+
+/* ── 타이핑 애니메이션 ── */
+.typing-cursor {
+  display: inline-block; width: 2px; height: 13px;
+  background: var(--accent); margin-left: 1px; vertical-align: middle;
+  animation: blink 0.7s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* ── 여정 플로우 ── */
+.journey-flow {
+  display: flex; align-items: center; gap: 0; justify-content: center;
+}
+.journey-item {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  min-width: 100px;
+}
+.journey-badge {
+  width: 56px; height: 56px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800;
+  border: 2px solid #2a2a2a; color: #888;
+  background: var(--surface);
+}
+.journey-badge.active {
+  border-color: var(--accent); color: var(--accent);
+  background: rgba(255,85,0,0.1);
+}
+.journey-label {
+  font-size: 15px; color: #888; font-weight: 500;
+  word-break: keep-all;
+}
+.journey-label.active { color: var(--accent); font-weight: 700; }
+.journey-arrow {
+  font-size: 20px; color: #333; margin: 0 8px; margin-bottom: 24px;
+}
+
+/* ── 설치 단계 카드 ── */
+.setup-step {
+  display: flex; align-items: center; gap: 20px;
+  background: var(--surface);
+  border: 1px solid var(--surface2);
+  border-radius: 12px;
+  padding: 20px 28px;
+  text-align: left;
+  width: 100%;
+}
+.setup-step-num {
+  font-size: 28px; font-weight: 800; color: var(--accent);
+  flex-shrink: 0; min-width: 36px; text-align: center;
+}
+.setup-step-text {
+  font-size: 24px; color: var(--subtext); line-height: 1.5;
+  word-break: keep-all;
+}
+
+/* ── 명령어 박스 ── */
+.cmd-box {
+  background: #0e0e0e;
+  border: 1px solid rgba(255,85,0,0.3);
+  border-radius: 10px;
+  padding: 18px 28px;
+  font-family: 'Fira Code', 'Cascadia Code', 'D2Coding', monospace;
+  font-size: 22px; color: var(--accent);
+  text-align: center;
+  word-break: break-all;
+}
+
+/* ── OS 탭 ── */
+.os-tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: 8px;
+  font-size: 18px; font-weight: 600;
+}
+.os-tab.mac { background: rgba(0,255,135,0.1); color: var(--green); border: 1px solid rgba(0,255,135,0.3); }
+.os-tab.win { background: rgba(100,149,237,0.1); color: #6495ED; border: 1px solid rgba(100,149,237,0.3); }
+.os-tab.ps { background: rgba(100,149,237,0.1); color: #6495ED; border: 1px solid rgba(100,149,237,0.3); }
+.os-tab.cmd { background: rgba(255,230,0,0.08); color: var(--yellow); border: 1px solid rgba(255,230,0,0.25); }
+
+/* ── 에러 힌트 ── */
+.error-hint {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: rgba(255,45,85,0.06);
+  border: 1px solid rgba(255,45,85,0.25);
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-size: 17px; color: #ff8a9e; text-align: left;
+  line-height: 1.6;
+}
+
+/* ── 성공 힌트 ── */
+.success-hint {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(0,255,135,0.06);
+  border: 1px solid rgba(0,255,135,0.25);
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-size: 18px; color: var(--green); text-align: left;
+}
+
+/* ── 비교 테이블 ── */
+.compare-table {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  width: 100%; align-items: start;
+}
+.compare-divider {
+  width: 1px; background: #2a2a2a;
+  align-self: stretch; margin: 0 40px;
+}
+.compare-col { display: flex; flex-direction: column; gap: 28px; }
+.compare-col-title {
+  font-size: 40px; font-weight: 800; color: var(--text);
+  line-height: 1.1; margin-bottom: 4px;
+}
+.compare-col-title.positive { color: var(--green); }
+.compare-item {
+  display: flex; align-items: center; gap: 16px;
+  font-size: 28px; font-weight: 600; color: var(--subtext); line-height: 1.2;
+}
+.compare-item .xi    { color: #444; flex-shrink: 0; }
+.compare-item .check { color: var(--green); flex-shrink: 0; }
+.compare-item.positive { color: var(--green); }
+
+/* ── 요금제 뱃지 ── */
+.plan-badges {
+  display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+}
+.plan-badge {
+  padding: 8px 20px; border-radius: 8px;
+  font-size: 18px; font-weight: 600;
+  background: var(--surface); border: 1px solid #2a2a2a; color: var(--subtext);
+}
+.plan-badge.required {
+  border-color: var(--accent); color: var(--accent);
+  background: rgba(255,85,0,0.08);
+}
+</style>
+</head>
+<body>
+
+<div id="deck-wrapper">
+  <div id="deck">
+
+    <!-- ══════════════════════════════════════════════════════════
+         타이틀: 강의 소개
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide active" data-layout="narrative" data-total-steps="3" style="gap:0; background:#000;">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(255,85,0,0.12) 0%, transparent 70%);pointer-events:none;"></div>
+      <svg width="420" height="420" viewBox="0 0 420 420" style="position:absolute;opacity:0.15;">
+        <g stroke="var(--accent)" stroke-width="1">
+          <line x1="210" y1="210" x2="210" y2="30"/><line x1="210" y1="210" x2="210" y2="390"/>
+          <line x1="210" y1="210" x2="30" y2="210"/><line x1="210" y1="210" x2="390" y2="210"/>
+          <line x1="210" y1="210" x2="83" y2="83"/><line x1="210" y1="210" x2="337" y2="337"/>
+          <line x1="210" y1="210" x2="337" y2="83"/><line x1="210" y1="210" x2="83" y2="337"/>
+          <line x1="210" y1="210" x2="148" y2="44"/><line x1="210" y1="210" x2="272" y2="376"/>
+          <line x1="210" y1="210" x2="376" y2="148"/><line x1="210" y1="210" x2="44" y2="272"/>
+          <line x1="210" y1="210" x2="44" y2="148"/><line x1="210" y1="210" x2="376" y2="272"/>
+          <line x1="210" y1="210" x2="148" y2="376"/><line x1="210" y1="210" x2="272" y2="44"/>
+        </g>
+      </svg>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;">
+        <p class="eyebrow" data-step="1">IT팀 해커톤 집중 과정</p>
+        <div data-step="2" data-anim="pop" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p style="font-size:52px;font-weight:800;color:#fff;line-height:1.15;">Claude Code</p>
+          <p style="font-size:36px;font-weight:600;color:var(--accent);line-height:1.3;">실무 AI 개발</p>
+        </div>
+        <div data-step="3" data-anim="fast" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px;">
+          <div class="accent-line" style="width:48px;margin:0 auto;"></div>
+          <p style="font-size:20px;color:#888;">3차시 · 재료 합치기 — 완성 집중</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         섹션: 이론 — Hooks
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <p class="eyebrow">이론</p>
+      <p class="title" style="font-size:44px;">Hooks를 활용한 개발 플로우 자동화</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         Hooks란?
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="3" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <span style="font-size:56px;">🪝</span>
+          <p style="font-size:36px;font-weight:700;color:#fff;">Hooks</p>
+          <p style="font-size:20px;color:#888;">특정 시점에 자동으로 실행되는 동작</p>
+        </div>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:12px;max-width:520px;text-align:left;">
+          <p style="font-size:18px;color:#ccc;">▸ 코드 수정 후 → <span style="color:var(--accent);font-weight:600;">자동 테스트</span></p>
+          <p style="font-size:18px;color:#ccc;">▸ 작업 완료 시 → <span style="color:var(--accent);font-weight:600;">정리 작업</span></p>
+          <p style="font-size:18px;color:#ccc;">▸ 세션 종료 시 → <span style="color:var(--accent);font-weight:600;">CLAUDE.md 자동 갱신</span></p>
+        </div>
+        <div data-step="3" data-anim="fast">
+          <p style="font-size:18px;color:#888;word-break:keep-all;">1차시 도구 → 2차시 확장 → 3차시 <span style="color:var(--accent);font-weight:600;">자동화</span></p>
+        </div>
+      </div>
+      <div class="speaker-notes">이번 시간 이론은 hooks입니다. hooks를 활용해 개발 플로우를 자동화하는 방법을 보겠습니다. hooks는 특정 시점에 자동으로 실행되는 동작입니다. 매번 손으로 하던 일을 정해진 시점에 자동으로 일어나게 만드는 것입니다. 예를 들어, Claude가 코드를 수정한 다음에 매번 테스트를 돌리거나, 작업이 끝날 때마다 정해진 정리 작업을 하게 할 수 있습니다. 1차시에서 CLAUDE.md를 다룰 때, 세션 종료 훅으로 자동 갱신한다는 이야기가 잠깐 나왔습니다. 그 훅이 바로 이것입니다. 지금까지 배운 흐름을 떠올려 보겠습니다. 1차시에서는 도구를 손에 쥐고 개발 사이클을 돌렸고, 2차시에서는 subagent, skill, MCP로 도구를 확장했습니다. hooks는 거기에 자동화를 더하는 단계입니다. 반복되는 작업을 자동으로 처리하게 해서, 개발 플로우를 매끄럽게 만듭니다. 제가 화면에서 hooks를 어떻게 설정하는지, 그리고 설정한 hook이 실제로 어느 시점에 동작하는지 보여드리겠습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         섹션: 실습
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="section" data-total-steps="0">
+      <p class="eyebrow">실습</p>
+      <p class="title" style="font-size:48px;">완성 집중</p>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         실습 1: 팀별 결과물 완성
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p class="eyebrow">실습 1</p>
+          <p style="font-size:36px;font-weight:700;color:#fff;">팀별 결과물 완성</p>
+        </div>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:10px;max-width:520px;text-align:left;">
+          <p style="font-size:18px;color:#ccc;">▸ 1차시: Spec · 워크플로우</p>
+          <p style="font-size:18px;color:#ccc;">▸ 2차시: Subagent · Skill · MCP</p>
+          <p style="font-size:18px;color:#ccc;">▸ 3차시: Hooks</p>
+          <div style="height:1px;background:#2a2a2a;margin:4px 0;"></div>
+          <p style="font-size:20px;color:var(--accent);font-weight:600;">→ 전부 활용해서 결과물 완성</p>
+        </div>
+      </div>
+      <div class="speaker-notes">이번 시간은 완성에 집중합니다. 첫 번째 실습은 팀별 결과물 완성입니다. 지금까지 만들어 온 프로젝트를 마무리 단계로 가져가겠습니다. 1차시의 spec과 워크플로우, 2차시의 subagent, skill, MCP, 그리고 방금 배운 hooks까지, 그동안 배운 것을 모두 활용해서 팀별 결과물을 완성합니다. 이번 실습은 튜터와 내부 AI 개발자가 순회하며 지원하겠습니다. 남은 기능을 채우고, 부족한 부분을 다듬어서, 발표할 수 있는 형태로 결과물을 완성하는 것이 이 시간의 목표입니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         실습 2: 팀별 발표 리허설 + 피드백
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p class="eyebrow">실습 2</p>
+          <p style="font-size:36px;font-weight:700;color:#fff;">발표 리허설 + 피드백</p>
+        </div>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:520px;">
+          <div class="setup-step">
+            <span class="setup-step-num">1</span>
+            <span class="setup-step-text">팀별 <span style="color:var(--accent);font-weight:600;">발표 리허설</span></span>
+          </div>
+          <div class="setup-step">
+            <span class="setup-step-num">2</span>
+            <span class="setup-step-text"><span style="color:var(--accent);font-weight:600;">피드백</span> — 전달력 · 보완점</span>
+          </div>
+          <div class="setup-step">
+            <span class="setup-step-num">3</span>
+            <span class="setup-step-text">피드백 반영 → <span style="color:var(--accent);font-weight:600;">해커톤 발표 완성도 ↑</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">두 번째 실습은 발표 리허설입니다. 해커톤에서는 결과물을 발표하게 됩니다. 그래서 미리 한 번 발표를 연습해 보겠습니다. 팀별로 만든 것을 어떻게 보여줄지, 무엇을 강조할지 정리해서 리허설을 진행합니다. 리허설이 끝나면 피드백을 드리겠습니다. 무엇이 잘 전달됐고, 어떤 부분을 더 보완하면 좋을지 짚어드리겠습니다. 이 피드백을 반영해서 해커톤 당일 발표를 더 완성도 있게 만들 수 있습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         실습 3: 최종 환경 점검 + 해커톤 안내
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="2" style="gap:0;">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;">
+        <div data-step="1" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+          <p class="eyebrow">실습 3</p>
+          <p style="font-size:36px;font-weight:700;color:#fff;">최종 환경 점검 + 해커톤 안내</p>
+        </div>
+        <div data-step="2" style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:520px;">
+          <div class="setup-step">
+            <span style="font-size:28px;flex-shrink:0;">✅</span>
+            <span class="setup-step-text">Claude Code · MCP · 배포 <span style="color:var(--accent);font-weight:600;">정상 작동 확인</span></span>
+          </div>
+          <div class="setup-step">
+            <span style="font-size:28px;flex-shrink:0;">📋</span>
+            <span class="setup-step-text">해커톤 당일 <span style="color:var(--accent);font-weight:600;">일정 · 장소 · 준비물</span> 안내</span>
+          </div>
+        </div>
+      </div>
+      <div class="speaker-notes">마지막으로 최종 환경을 점검하고, 해커톤 당일을 안내하겠습니다. 먼저 환경 점검입니다. 해커톤 당일에 문제가 생기지 않도록, 지금 각자 환경을 확인하겠습니다. Claude Code가 정상 작동하는지, 연결한 MCP가 잘 동작하는지, 배포까지 문제없이 되는지 점검합니다. 막히는 부분이 있으면 지금 다 같이 해결하고 가겠습니다. 다음으로 해커톤 당일 안내입니다. 언제, 어디서, 어떻게 진행되는지, 무엇을 준비해 와야 하는지 안내하겠습니다.</div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════
+         마무리
+         ══════════════════════════════════════════════════════════ -->
+    <section class="slide" data-layout="narrative" data-total-steps="0" style="gap:0;">
+      <div class="auto-reveal" style="display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;">
+        <p class="context-label">전체 교육 완료</p>
+        <div style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;">
+          <div class="indexed-item">
+            <span class="indexed-num" style="font-size:22px;">1차시</span>
+            <span class="indexed-content" style="font-size:22px;">도구를 손에</span>
+          </div>
+          <div class="indexed-item">
+            <span class="indexed-num" style="font-size:22px;">2차시</span>
+            <span class="indexed-content" style="font-size:22px;">도구를 확장</span>
+          </div>
+          <div class="indexed-item">
+            <span class="indexed-num" style="font-size:22px;">3차시</span>
+            <span class="indexed-content" style="font-size:22px;">완성</span>
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <p style="font-size:28px;font-weight:700;color:var(--accent);">해커톤에서 선보이세요</p>
+          <p style="font-size:18px;color:#888;margin-top:8px;">수고하셨습니다</p>
+        </div>
+      </div>
+      <div class="speaker-notes">이것으로 세 번의 교육을 모두 마칩니다. 1차시에서 도구를 손에 쥐고, 2차시에서 도구를 다루고, 오늘 3차시에서 완성까지 왔습니다. 이제 해커톤에서 그동안 만든 것을 실제로 선보이시면 됩니다. 수고하셨습니다.</div>
+    </section>
+
+  </div>
+</div>
+
+<div id="progress-bar"></div>
+<div id="slide-counter"></div>
+
+<script>
+const EFFECT   = 'fade';
+const DURATION = 630;
+const REDUCED  = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const slides = [...document.querySelectorAll('.slide')];
+const state  = { current: 0, step: 0, busy: false };
+
+const deck = document.getElementById('deck');
+function scaleDeck() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  deck.style.transform = `scale(${s})`;
+}
+scaleDeck();
+window.addEventListener('resize', scaleDeck);
+
+function getStepEls(slide) {
+  return [...slide.querySelectorAll('[data-step]')]
+    .sort((a, b) => +a.dataset.step - +b.dataset.step);
+}
+
+function onVisible(el) {
+  const targets = el.matches('.circle-progress[data-percent]')
+    ? [el]
+    : [...el.querySelectorAll('.circle-progress[data-percent]')];
+  targets.forEach(cp => {
+    const pct    = +(cp.dataset.percent || 0);
+    const fillEl = cp.querySelector('.circle-fill');
+    const numEl  = cp.querySelector('.circle-num');
+    if (fillEl) {
+      const r    = +fillEl.getAttribute('r');
+      const circ = 2 * Math.PI * r;
+      fillEl.style.strokeDasharray  = circ;
+      fillEl.style.strokeDashoffset = circ;
+      requestAnimationFrame(() => {
+        fillEl.style.strokeDashoffset = circ * (1 - pct / 100);
+      });
+    }
+    if (numEl) {
+      const dur = 1600;
+      const t0  = performance.now();
+      (function tick(now) {
+        const p     = Math.min((now - t0) / dur, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        numEl.textContent = Math.round(eased * pct) + '%';
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    }
+  });
+}
+
+function revealStep(slide, n) {
+  getStepEls(slide).forEach(el => {
+    const wasVisible = el.classList.contains('visible');
+    const willVisible = +el.dataset.step <= n;
+    el.classList.toggle('visible', willVisible);
+    if (!wasVisible && willVisible) onVisible(el);
+  });
+}
+function initSteps(slide) {
+  const total = +(slide.dataset.totalSteps || 0);
+  revealStep(slide, total === 0 ? Infinity : 0);
+}
+
+async function runTransition(cur, nxt, dir) {
+  nxt.style.opacity = '1';
+  nxt.style.zIndex  = '2';
+  cur.style.zIndex  = '1';
+
+  const t = { duration: DURATION, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' };
+  let anims = [];
+
+  if (!REDUCED.matches && EFFECT !== 'none') {
+    if (EFFECT === 'fade') {
+      anims = [
+        nxt.animate([{ opacity: 0 }, { opacity: 1 }], t),
+        cur.animate([{ opacity: 1 }, { opacity: 0 }], t),
+      ];
+    }
+    if (anims.length) {
+      await Promise.all(anims.map(a => a.finished));
+      anims.forEach(a => a.cancel());
+    }
+  }
+
+  cur.style.opacity = '0';
+  cur.style.transform = '';
+  cur.style.zIndex = '';
+  nxt.style.zIndex = '';
+  cur.classList.remove('active');
+  nxt.classList.add('active');
+}
+
+async function goTo(index, push = true) {
+  if (state.busy) return;
+  if (index < 0 || index >= slides.length) return;
+  if (index === state.current) return;
+
+  state.busy = true;
+  const dir = index > state.current ? 'forward' : 'backward';
+  await runTransition(slides[state.current], slides[index], dir);
+  state.current = index;
+  state.step = 0;
+  initSteps(slides[index]);
+  updateUI();
+  try {
+    if (push) history.pushState({ i: index }, '', `#slide-${index + 1}`);
+    else       history.replaceState({ i: index }, '', `#slide-${index + 1}`);
+  } catch(e) {}
+  state.busy = false;
+}
+
+function next() {
+  const slide = slides[state.current];
+  const total = +(slide.dataset.totalSteps || 0);
+  if (state.step < total) { state.step++; revealStep(slide, state.step); }
+  else goTo(state.current + 1);
+}
+function prev() {
+  if (state.step > 0) { state.step--; revealStep(slides[state.current], state.step); }
+  else goTo(state.current - 1);
+}
+
+function updateUI() {
+  const pct = slides.length > 1 ? (state.current / (slides.length - 1)) * 100 : 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('slide-counter').textContent =
+    `${state.current + 1} / ${slides.length}`;
+}
+
+document.addEventListener('keydown', e => {
+  if (state.busy) return;
+  if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
+  if (['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key))          { e.preventDefault(); prev(); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End')  goTo(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') {
+    document.fullscreenElement ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen().catch(()=>{});
+  }
+  if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('presenter-mode');
+});
+
+let tx = 0, ty = 0, tt = 0;
+document.addEventListener('touchstart', e => {
+  tx = e.touches[0].pageX; ty = e.touches[0].pageY; tt = Date.now();
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].pageX - tx) > Math.abs(e.touches[0].pageY - ty)) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', e => {
+  if (state.busy) return;
+  const dx = e.changedTouches[0].pageX - tx;
+  const dy = e.changedTouches[0].pageY - ty;
+  if (Date.now() - tt < 500 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+    dx < 0 ? next() : prev();
+  }
+}, { passive: true });
+
+document.addEventListener('click', e => {
+  if (state.busy) return;
+  const skip = ['A','BUTTON','INPUT','SELECT','TEXTAREA'];
+  if (skip.includes(e.target.tagName)) return;
+  next();
+});
+
+window.addEventListener('popstate', e => {
+  const i = e.state?.i ?? 0;
+  goTo(i, false);
+});
+
+window.addEventListener('hashchange', () => {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  if (!m) return;
+  const index = Math.min(+m[1] - 1, slides.length - 1);
+  if (index !== state.current) goTo(index, false);
+});
+
+(function init() {
+  const m = location.hash.match(/^#slide-(\d+)$/);
+  const start = m ? Math.min(+m[1] - 1, slides.length - 1) : 0;
+  state.current = start;
+  slides.forEach((s, i) => {
+    s.classList.remove('active');
+    s.style.opacity = i === start ? '1' : '0';
+  });
+  slides[start].classList.add('active');
+  initSteps(slides[start]);
+  try { history.replaceState({ i: start }, '', `#slide-${start + 1}`); } catch(e) {}
+  updateUI();
+})();
+</script>
+
+</body>
+</html>
